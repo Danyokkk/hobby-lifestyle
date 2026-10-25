@@ -1,0 +1,16 @@
+.web
+.git
+.venv
+.claude
+.pytest_cache
+_site
+__pycache__
+*.py[cod]
+.states
+*.db
+uploaded_files
+.env
+.env.*
+*.env
+Dockerfile
+compose.yaml

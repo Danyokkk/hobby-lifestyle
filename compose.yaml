@@ -1,0 +1,16 @@
+# Run with: docker compose up --build
+# Then open http://localhost:8080
+#
+# Put OPENAI_API_KEY (and optionally MODEL, OPENAI_BASE_URL) in project5/.env.
+services:
+  app:
+    build:
+      context: .
+      args:
+        PORT: 8080
+    ports:
+      - "8080:8080"
+    env_file:
+      - path: project5/.env
+        required: false
+    restart: unless-stopped
