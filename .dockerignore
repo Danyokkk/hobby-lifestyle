@@ -1,16 +1,23 @@
-.web
+# Files Docker should not copy into the image: local environments, caches,
+# editor and agent folders, and things that are rebuilt inside the image.
 .git
+.github
 .venv
+.web
+.states
 .claude
+.agents
+skills-lock.json
 .pytest_cache
-_site
 __pycache__
 *.py[cod]
-.states
 *.db
+*.log
 uploaded_files
 .env
 .env.*
 *.env
+_site
+learning
 Dockerfile
 compose.yaml

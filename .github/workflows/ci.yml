@@ -1,0 +1,38 @@
+name: CI
+
+# Runs on every push and pull request, and by hand from the Actions tab.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
+      # Checks every page builds without errors (no server started).
+      - run: reflex compile --dry
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build -t hobby-lifestyle .
+      - name: Start the container and check it answers
+        run: |
+          docker run -d -p 8080:8080 --name app hobby-lifestyle
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/ping && curl -sf http://localhost:8080/ >/dev/null; then
+              echo "App is up"; exit 0
+            fi
+            sleep 2
+          done
+          docker logs app
+          exit 1

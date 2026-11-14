@@ -1,0 +1,454 @@
+# Code walkthrough
+
+This explains how every file works, block by block, with line numbers, so anyone on the team
+can change the code without guessing. Read it top to bottom once; after that, jump to the file
+you are editing. Line numbers are for the commit that adds this document.
+
+**The big picture in one paragraph.** Reflex runs a Python server. Each browser tab gets its own
+*state* object on that server (`AppState` and its children). The page is built from Python
+functions that return components (`rx.el.div(...)`), and Reflex turns them into a React page.
+When you click something, the browser sends an *event* over a websocket; Python runs the
+*event handler*, changes the state, and Reflex sends back only what changed. The plan itself is
+made by plain Python in `project5/agents/`, which knows nothing about the web.
+
+```
+browser ──click──▶ event handler (state/*.py) ──calls──▶ agents/*.py (pure logic)
+   ▲                         │
+   └──── changed vars ◀──────┘   pages/*.py + components/*.py describe what to draw
+```
+
+---
+
+## 1. Configuration and running
+
+### `rxconfig.py`
+
+| Lines | What it does |
+| --- | --- |
+| 1 | Imports Reflex. |
+| 3-10 | `rx.Config(...)` is read by the `reflex` command. `app_name="project5"` tells Reflex the app lives in `project5/project5.py`. `SitemapPlugin` writes `sitemap.xml` so search engines find every page. No Tailwind or Radix theme plugin: the look comes from our own `assets/styles.css`. `show_built_with_reflex=False` hides Reflex's floating badge, which covered the Profile tab (allowed for self-hosted apps). |
+
+### `requirements.txt` / `requirements-dev.txt`
+
+`reflex==0.10.0` is the only runtime package, pinned so every clone gets the same version.
+The dev file adds `pytest` for the tests (`-r requirements.txt` means "everything in that file too").
+
+`pytest.ini` has two settings: `pythonpath = .` lets the tests write `import project5` from the
+repo root, and `testpaths = tests` tells pytest where the tests live.
+
+### `Dockerfile`
+
+| Lines | What it does |
+| --- | --- |
+| 8-11 | Build arguments. `PORT` is where the container listens. `API_URL` is the address the *browser* uses to reach the backend; it is baked into the built JavaScript, which is why changing it needs a rebuild. |
+| 14 | Stage 1 starts from a small official Python 3.13 image. |
+| 17-19 | Copies two single-file tools into the image: `uv` (fast pip) and `bun` (installs and builds the JavaScript frontend). `PATH` puts the virtual environment first. |
+| 24-25 | Copies only `requirements.txt` and installs it. Docker caches this layer, so code changes do not reinstall packages. |
+| 27 | Copies the project. `.dockerignore` keeps `.venv`, `.git` and local folders out. |
+| 29-33 | `reflex export --frontend-only` compiles the pages into static files in `.web/build/client`. `REFLEX_API_URL` is baked into those files so the browser knows where the backend is. No BuildKit-only options, so any Docker can build it. |
+| 35 | Stage 2 starts fresh, so build tools do not end up in the final image (smaller, safer). |
+| 38-40 | Installs Redis (Reflex stores each visitor's state there in production) and copies the Caddy web server binary. |
+| 42-43 | Environment for the running app: where Redis is, and unbuffered Python output so logs appear immediately. |
+| 45-52 | Creates a normal user `reflex`, copies the Python environment, the backend files and the built frontend (into `/srv`, where Caddy serves from). `USER reflex` means the app does not run as root. |
+| 54 | Documents the port. |
+| 56-58 | Health check: Docker calls `/ping` every 10 s; `docker ps` shows `healthy` when the app answers. |
+| 61 | Starts Caddy and Redis in the background, then the Reflex backend in the foreground (`exec` makes it the main process, so `Ctrl+C` stops it cleanly). |
+
+### `Caddyfile`
+
+Caddy listens on `$PORT`, compresses responses, sends `/_event/*` (the websocket), `/ping`,
+`/_health` and uploads to the backend on port 8000, and serves everything else (pages, CSS, JS,
+icons) from `/srv`. One port for everything means no CORS problems.
+
+### `compose.yaml`
+
+`docker compose up --build` reads this file: build the image from `.` with `PORT=8080` and
+`API_URL` (default `http://localhost:8080`, override with an environment variable), map port
+8080 of the container to 8080 on your machine, restart it if it crashes. No `.env` is needed
+because the app uses no API keys.
+
+### `.dockerignore`, `.gitignore`
+
+Lists of paths to leave out of the image and out of git: virtual environments, build output
+(`.web`, `.states`), caches, secrets (`.env`), editor and agent folders, and the local
+`_site/` and `learning/` folders that are not part of the product.
+
+### `reflex.lock/`
+
+Written by Reflex. It pins the exact JavaScript packages (React, React Router, Phosphor icons,
+sonner for toasts). Commit it, like a lock file in any project, so every build gets the same
+versions. Do not edit it by hand.
+
+---
+
+## 2. Entry point: `project5/project5.py`
+
+| Lines | What it does |
+| --- | --- |
+| 1-5 | Module docstring: Reflex imports this file because of `app_name` in `rxconfig.py`. |
+| 7 | `from __future__ import annotations` lets type hints refer to classes defined later. Used in every file. |
+| 9-12 | Imports Reflex, the `pages` package and the state classes that some pages need on load. |
+| 14-17 | `DESCRIPTION`: the meta description search engines show. It uses the search phrases naturally (hobby planner app, learn a new hobby, skill goal planner, weekly practice schedule). |
+| 21-40 | `HEAD`: tags added to every page's `<head>`. `viewport` with `viewport-fit=cover` lets the layout use the whole phone screen and the safe-area padding. Two `theme-color` tags colour the phone's status bar for light and dark mode. The `apple-mobile-web-app-*` and `mobile-web-app-capable` tags make "Add to Home Screen" open like an app. `manifest` points to the PWA manifest. Then the favicon, the iOS icon, the Google Fonts for Outfit and Geist Mono, and `pwa.js` (service worker + speech input), loaded with `defer` so it does not block the page. |
+| 42-47 | `app = rx.App(...)`: our stylesheet, the head tags, `lang="en"` for screen readers and SEO, and the toast area at the top centre with `rich_colors=False` so success toasts are not green (only one accent colour is allowed). |
+| 51-61 | `ROUTES`: one row per screen: the URL, the function that draws it, the browser tab title (also the search result title), and extra events to run when the page opens (reset the goal form, start onboarding at step 1, set leaderboard filters). |
+| 63-71 | Registers every page. `on_load=[AppState.load, *extra]` means: whatever page opens first, the data is loaded first. `image` is the preview picture for link sharing. |
+
+---
+
+## 3. The data model: `project5/models.py`
+
+Everything the app stores is a `@dataclasses.dataclass`: a class with named fields and an
+automatic constructor, so `FreeSlot("f1", "Mon", "18:30", "19:30")` just works. No Reflex import
+here, so tests and the planner use it without a web server.
+
+| Lines | What it does |
+| --- | --- |
+| 14-18 | Fixed lists (tuples so they cannot be changed by accident): week days, levels, fitness levels, hobbies, session lengths. The UI builds its dropdowns and buttons from them. |
+| 21-28 | `FreeSlot`: one window of free time, e.g. Monday 18:30-19:30. Times are `"HH:MM"` text, easy to show and to compare. |
+| 31-40 | `Profile`: what onboarding asks: fitness, preferred session length, skills, free slots, and the privacy switch `show_on_leaderboard`. |
+| 43-51 | `Goal`: hobby, target text, starting level, start date (always a Monday, so weeks line up) and deadline. Dates are ISO text (`"2026-11-14"`), which sorts correctly as text. |
+| 54-60 | `Resource`: one guide or drill the Researcher found. |
+| 63-69 | `Milestone`: what one week aims for. |
+| 72-85 | `Session`: one practice block in the timetable. `status` is `planned`, `done` or `skipped`; `reminder` is the per-session notification switch. |
+| 88-96 | `Plan`: the whole generated plan. |
+| 99-104 | `AgentStep`: one line of the "how this plan was built" trace. |
+| 107-114 | `PlanResult`: what `make_plan` returns: a plan or a readable error, plus the trace. |
+| 117-131 | `Member`: another user. Only public fields; there is deliberately no timetable field, so another user's schedule cannot leak. |
+| 133-150 | `ChatMessage` and `ChatRoom`. `mine=True` marks your own messages so they are drawn on the right. |
+
+---
+
+## 4. The helpers: `project5/agents/`
+
+### `researcher.py`
+
+| Lines | What it does |
+| --- | --- |
+| 15-24 | `Research`: what the Researcher hands to the Planner: resources, the learning path (`stages`, each a title and a detail) and the session types to rotate through (`tasks`). `{milestone}` and `{tempo}` in a task are filled in later. |
+| 27-124 | `CATALOG`: a curated research result per hobby. Real, well-known sources (JustinGuitar, NHS Couch to 5K, Drawabox, Lichess) so the advice is genuinely useful. Eight stages each, from first steps to the goal. |
+| 127-136 | `research(goal)`: picks the hobby's entry (Guitar if unknown) and skips early stages for higher levels: `LEVELS.index("Intermediate")` is 1, so an intermediate player starts at stage 2. Returns copies (`list(...)`) so the catalog itself is never changed. |
+
+### `planner.py`
+
+| Lines | What it does |
+| --- | --- |
+| 15-21 | Rules as constants: a slot must be at least 15 minutes; plans are at most 16 weeks; sessions per week by level; for running the fitness level decides instead (more runs for fitter people). |
+| 26-29 | `to_minutes("18:30")` = 1110. Turning times into numbers makes comparing and subtracting easy. |
+| 32-33 | `slot_minutes`: length of a free slot. |
+| 36-37 | `monday_of`: `weekday()` is 0 on Monday, so subtracting it gives that week's Monday. |
+| 40-45 | `count_weeks`: days from the start Monday to the deadline, divided by 7 and rounded **up** (`math.ceil`), kept between 1 and 16. |
+| 50-58 | `sorted_slots`: drops unknown days and too-short slots, keeps the longest slot per day (one session per day), and sorts them Monday→Sunday, then by time. |
+| 61-80 | `pick_spread`: chooses which slots to use. For running, walks the week and only takes a slot if no chosen slot is on the day before or after, so there is always a rest day. Otherwise, if there are more slots than needed, it picks evenly spaced ones (`round(i * step)`), e.g. 4 out of 6 slots gives indexes 0, 2, 3, 4, so practice is spread through the week rather than bunched at the start. |
+| 85-99 | `build_milestones`: stretches or squeezes the stages over the weeks. The formula maps week 1 to the first stage and the last week to the last stage, so the plan always ends on the goal itself. |
+| 102-147 | `build_plan`: the core. Lines 104-106 work out weeks, milestones and slots. 108-112 choose sessions per week. 114-117 set up dates. The loop (118-145) goes week by week and slot by slot: the date is that week's Monday plus the slot's day index; sessions after the deadline are left out; the task rotates through the hobby's session types (`n % len(...)`); the metronome tempo rises 6 bpm per week; a resource is picked in rotation; the length is the user's preferred length but never longer than the slot (`min(...)`). The session id `s032` means week 3, session 2. |
+| 152-174 | `open_slots`: free windows from a date onwards that have no session yet (skipped sessions free their day). Used by Move, by "Next free slot" and by the voice planner. Returns `(date, start, minutes available)` tuples. |
+
+### `connector.py`
+
+| Lines | What it does |
+| --- | --- |
+| 12-22 | `suggest_people`: keeps members with the same hobby who chose to be visible, keeps those at most one level away, and sorts by level distance first and then by points (the `-` puts the highest first). `[:limit]` keeps the top few. |
+
+### `__init__.py` (the `make_plan` entry point)
+
+| Lines | What it does |
+| --- | --- |
+| 1-12 | Docstring with the map of the three helpers and how to replace them with real agents. |
+| 22-36 | `validate_goal`: returns a sentence describing the first problem (empty target, too long, no date, under a week, over 16 weeks) or `""`. The screen shows that sentence in red. |
+| 39-51 | `make_plan` starts by validating; with no usable free slot it returns an error instead of an empty plan. |
+| 53-60 | Researcher step, and its line in the trace. |
+| 62-69 | Planner step; `per_week` is total sessions divided by weeks, for the trace text. |
+| 71-77 | Connector step. |
+| 78 | Returns the successful result. |
+
+### `assistant.py` ("Talk to your planner")
+
+| Lines | What it does |
+| --- | --- |
+| 17-26 | Weekday names (to understand "move it to Saturday") and the example requests shown as buttons. |
+| 29-39 | `Reply`: the text to show plus at most one change (`action`) and its details. The parser never edits data itself; the state applies the reply. That keeps it testable. |
+| 42-44 | `describe`: "Play-through (Sat 10:00, 45 min)". |
+| 47-50 | `next_planned`: the earliest planned session from today on. |
+| 53-61 | `target_day`: reads "tomorrow" or a weekday (full name or 3-letter word like "sat") and returns the next such date. |
+| 64-131 | `understand`: lowercases the text, then checks the request types in a fixed order: a session length ("make sessions 30 minutes", must be 10-120), reminders on/off, a question ("what's next", only if no change word is present), then changes to the next session. If the user says "tonight" or "today" but nothing is left today, it says so instead of quietly changing another day. "done/finished" → mark done; "skip/cancel" → skip; "move/push/reschedule/later" → find the first open slot on the requested day or after it, and say if it had to use a later day. Anything else gets a short help reply. |
+
+---
+
+## 5. Starting data: `project5/seed.py`
+
+| Lines | What it does |
+| --- | --- |
+| 16-19 | You are Danylo. `EARLIER_POINTS` stands for points earned before this goal (an earlier finished goal). |
+| 22-36 | Danylo's profile: six free slots across the week, moderate fitness, 45-minute sessions, three skills. |
+| 39-47 | The active goal starts on the Monday two weeks before today, so today is always in **week 3 of 8**, and the deadline is 8 weeks later (about two months). |
+| 50-65 | Other people with deliberately uneven points and streaks. Andrii chose to be hidden from leaderboards. |
+| 68-77 | `plan(today)`: runs the real `make_plan` (so seeded data follows the same rules as new plans), then marks past sessions done except the 3rd and 8th, which are skipped: a realistic, imperfect history. |
+| 80-105 | Chatrooms by hobby and level, and a short message history. |
+
+---
+
+## 6. State: `project5/state/`
+
+**How Reflex state works.** A class that inherits `rx.State` holds *vars* (class attributes
+with types). Methods decorated with `@rx.event` are *event handlers*: the browser calls them.
+Methods decorated with `@rx.var` are *computed vars*: values derived from other vars that
+Reflex recalculates when their inputs change. A child class (`PlanState(AppState)`) can read and
+change its parent's vars. Pages use `AppState.points` (a reference, not the number) and Reflex
+keeps the screen in sync.
+
+### `app.py` (owns the data)
+
+| Lines | What it does |
+| --- | --- |
+| 28-29 | Goal bonus points and month abbreviations. |
+| 32-34 | `session_points`: 10 points for showing up plus 1 per 5 minutes (`//` is whole-number division). A 45-minute session gives 19. |
+| 37-40 | `end_time("18:30", 45)` = "19:15". `% 24` wraps past midnight. |
+| 43-45 | `parse_day`: ISO text → date, with today as the fallback before data is loaded. |
+| 48-57 | `day_label`: "Today", "Tomorrow", "Yesterday" or "Mon 16 Nov". |
+| 60-75 | `SessionView`: a session with every label already formatted. Formatting in Python keeps the page code simple and avoids date maths in JavaScript. |
+| 78-92 | `to_view`: builds a `SessionView` from a `Session`. |
+| 95-113 | `AppState` vars: `ready` (false until data is loaded, so pages show skeletons), today's date, the profile, the goal, the plan pieces, people, rooms, messages, points from earlier goals, goals reached, subscription. Defaults are empty; `load` fills them. |
+| 117-136 | `load`: runs on every page open (see `project5.py`), but only does work the first time (`if self.ready: return`). It fills everything from `seed.py` and sets `ready = True`, which swaps the skeleton for the real page. |
+| 140-143 | `points`: earlier points plus the points of every done session. |
+| 145-158 | `streak`: walks past sessions from newest to oldest, counting done ones until the first skipped one. Days without a planned session do not break it. |
+| 161-166 | `current_week`: days since the start Monday divided by 7, plus 1, kept inside the plan. |
+| 169-174 | `goal_progress`: done sessions as a percentage of all sessions in the plan. |
+| 177-189 | Totals for the metrics: sessions done overall, done this week, planned this week. |
+| 191-207 | Labels: this week's milestone, the deadline, and the date shown on Today ("Saturday, 14 Nov"). |
+| 210-213 | `today_sessions`: today's sessions, sorted by time, as views. |
+| 215-221 | `next_session`: the first planned session after today, as a one-item list (a list so the page can use `rx.foreach`, which also handles "nothing next"). |
+| 224-234 | `my_rank`: 0 if you are hidden; otherwise 1 plus the number of visible people in your hobby and level with more points. |
+| 236-238 | `initials`: first two letters of your name for the avatar. |
+| 242-246 | `_find`: the session with a given id. The underscore means "helper, not an event". |
+| 248-262 | `toggle_done`: done ↔ planned. Marking done turns its reminder off. When every non-skipped session is done the goal is reached: +1 goal, +150 points. Returns a toast (the small message at the top). |
+| 264-271 | `skip_session`: marks skipped and turns its reminder off. |
+| 273-278 | `restore_session`: undo a skip. |
+| 280-289 | `move_session`: a plain method (no `@rx.event`) used by other states: sets the new date, time and length and re-sorts the list. |
+| 291-295 | `set_reminder`: the per-session switch on the Reminders list. |
+| 297-300 | `choose_subscription`: switches between Basic and Everything (no payment is taken). |
+
+### `plan.py` (timetable, reminders, the session sheet)
+
+| Lines | What it does |
+| --- | --- |
+| 16-46 | View dataclasses for the screen: a day column, a month cell, a "move to" option, a reminder row. |
+| 50-55 | Vars: which view is shown, which week and month are on screen (`""` means "this week/month"), which session's sheet is open, and the chosen move option. |
+| 57-60 | `set_view`: the segmented control can send a string or a one-item list; both are accepted. |
+| 63-75 | Week navigation: `_monday` is the Monday on screen, `shift_week(+1/-1)` moves it, `this_week` jumps back. |
+| 77-104 | `week_title` ("Week 3 of 8 · 9 Nov - 15 Nov") and `week_milestone` for the week on screen. |
+| 106-127 | `week_days`: seven `DayView`s, each with that day's sessions. |
+| 130-143 | Month navigation. `year * 12 + month` turns a month into one number so adding or subtracting months is simple arithmetic. `open_week_of` is used when you tap a day in the month view. |
+| 146-187 | `month_title` and `month_cells`: a calendar grid starting on the Monday before the 1st, up to 6 rows, each cell knowing how many sessions are planned and done (skipped ones are not counted). |
+| 189-201 | Opening and closing the session sheet, and the open session as a view. |
+| 203-217 | `move_options`: up to 8 free slots in the next two weeks, from today or the session's date onwards, excluding its current place. The value `"2026-11-16|18:30|45"` packs date, time and minutes into one string for the `<select>`. |
+| 219-231 | `set_move_choice` and `confirm_move`: checks a choice was made (error toast otherwise), unpacks the string, moves the session, closes the sheet. |
+| 233-246 | `reschedule_next`: the "Next free slot" button: first open slot after the session's day. |
+| 248-258 | `sheet_done` / `sheet_skip`: close the sheet and hand over to the shared handlers in `AppState`. |
+| 262-284 | `reminders`: planned sessions in the next 7 days, each with its notification time 15 minutes before the start. |
+| 286-290 | `reminders_on`: how many planned sessions still have reminders on. |
+| 293-295 | `suggested_people`: the Connector's top 3 for the "How this plan was built" box. |
+
+### `goal.py` (New goal form and the helpers trace)
+
+| Lines | What it does |
+| --- | --- |
+| 15-20 | Example targets per hobby, used as the placeholder and by "Use example". |
+| 23-31 | Form vars, the error text, whether a build is running, the trace steps, and whether it finished. |
+| 33-43 | Placeholder and the allowed date range for the date picker (1 to 16 weeks from today). |
+| 45-53 | `start_form`: runs when the page opens: clears old errors and suggests a deadline 8 weeks away. |
+| 55-77 | One small setter per field; typing clears the error. |
+| 79-131 | `build`: an **async generator** handler. Every `yield` sends the current state to the browser, so the user sees progress while the handler is still running. It validates first (error stays on the form). Then it sets `building`, scrolls to the helpers list, calls `make_plan`, shows each helper's line with a short pause so the steps can be followed, keeps the points already earned (`earlier_points = points`) so changing goal never loses points, marks sessions earlier this week as skipped (you did not have this plan then), replaces the plan, and shows a success toast. |
+
+### `community.py`
+
+| Lines | What it does |
+| --- | --- |
+| 13 | Message length limit. |
+| 16-20 | The open room, the draft text, the error, and the people you sent a request to. |
+| 22-40 | The open room, its messages newest first (the CSS flips the list so the newest is at the bottom and in view), the Connector's suggestions, characters left. |
+| 42-51 | Switch room; typing clears the error. |
+| 53-75 | `send`: rejects empty or too-long messages with a readable error, otherwise adds the message with your name, initials and the current time, and clears the composer. |
+| 77-84 | `connect`: toggles a connection request and confirms with a toast. |
+
+### `scores.py`
+
+| Lines | What it does |
+| --- | --- |
+| 12-20 | `Row`: one leaderboard line. |
+| 23-35 | The two filters; `start_page` sets them to your own hobby and level the first time you open Scores. |
+| 37-43 | Filter setters (the dropdowns call them). |
+| 45-71 | `leaderboard`: visible members that match the filters, plus you if you opted in and match. Sorted by points, highest first; `enumerate` adds the rank. |
+
+### `profile.py` (Profile and onboarding)
+
+| Lines | What it does |
+| --- | --- |
+| 12 | The four onboarding steps. |
+| 15-23 | The new-slot form, the new-skill input, their errors, and the onboarding step. |
+| 26-32 | Slots sorted by day, and total free minutes a week. |
+| 34-65 | `add_slot` validates (times present, at least 15 minutes, no overlap with another slot on that day: two ranges overlap when each starts before the other ends), then gives it the next free id and adds it. |
+| 67-89 | Remove a slot; set fitness and session length; the leaderboard privacy switch. |
+| 91-115 | Skills: add with validation (not empty, under 40 characters, no duplicates), remove. |
+| 117-147 | Onboarding: titles, "Step 2 of 4", and Next/Back. Step 1 needs at least one free slot. The last step goes to New goal. |
+
+### `assistant.py` (state for the voice panel)
+
+| Lines | What it does |
+| --- | --- |
+| 17-20 | `Line`: one message in the panel's conversation. |
+| 22-26 | Whether the panel is open, the draft, whether the mic is listening, the conversation. |
+| 32-49 | Open/close, typing, and the example buttons (fill the box and ask). |
+| 51-55 | `start_listening`: runs `window.hlListen()` from `assets/pwa.js` in the browser. That returns a Promise; Reflex waits for it and sends the result to `heard`. |
+| 57-65 | `heard`: no result means the browser has no speech recognition, a result starting with `error:` means the mic was refused; both give a toast. Otherwise the transcript is asked like typed text. |
+| 67-96 | `ask`: sends the text to `understand`, adds both lines to the conversation, and applies the action: move, skip, done, change length (never longer than the session's free slot), or switch all reminders. |
+
+### `__init__.py`
+
+Re-exports the state classes so other files can write `from project5.state import PlanState`.
+
+---
+
+## 7. Components: `project5/components/`
+
+### `icons.py`
+
+| Lines | What it does |
+| --- | --- |
+| 14-20 | `PhosphorIcon`: tells Reflex to import from the npm package `@phosphor-icons/react` at a pinned version, and that it accepts `size` and `weight` props. |
+| 23 | A cache so each icon class is created once. |
+| 25-38 | `icon("Guitar")` creates (once) a subclass whose React tag is `GuitarIcon` and renders it. Icons are hidden from screen readers unless given their own label, because the text next to them already says what they mean. |
+| 42-58 | Hobby → icon, and `hobby_icon` which works with plain text or with a state var (using `rx.match`, Reflex's `switch`). |
+
+### `ui.py` (small building blocks)
+
+Every function returns plain HTML elements with a CSS class from `styles.css`.
+
+| Lines | What it does |
+| --- | --- |
+| 16-18 | `link`: React Router link, so changing screens does not reload the page. |
+| 21-30 | `button`: label, optional icon, variant (`primary` uses the accent) and size. `type="button"` stops it from submitting forms by accident. |
+| 33-41 | `icon_button`: round icon-only button; `aria-label` gives screen readers a name. |
+| 44-49 | `chip` (toggle with `aria-pressed`) and `tag` (small grey label). |
+| 52-61 | `section`: a heading with an optional action on the right, then content. |
+| 64-69 | `error_text`: red message with an icon, only when the message is not empty; `role="alert"` makes screen readers read it at once. |
+| 72-78 | `field`: label + control + optional hint + optional error. |
+| 81-93 | `select`: the native `<select>` (so phones show their own picker) with our caret icon on top. |
+| 96-104 | `switch`: a button with `role="switch"` and `aria-checked`; clicking sends the opposite value (`~checked`). Neutral colours, because the accent is reserved. |
+| 107-121 | `segmented`: Week / Month / Reminders style control. |
+| 124-135 | `progress`: the accent bar with the right ARIA attributes. |
+| 138-155 | `metric`, `empty_state`, `avatar`. |
+| 156-179 | `sheet`: when `is_open`, draws a dim overlay (tap it to close) and the panel with a grab handle, a title and a close button. It is a bottom sheet on phones and a centred panel on wider screens (CSS). |
+| 182-207 | Skeletons: grey blocks in the same shapes as the real Today page, shown while data loads, so nothing jumps when it arrives. |
+
+### `layout.py` (the app shell)
+
+| Lines | What it does |
+| --- | --- |
+| 13-19 | The five tabs: key, label, URL, icon. |
+| 22-23 | Marks the current tab with `aria-current="page"` (CSS colours it, screen readers announce it). |
+| 26-44 | Desktop sidebar: brand, the five tabs, then Plans and "Talk to your planner" at the bottom. |
+| 47-56 | Phone tab bar with the same tabs. The active icon switches to the filled weight. |
+| 59-111 | The planner panel: the conversation (or example chips when empty), then a form with the mic button (pulses while listening), the text box and Send. `on_submit` means Enter also sends. |
+| 114-126 | `layout`: every page is wrapped in this: sidebar, `<main>` with the content (or the skeleton until `ready`), tab bar, and both sheets, so the session sheet and the planner work on every screen. |
+
+### `session.py`
+
+| Lines | What it does |
+| --- | --- |
+| 14-21 | `status_tag`: Done / Skipped / Planned with icons, in neutral grey. |
+| 24-39 | `check_button`: the round checkbox; filled with the accent when done (`aria-checked`). |
+| 42-62 | `session_row`: time, title, detail, status, length and a bell if a reminder is on. Tapping the text opens the sheet; tapping the circle ticks it off. |
+| 65-136 | `session_sheet`: details of the tapped session, then Mark done / Skip (or Restore) / Next free slot, then "Move to" with a dropdown of free slots and a Move button. |
+
+---
+
+## 8. Pages: `project5/pages/`
+
+Each file has one `*_page()` function that calls `layout(...)` with its content. They only
+describe what to draw; all behaviour is in the state.
+
+- **`today.py`**: the voice button (accent circle with a mic), the goal card (hobby icon, goal,
+  points in Geist Mono, week X of Y, progress bar, current milestone and deadline), today's
+  sessions or a "Rest day" empty state, the four metrics (sessions this week, streak, goal
+  progress, rank or "Hidden"), and "Next up". `grid-2` puts metrics in a right column on desktop.
+- **`plan.py`**: header with the goal and "New goal", the segmented control, then `rx.match`
+  shows the week grid, the month calendar (dots: filled = done, ring = planned) or the reminders
+  list with switches. Below: weekly milestones (Past / This week tags) and "How this plan was
+  built" with the Researcher's resources, the Planner's summary and the Connector's people.
+- **`goal.py`**: hobby chips, target input with "Use example", level, deadline (date picker
+  limited to 1-16 weeks), the error line and "Build my plan". The trace shows each helper with a
+  skeleton line until its result arrives, then a "See the timetable" button.
+- **`community.py`**: room chips (scroll sideways on phones), the chat with message bubbles
+  (yours dark, on the right), the composer with validation and a characters-left counter near
+  the limit, and people at your level with Connect / Requested.
+- **`scores.py`**: four metrics, how points work, filters (hobby, level) and the leaderboard with
+  your row highlighted, plus a note with a link to Profile when you are hidden.
+- **`profile.py`**: four reusable sections (free time, fitness, skills, session length) plus
+  privacy and subscription. `onboarding_page` shows the same sections one per step with
+  Back/Continue.
+- **`plans.py`**: the two subscriptions from the `PLANS` list, with what each includes and a
+  Choose button (or "You are on this plan").
+
+---
+
+## 9. Browser files: `assets/`
+
+### `styles.css`
+
+- **Tokens (top of file)**: every colour, radius and font is a CSS variable on `:root`. The
+  `@media (prefers-color-scheme: dark)` block swaps the colours when the phone or computer is in
+  dark mode. The accent is `#D9541E` (light) / `#EE6A35` (dark); text on it is near-black
+  `#0C0C0E`, which passes WCAG AA (4.8:1 and 6.3:1; white on `#D9541E` would only be 4.0:1).
+  In dark mode error *text* uses a lighter red because `#DC2626` on `#18181B` is only 3.7:1.
+- **Shell**: `.main` is a 560px column on phones with room for the tab bar and the iPhone home
+  indicator (`env(safe-area-inset-bottom)`). From 1024px wide the tab bar hides, the sidebar
+  shows and `.grid-2` makes two columns.
+- **Components**: buttons and chips are fully rounded (`999px`), inputs 10px, cards 16px.
+  Inputs use 16px text so iPhones do not zoom in when you tap them. `:active` scales give
+  instant press feedback.
+- **Timetable**: the week is a list of days on phones and a 7-column grid on desktop.
+- **Sheet**: slides up from the bottom on phones, pops in centred on wider screens.
+- **Skeletons**: soft pulsing grey blocks. `prefers-reduced-motion` turns animations off for
+  people who ask their system for less motion.
+
+### `pwa.js`
+
+Registers the service worker (silently skipped where not supported) and defines
+`window.hlListen()`, which uses the browser's speech recognition and resolves with the text
+heard, `""`, `null` (not supported) or `"error:..."`. `finish` makes sure it resolves only once.
+
+### `sw.js` (service worker)
+
+On install it caches the app shell (home page, CSS, JS, manifest, icons). On activate it
+deletes caches from older versions. On fetch: never touches the backend routes or other
+websites; pages are network-first (fresh when online, cached when offline); other files are
+cache-first and refreshed in the background.
+
+### `manifest.json`
+
+Name, icons (including a "maskable" one Android can crop to a circle), colours, `standalone`
+display (no browser bar when installed) and shortcuts for Today, Plan and New goal.
+
+### Icons: `scripts/make_icons.py`
+
+Draws the icons with only the standard library: for every pixel it samples 16 points to decide
+how much of the pixel is background and how much is the orange ring and dot (smooth edges), then
+writes PNG bytes by hand (`zlib` compression, `struct` for the header). The favicon is an `.ico`
+that wraps a 32px PNG. Run it again after changing colours.
+
+---
+
+## 10. Tests: `tests/`
+
+- `test_planner.py`: same input gives the same plan; every session fits inside a free slot;
+  one milestone per week ending on the goal; helpers report in order; running never on
+  neighbouring days; no free time and too-close deadlines give readable errors; a short slot
+  limits session length; open slots skip taken days; the Connector matches hobby and level; the
+  seeded goal is in week 3 of 8 with an imperfect history.
+- `test_assistant.py`: "move tonight's session to tomorrow" lands on tomorrow; skip, done,
+  length (and its limits), reminders off, questions change nothing, unknown requests explain
+  the options, and "tonight" with nothing left today changes nothing.
+
+Run them with `pytest`. CI (`.github/workflows/ci.yml`) runs them on every push, checks every
+page compiles (`reflex compile --dry`), builds the Docker image and checks the container answers.
