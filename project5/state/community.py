@@ -54,10 +54,10 @@ class CommunityState(AppState):
     def send(self, form_data: dict | None = None):
         text = self.draft.strip()
         if not text:
-            self.error = "Write a message first."
+            self.error = self._t("Write a message first.")
             return
         if len(text) > MAX_MESSAGE:
-            self.error = f"Keep it under {MAX_MESSAGE} characters."
+            self.error = self._t("Keep it under {count} characters.").format(count=MAX_MESSAGE)
             return
         now = dt.datetime.now()
         self.messages.append(
@@ -80,5 +80,5 @@ class CommunityState(AppState):
             self.requested.remove(member_id)
             return None
         self.requested.append(member_id)
-        name = next((m.name for m in self.members if m.id == member_id), "them")
-        return rx.toast.success(f"Request sent to {name}.")
+        name = next((m.name for m in self.members if m.id == member_id), "")
+        return rx.toast.success(self._t("Request sent to {name}.").format(name=name))

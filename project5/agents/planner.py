@@ -122,9 +122,8 @@ def build_plan(profile: Profile, goal: Goal, research: Research) -> Plan:
                 continue
             title, template = research.tasks[n % len(research.tasks)]
             # Tempo creeps up 6 bpm a week: small, steady progress.
-            detail = template.format(
-                milestone=milestone.title.lower(), tempo=60 + 6 * (milestone.week - 1)
-            )
+            tempo = 60 + 6 * (milestone.week - 1)
+            detail = template.format(milestone=milestone.title.lower(), tempo=tempo)
             resource = research.resources[(milestone.week + n) % len(research.resources)]
             sessions.append(
                 Session(
@@ -136,6 +135,9 @@ def build_plan(profile: Profile, goal: Goal, research: Research) -> Plan:
                     title=title,
                     detail=detail,
                     resource=f"{resource.source}: {resource.title}",
+                    template=template,
+                    milestone=milestone.title,
+                    tempo=tempo,
                 )
             )
     return Plan(

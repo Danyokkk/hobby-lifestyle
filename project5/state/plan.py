@@ -9,8 +9,9 @@ import reflex as rx
 
 from project5.agents.connector import suggest_people
 from project5.agents.planner import monday_of, open_slots
-from project5.models import DAYS, Member
-from project5.state.app import MONTHS, AppState, SessionView, day_label, end_time, parse_day, to_view
+from project5.i18n import DAYS_SHORT, MONTHS_LONG, MONTHS_SHORT
+from project5.models import Member
+from project5.state.app import AppState, SessionView, day_label, end_time, parse_day, to_view
 
 
 @dataclasses.dataclass
@@ -84,9 +85,10 @@ class PlanState(AppState):
         sunday = monday + dt.timedelta(days=6)
         start = dt.date.fromisoformat(self.goal.start_date) if self.goal.start_date else monday
         week = (monday - start).days // 7 + 1
-        span = f"{monday.day} {MONTHS[monday.month - 1]} - {sunday.day} {MONTHS[sunday.month - 1]}"
+        months = MONTHS_SHORT[self.lang]
+        span = f"{monday.day} {months[monday.month - 1]} - {sunday.day} {months[sunday.month - 1]}"
         if 1 <= week <= self.plan_weeks:
-            return f"Week {week} of {self.plan_weeks} · {span}"
+            return self._t("Week {week} of {weeks}").format(week=week, weeks=self.plan_weeks) + f" · {span}"
         return span
 
     @rx.var
@@ -100,8 +102,8 @@ class PlanState(AppState):
         week = (monday - start).days // 7 + 1
         for milestone in self.milestones:
             if milestone.week == week:
-                return milestone.title
-        return "Outside the plan"
+                return self._t(milestone.title)
+        return self._t("Outside the plan")
 
     @rx.var
     def week_days(self) -> list[DayView]:
@@ -117,10 +119,10 @@ class PlanState(AppState):
             days.append(
                 DayView(
                     iso=iso,
-                    name=DAYS[offset],
+                    name=DAYS_SHORT[self.lang][offset],
                     number=date.day,
                     is_today=date == today,
-                    sessions=[to_view(s, today) for s in found],
+                    sessions=[to_view(s, today, self.lang) for s in found],
                 )
             )
         return days
@@ -150,9 +152,7 @@ class PlanState(AppState):
             if self.shown_month
             else parse_day(self.today_iso).replace(day=1)
         )
-        names = ("January", "February", "March", "April", "May", "June", "July",
-                 "August", "September", "October", "November", "December")
-        return f"{names[first.month - 1]} {first.year}"
+        return f"{MONTHS_LONG[self.lang][first.month - 1]} {first.year}"
 
     @rx.var
     def month_cells(self) -> list[MonthCell]:
@@ -198,7 +198,7 @@ class PlanState(AppState):
     @rx.var
     def open_session_view(self) -> list[SessionView]:
         today = parse_day(self.today_iso)
-        return [to_view(s, today) for s in self.sessions if s.id == self.open_session_id]
+        return [to_view(s, today, self.lang) for s in self.sessions if s.id == self.open_session_id]
 
     @rx.var
     def move_options(self) -> list[MoveOption]:
@@ -212,7 +212,7 @@ class PlanState(AppState):
             if date == session.date and start == session.start:
                 continue
             minutes = min(session.minutes, available)
-            label = f"{day_label(date, today)}, {start}-{end_time(start, minutes)}"
+            label = f"{day_label(date, today, self.lang)}, {start}-{end_time(start, minutes)}"
             options.append(MoveOption(f"{date}|{start}|{minutes}", label))
         return options[:8]
 
@@ -223,12 +223,12 @@ class PlanState(AppState):
     @rx.event
     def confirm_move(self):
         if not self.move_choice:
-            return rx.toast.error("Choose a new time first.")
+            return rx.toast.error(self._t("Choose a new time first."))
         date, start, minutes = self.move_choice.split("|")
         self.move_session(self.open_session_id, date, start, int(minutes))
         self.open_session_id = ""
-        when = day_label(date, parse_day(self.today_iso))
-        return rx.toast.success(f"Moved to {when} at {start}.")
+        when = day_label(date, parse_day(self.today_iso), self.lang)
+        return rx.toast.success(self._t("Moved to {day} at {time}.").format(day=when, time=start))
 
     @rx.event
     def reschedule_next(self):
@@ -239,11 +239,12 @@ class PlanState(AppState):
         after = max(parse_day(self.today_iso), dt.date.fromisoformat(session.date) + dt.timedelta(days=1))
         options = open_slots(self.profile, self.sessions, after, 14, session.id)
         if not options:
-            return rx.toast.error("No free slot in the next two weeks. Add one in Profile.")
+            return rx.toast.error(self._t("No free slot in the next two weeks. Add one in Profile."))
         date, start, available = options[0]
         self.move_session(session.id, date, start, min(session.minutes, available))
         self.open_session_id = ""
-        return rx.toast.success(f"Rescheduled to {day_label(date, parse_day(self.today_iso))} at {start}.")
+        when = day_label(date, parse_day(self.today_iso), self.lang)
+        return rx.toast.success(self._t("Moved to {day} at {time}.").format(day=when, time=start))
 
     @rx.event
     def sheet_done(self):
@@ -275,9 +276,9 @@ class PlanState(AppState):
             result.append(
                 ReminderView(
                     session_id=s.id,
-                    title=s.title,
-                    when=f"{day_label(s.date, today)}, {fire // 60:02d}:{fire % 60:02d}",
-                    session_time=f"{s.start}-{end_time(s.start, s.minutes)} · {s.minutes} min",
+                    title=self._t(s.title),
+                    when=f"{day_label(s.date, today, self.lang)}, {fire // 60:02d}:{fire % 60:02d}",
+                    session_time=f"{s.start}-{end_time(s.start, s.minutes)} · {s.minutes} {self._t('min')}",
                     enabled=s.reminder,
                 )
             )

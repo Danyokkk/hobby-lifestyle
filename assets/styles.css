@@ -227,6 +227,7 @@ a {
   }
 
   .main {
+    width: auto;
     max-width: 1080px;
     margin-left: 248px;
     padding: 40px 48px 64px;
@@ -1249,4 +1250,198 @@ textarea.input {
   border: 1px solid var(--border) !important;
   border-radius: var(--r-card) !important;
   box-shadow: var(--shadow) !important;
+}
+
+/* ---------- top bar: daily streak and points ---------- */
+
+.topbar {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: -8px;
+}
+
+.streak-pill,
+.points-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 14px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-pill);
+  background: var(--surface);
+  color: var(--text);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.points-pill {
+  padding: 0 14px;
+  color: var(--text-2);
+  font-size: 14px;
+}
+
+.streak-count {
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.fire {
+  display: inline-grid;
+  place-items: center;
+  color: var(--muted);
+  transition: color 240ms var(--ease);
+}
+
+.fire.lit {
+  color: var(--accent);
+}
+
+/* ---------- Done button ---------- */
+
+.done-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  height: 44px;
+  padding: 0 18px;
+  border: 1.5px solid var(--accent);
+  border-radius: var(--r-pill);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms var(--ease), color 160ms var(--ease);
+}
+
+.done-btn svg {
+  color: var(--accent);
+}
+
+.done-btn.is-done {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.done-btn.is-done svg {
+  color: var(--on-accent);
+}
+
+.done-btn.ghost {
+  border-color: var(--border);
+  color: var(--text-2);
+}
+
+.done-btn.ghost svg {
+  color: var(--text-2);
+}
+
+.session {
+  align-items: center;
+}
+
+/* ---------- Today ---------- */
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border: 1px dashed var(--border);
+  border-radius: var(--r-card);
+  color: var(--text-2);
+  font-size: 15px;
+}
+
+.note svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+
+.note-done {
+  border-style: solid;
+  color: var(--text);
+}
+
+.note-done svg {
+  color: var(--accent);
+}
+
+.goal-card {
+  color: inherit;
+  text-decoration: none;
+  gap: 12px;
+}
+
+/* ---------- quick tour ---------- */
+
+.tutorial-icon {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--surface-2);
+  color: var(--text);
+}
+
+.tdot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--border);
+  transition: width 240ms var(--ease), background 240ms var(--ease);
+}
+
+.tdot.on {
+  width: 20px;
+  border-radius: var(--r-pill);
+  background: var(--text);
+}
+
+/* ---------- Hobby Assistant answers ---------- */
+
+.bubble.md p,
+.bubble.md ul,
+.bubble.md ol {
+  margin: 0;
+}
+
+.bubble.md p + p,
+.bubble.md p + ul,
+.bubble.md ul + p {
+  margin-top: 8px;
+}
+
+.bubble.md ul,
+.bubble.md ol {
+  padding-left: 20px;
+}
+
+.typing {
+  display: inline-flex;
+  gap: 4px;
+  width: auto;
+  align-self: flex-start;
+}
+
+.typing span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--muted);
+  animation: breathe 1s ease-in-out infinite;
+}
+
+.typing span:nth-child(2) {
+  animation-delay: 160ms;
+}
+
+.typing span:nth-child(3) {
+  animation-delay: 320ms;
 }

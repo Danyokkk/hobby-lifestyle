@@ -83,6 +83,11 @@ class Session:
     resource: str
     status: str = "planned"  # "planned" | "done" | "skipped"
     reminder: bool = True
+    # The untranslated pieces of `detail`, so it can be shown in any language:
+    # detail == template.format(milestone=milestone.lower(), tempo=tempo).
+    template: str = ""
+    milestone: str = ""
+    tempo: int = 0
 
 
 @dataclasses.dataclass

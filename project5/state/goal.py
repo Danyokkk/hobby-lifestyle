@@ -32,7 +32,7 @@ class GoalState(AppState):
 
     @rx.var
     def target_placeholder(self) -> str:
-        return EXAMPLE_TARGETS.get(self.hobby, "")
+        return self._t(EXAMPLE_TARGETS.get(self.hobby, ""))
 
     @rx.var
     def min_deadline(self) -> str:
@@ -73,7 +73,7 @@ class GoalState(AppState):
 
     @rx.event
     def use_example(self):
-        self.target = EXAMPLE_TARGETS.get(self.hobby, "")
+        self.target = self._t(EXAMPLE_TARGETS.get(self.hobby, ""))
         self.error = ""
 
     @rx.event
@@ -91,7 +91,7 @@ class GoalState(AppState):
         )
         problem = validate_goal(goal, today)
         if problem:
-            self.error = problem
+            self.error = self._t(problem)
             return
 
         self.error = ""
@@ -100,10 +100,10 @@ class GoalState(AppState):
         self.building = True
         yield rx.scroll_to("helpers")
 
-        result = make_plan(self.profile, goal, self.members, today)
+        result = make_plan(self.profile, goal, self.members, today, self.lang)
         if not result.ok or result.plan is None:
             self.building = False
-            self.error = result.error
+            self.error = self._t(result.error)
             return
 
         # Reveal the helpers one by one so the user can follow what happened.
@@ -128,4 +128,4 @@ class GoalState(AppState):
         self.building = False
         self.finished = True
         self.target = ""
-        yield rx.toast.success(f"Your {plan.weeks}-week plan is ready.")
+        yield rx.toast.success(self._t("Your {weeks}-week plan is ready.").format(weeks=plan.weeks))

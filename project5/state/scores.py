@@ -46,7 +46,7 @@ class ScoresState(AppState):
     def leaderboard(self) -> list[Row]:
         """Visible members matching the filters, plus you if you opted in."""
         entries = [
-            (m.name, m.initials, f"{m.hobby} · {m.level} · {m.city}", m.points, m.streak, False)
+            (m.name, m.initials, f"{self._t(m.hobby)} · {self._t(m.level)} · {m.city}", m.points, m.streak, False)
             for m in self.members
             if m.show_on_leaderboard
             and self.hobby_filter in ("All hobbies", m.hobby)
@@ -59,9 +59,9 @@ class ScoresState(AppState):
         if self.profile.show_on_leaderboard and me_matches:
             entries.append(
                 (
-                    f"{self.profile.name} (you)",
+                    f"{self.profile.name} ({self._t('you')})",
                     self.profile.name[:2].upper(),
-                    f"{self.goal.hobby} · {self.goal.level}",
+                    f"{self._t(self.goal.hobby)} · {self._t(self.goal.level)}",
                     self.points,
                     self.streak,
                     True,

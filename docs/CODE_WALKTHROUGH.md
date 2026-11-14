@@ -30,42 +30,42 @@ browser ──click──▶ event handler (state/*.py) ──calls──▶ age
 
 ### `requirements.txt` / `requirements-dev.txt`
 
-`reflex==0.10.0` is the only runtime package, pinned so every clone gets the same version.
-The dev file adds `pytest` for the tests (`-r requirements.txt` means "everything in that file too").
+Runtime packages, pinned so every clone gets the same versions: `reflex` (the web framework),
+`openai` (the official client for the Hobby Assistant) and `python-dotenv` (reads `.env`). The
+dev file adds `pytest` for the tests (`-r requirements.txt` means "everything in that file too").
 
 `pytest.ini` has two settings: `pythonpath = .` lets the tests write `import project5` from the
 repo root, and `testpaths = tests` tells pytest where the tests live.
 
 ### `Dockerfile`
 
+One stage, one process, one port. Reflex serves both the pages and the live backend on 8080.
+
 | Lines | What it does |
 | --- | --- |
-| 8-11 | Build arguments. `PORT` is where the container listens. `API_URL` is the address the *browser* uses to reach the backend; it is baked into the built JavaScript, which is why changing it needs a rebuild. |
-| 14 | Stage 1 starts from a small official Python 3.13 image. |
-| 17-19 | Copies two single-file tools into the image: `uv` (fast pip) and `bun` (installs and builds the JavaScript frontend). `PATH` puts the virtual environment first. |
-| 24-25 | Copies only `requirements.txt` and installs it. Docker caches this layer, so code changes do not reinstall packages. |
-| 27 | Copies the project. `.dockerignore` keeps `.venv`, `.git` and local folders out. |
-| 29-33 | `reflex export --frontend-only` compiles the pages into static files in `.web/build/client`. `REFLEX_API_URL` is baked into those files so the browser knows where the backend is. No BuildKit-only options, so any Docker can build it. |
-| 35 | Stage 2 starts fresh, so build tools do not end up in the final image (smaller, safer). |
-| 38-40 | Installs Redis (Reflex stores each visitor's state there in production) and copies the Caddy web server binary. |
-| 42-43 | Environment for the running app: where Redis is, and unbuffered Python output so logs appear immediately. |
-| 45-52 | Creates a normal user `reflex`, copies the Python environment, the backend files and the built frontend (into `/srv`, where Caddy serves from). `USER reflex` means the app does not run as root. |
-| 54 | Documents the port. |
-| 56-58 | Health check: Docker calls `/ping` every 10 s; `docker ps` shows `healthy` when the app answers. |
-| 61 | Starts Caddy and Redis in the background, then the Reflex backend in the foreground (`exec` makes it the main process, so `Ctrl+C` stops it cleanly). |
-
-### `Caddyfile`
-
-Caddy listens on `$PORT`, compresses responses, sends `/_event/*` (the websocket), `/ping`,
-`/_health` and uploads to the backend on port 8000, and serves everything else (pages, CSS, JS,
-icons) from `/srv`. One port for everything means no CORS problems.
+| 2 | Starts from the small official Python 3.13 image. |
+| 5 | Copies the `bun` program from its official image. Reflex uses bun to build the React pages it generates from our Python. |
+| 7-9 | Copies only `requirements.txt` and installs Reflex. Docker caches this step, so changing code does not reinstall packages. |
+| 11 | Copies the project. `.dockerignore` keeps `.venv`, `.git` and local folders out. |
+| 13 | Builds the pages once while building the image, so the container starts in a few seconds. |
+| 15 | Documents the port. |
+| 17 | Starts the app: `--env prod` is the fast production mode; `--single-port` serves pages, the websocket and `/ping` on the same port (8080). |
 
 ### `compose.yaml`
 
-`docker compose up --build` reads this file: build the image from `.` with `PORT=8080` and
-`API_URL` (default `http://localhost:8080`, override with an environment variable), map port
-8080 of the container to 8080 on your machine, restart it if it crashes. No `.env` is needed
-because the app uses no API keys.
+`docker compose up --build` reads this file: build the image from `.`, map port 8080 to your
+machine, restart it if it crashes. `REFLEX_API_URL` is the address the browser uses to reach the
+app; it defaults to `http://localhost:8080` and is read when the container starts, so opening the
+app from a phone only needs `API_URL=http://<your-ip>:8080 docker compose up`, no rebuild.
+`env_file` passes `.env` (the OpenAI key and model settings) into the container when the file
+exists; without it the assistant uses the offline planner.
+
+### `.env.example`
+
+The settings for the Hobby Assistant, with comments. Copy it to `.env` and add your key. `.env`
+is ignored by git and by Docker builds, so the key never lands in the repo or in the image.
+`scripts/check_model.py` tries the strongest reasoning settings first (effort `max`, mode `pro`),
+steps down until the model accepts one, and writes that into `.env`. It never prints the key.
 
 ### `.dockerignore`, `.gitignore`
 
@@ -162,16 +162,44 @@ here, so tests and the planner use it without a web server.
 | 71-77 | Connector step. |
 | 78 | Returns the successful result. |
 
-### `assistant.py` ("Talk to your planner")
+### `assistant.py` (the offline planner)
 
-| Lines | What it does |
+Answers simple requests without any AI service, in English and Russian. Used when there is no
+OpenAI key, or when the AI service fails.
+
+| Part | What it does |
 | --- | --- |
-| 17-26 | Weekday names (to understand "move it to Saturday") and the example requests shown as buttons. |
-| 29-39 | `Reply`: the text to show plus at most one change (`action`) and its details. The parser never edits data itself; the state applies the reply. That keeps it testable. |
-| 42-44 | `describe`: "Play-through (Sat 10:00, 45 min)". |
-| 47-50 | `next_planned`: the earliest planned session from today on. |
-| 53-61 | `target_day`: reads "tomorrow" or a weekday (full name or 3-letter word like "sat") and returns the next such date. |
-| 64-131 | `understand`: lowercases the text, then checks the request types in a fixed order: a session length ("make sessions 30 minutes", must be 10-120), reminders on/off, a question ("what's next", only if no change word is present), then changes to the next session. If the user says "tonight" or "today" but nothing is left today, it says so instead of quietly changing another day. "done/finished" → mark done; "skip/cancel" → skip; "move/push/reschedule/later" → find the first open slot on the requested day or after it, and say if it had to use a later day. Anything else gets a short help reply. |
+| `WEEKDAYS`, `WEEKDAYS_RU`, `EXAMPLES` | Weekday names (Russian as word stems, so "среда" and "среду" both match) and the example requests shown as buttons. |
+| `WORDS`, `has()` | The words it listens for, grouped by meaning ("move": move, push, перенеси, отложи...). `has(said, "move")` is true when any of them appears. |
+| `Reply` | The text to show plus at most one change (`action`) and its details. The parser never edits data itself; the state applies the reply. That keeps it testable. |
+| `describe` | "Run-through (Sat 10:00, 45 min)", in the chosen language. |
+| `next_planned` | The earliest planned session from today on. |
+| `target_day` | Reads "tomorrow"/"завтра" or a weekday and returns the next such date. |
+| `understand` | Checks the request types in a fixed order: session length (10-120 min), reminders on/off, a question (only if no change word is present), then changes to the next session: done, skip, move (first open slot on the asked day or after it). "Tonight" with nothing left today changes nothing. Every reply goes through `tr()`, so it comes back in the app's language. |
+
+### `llm.py` (the live Hobby Assistant)
+
+| Part | What it does |
+| --- | --- |
+| `load_dotenv()`, `settings()` | Reads `.env`: `OPENAI_API_KEY`, `MODEL` (default `gpt-6-luna`), reasoning effort and mode, verbosity, optional base URL. `enabled()` is true when a key is set. |
+| `TOOLS` | What the model may do in the app, as strict JSON schemas: complete a session, complete the daily practice, skip, move (only to a listed free slot), reminders on/off, open a page. |
+| `INSTRUCTIONS` | Who the assistant is (a warm hobby coach), how the app works (streak, Done, plan, Google Calendar), rules (short answers, only free slots, reply in the app's language) and a `{context}` slot. |
+| `request_options()` | Turns the settings into request options; empty settings are left out so the model uses its defaults. |
+| `run_turn()` | One answer: sends the question with the instructions and tools, streams text pieces to `on_delta`, and when the model calls tools, runs them through `call_tool` and sends the results back (at most 5 rounds). Returns the response id, so the next question continues the same conversation (`previous_response_id`). |
+
+### `streak.py`
+
+`daily_streak(active_days, today)`: counts back day by day while the day is in `active_days`.
+It starts from today if today already counts, otherwise from yesterday, so the streak does not
+drop to 0 in the morning before you have done anything.
+
+### `calendar.py` (Google Calendar)
+
+| Part | What it does |
+| --- | --- |
+| `google_link()` | A `calendar.google.com/calendar/render?action=TEMPLATE...` link that opens Google Calendar with the session filled in. |
+| `_escape()`, `_fold()` | iCalendar rules: escape `\ ; , newline`, and split lines longer than 75 bytes (the next part starts with a space). |
+| `plan_ics()` | The whole plan as one `.ics` file: one `VEVENT` per session, with a `VALARM` 15 minutes before when its reminder is on. Times have no time zone, so they stay at the same clock time. Lines end with `\r\n` as the standard requires. |
 
 ---
 
@@ -292,16 +320,18 @@ keeps the screen in sync.
 | 91-115 | Skills: add with validation (not empty, under 40 characters, no duplicates), remove. |
 | 117-147 | Onboarding: titles, "Step 2 of 4", and Next/Back. Step 1 needs at least one free slot. The last step goes to New goal. |
 
-### `assistant.py` (state for the voice panel)
+### `assistant.py` (state for the Hobby Assistant)
 
-| Lines | What it does |
+| Part | What it does |
 | --- | --- |
-| 17-20 | `Line`: one message in the panel's conversation. |
-| 22-26 | Whether the panel is open, the draft, whether the mic is listening, the conversation. |
-| 32-49 | Open/close, typing, and the example buttons (fill the box and ask). |
-| 51-55 | `start_listening`: runs `window.hlListen()` from `assets/pwa.js` in the browser. That returns a Promise; Reflex waits for it and sends the result to `heard`. |
-| 57-65 | `heard`: no result means the browser has no speech recognition, a result starting with `error:` means the mic was refused; both give a toast. Otherwise the transcript is asked like typed text. |
-| 67-96 | `ask`: sends the text to `understand`, adds both lines to the conversation, and applies the action: move, skip, done, change length (never longer than the session's free slot), or switch all reminders. |
+| `Line` | One message: `you`, `assistant` or `note` (a grey notice, for example "the offline planner answered"). |
+| vars | Open or not, the draft, listening, `thinking` (while the model answers), the conversation, and `_response_id` (backend only, the underscore keeps it off the browser). |
+| `examples` | Example chips, translated; chat-style examples when the AI is on. |
+| `start_listening`, `heard` | Speech input through `window.hlListen()` in `pwa.js`, in Russian when the app is in Russian. |
+| `_context()` | What the model knows each turn: today, profile, goal and week, streak, points, the sessions from yesterday to two weeks ahead (with ids), and the free slots. |
+| `_run_tool()` | Runs a tool the model asked for, using the same helpers the buttons use. A move is only allowed into a real free slot. |
+| `_offline()` | Asks `understand()` and applies its change. |
+| `ask` | A **background** event, so the app stays usable while the model thinks. Without a key it answers offline straight away. With a key it adds an empty answer bubble and streams text into it (about 20 updates a second). If the old conversation expired it retries fresh once; if the service fails before any text, it shows a note and answers offline. Pages the model opened are visited at the end. |
 
 ### `__init__.py`
 
@@ -343,23 +373,22 @@ Every function returns plain HTML elements with a CSS class from `styles.css`.
 
 ### `layout.py` (the app shell)
 
-| Lines | What it does |
+| Part | What it does |
 | --- | --- |
-| 13-19 | The five tabs: key, label, URL, icon. |
-| 22-23 | Marks the current tab with `aria-current="page"` (CSS colours it, screen readers announce it). |
-| 26-44 | Desktop sidebar: brand, the five tabs, then Plans and "Talk to your planner" at the bottom. |
-| 47-56 | Phone tab bar with the same tabs. The active icon switches to the filled weight. |
-| 59-111 | The planner panel: the conversation (or example chips when empty), then a form with the mic button (pulses while listening), the text box and Send. `on_submit` means Enter also sends. |
-| 114-126 | `layout`: every page is wrapped in this: sidebar, `<main>` with the content (or the skeleton until `ready`), tab bar, and both sheets, so the session sheet and the planner work on every screen. |
+| `TABS`, `sidebar()`, `tabbar()` | The five tabs; desktop sidebar with Plans and "Hobby Assistant" at the bottom; phone tab bar. The current tab gets `aria-current="page"`. |
+| `streak_pill()`, `topbar()` | The fire with the streak count (class `lit` once today counts) and the points, at the top of every page; tapping the fire opens Scores. |
+| `TUTORIAL`, `tutorial()` | The quick tour: four steps (welcome and language, the streak, the plan, the assistant), dots, Skip / Back / Next / "Let's start". Seen once, remembered in the browser. |
+| `assistant_sheet()` | The Hobby Assistant: answers drawn as Markdown, typing dots while it thinks, example chips when empty, mic, text box, Send (off while thinking). |
+| `layout()` | Wraps every page: sidebar, top bar, content (or the skeleton until `ready`), tab bar, and the sheets. |
 
 ### `session.py`
 
-| Lines | What it does |
+| Part | What it does |
 | --- | --- |
-| 14-21 | `status_tag`: Done / Skipped / Planned with icons, in neutral grey. |
-| 24-39 | `check_button`: the round checkbox; filled with the accent when done (`aria-checked`). |
-| 42-62 | `session_row`: time, title, detail, status, length and a bell if a reminder is on. Tapping the text opens the sheet; tapping the circle ticks it off. |
-| 65-136 | `session_sheet`: details of the tapped session, then Mark done / Skip (or Restore) / Next free slot, then "Move to" with a dropdown of free slots and a Move button. |
+| `status_tag` | Done / Skipped / Planned with icons, in neutral grey. |
+| `done_button` | One pill: **Done**, filled with the accent once done (tap again to undo); **Restore** when skipped. |
+| `session_row` | Time, length, title and what to do; tapping the text opens the sheet. |
+| `session_sheet` | Details, Done/Undo, Skip/Restore, Next free slot, **Add to Google Calendar** (opens a new tab), and Move to a free slot. |
 
 ---
 
@@ -412,6 +441,19 @@ describe what to draw; all behaviour is in the state.
 - **Skeletons**: soft pulsing grey blocks. `prefers-reduced-motion` turns animations off for
   people who ask their system for less motion.
 
+### `motion.js` and `vendor/gsap.min.js`
+
+GSAP 3.15.1 is saved in the repo (no CDN, works offline). `motion.js` only decorates: if GSAP is
+missing or the system asks for reduced motion, it does nothing.
+
+1. New cards, rows and messages slide up and fade in once (a `MutationObserver` notices them;
+   one batch per frame, with a small stagger).
+2. Done, primary buttons and the mic get a quick springy press.
+3. The fire pops when the streak goes up and breathes gently while lit.
+4. Progress bars fill from the left.
+
+Sheets keep their CSS animation, because on desktop they are centred with `transform`.
+
 ### `pwa.js`
 
 Registers the service worker (silently skipped where not supported) and defines
@@ -439,7 +481,18 @@ that wraps a 32px PNG. Run it again after changing colours.
 
 ---
 
-## 10. Tests: `tests/`
+## 10. Languages: `project5/i18n.py`
+
+The app is written in English; `RU` maps each English text to Russian. In Python, `tr(text,
+lang)` translates. On the page, `t(text)` (in `components/ui.py`) reads `AppState.texts[text]`,
+a dictionary the state sends once per language, so switching language redraws everything
+without reloading. Day and month names are lists per language; `plural()` picks the Russian
+form (1 день, 2 дня, 5 дней). The chosen language is kept in the browser (`hl_lang`).
+
+To add a text: write `t("New text")`, add `"New text": "Новый текст"` to `UI_RU`, run
+`pytest tests/test_i18n.py`.
+
+## 11. Tests: `tests/`
 
 - `test_planner.py`: same input gives the same plan; every session fits inside a free slot;
   one milestone per week ending on the goal; helpers report in order; running never on
@@ -448,7 +501,11 @@ that wraps a 32px PNG. Run it again after changing colours.
   seeded goal is in week 3 of 8 with an imperfect history.
 - `test_assistant.py`: "move tonight's session to tomorrow" lands on tomorrow; skip, done,
   length (and its limits), reminders off, questions change nothing, unknown requests explain
-  the options, and "tonight" with nothing left today changes nothing.
+  the options, "tonight" with nothing left today changes nothing, and the same in Russian.
+- `test_features.py`: the daily streak (counts today, waits for today, a missed day breaks it);
+  the Google Calendar link and `.ics` file (escaping, reminders, crossing midnight, line length);
+  one assistant turn with a fake model (a tool call, then streamed text).
+- `test_i18n.py`: every text on screen has a Russian translation with the same `{placeholders}`.
 
 Run them with `pytest`. CI (`.github/workflows/ci.yml`) runs them on every push, checks every
 page compiles (`reflex compile --dry`), builds the Docker image and checks the container answers.

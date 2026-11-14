@@ -1,4 +1,4 @@
-"""Today: the home screen. The day's practice, the score, the goal."""
+"""Today: the home screen. What to do today, one tap to finish it, the goal."""
 
 from __future__ import annotations
 
@@ -7,16 +7,25 @@ import reflex as rx
 from project5.components.icons import hobby_icon, icon
 from project5.components.layout import layout
 from project5.components.session import session_row
-from project5.components.ui import empty_state, link, metric, progress, section
+from project5.components.ui import link, progress, section, t
 from project5.state import AppState, AssistantState, PlanState
 
 
-def voice_button():
+def streak_note():
+    """Shown until something is done today: what keeps the fire going."""
+    return rx.cond(
+        AppState.today_done,
+        rx.el.p(icon("Fire", 18, "fill"), t("Today counts. Your streak is safe."), class_name="note note-done"),
+        rx.el.p(icon("Fire", 18), t("Finish one thing today to keep your streak."), class_name="note"),
+    )
+
+
+def assistant_button():
     return rx.el.button(
-        rx.el.span(icon("Microphone", 26, "fill"), class_name="voice-dot"),
+        rx.el.span(icon("Sparkle", 24, "fill"), class_name="voice-dot"),
         rx.el.span(
-            rx.el.span("Talk to your planner", style={"font-weight": "600", "display": "block"}),
-            rx.el.span("Move, skip or reschedule by voice", class_name="small secondary"),
+            rx.el.span(t("Ask your Hobby Assistant"), style={"font-weight": "600", "display": "block"}),
+            rx.el.span(t("Tips, motivation, or change your plan by voice"), class_name="small secondary"),
         ),
         class_name="voice",
         type="button",
@@ -24,73 +33,57 @@ def voice_button():
     )
 
 
-def goal_card():
+def daily_practice():
+    """The 10-minute practice: there is always something to do, even on rest days."""
     return rx.el.div(
+        rx.el.button(
+            rx.el.span(AppState.practice_minutes, " ", t("min"), " · ", t("Any day"), class_name="mono tiny secondary"),
+            rx.el.span(t("Daily practice"), class_name="session-title"),
+            rx.el.span(t("Ten minutes of anything for your hobby. Keeps the streak on rest days."),
+                       class_name="small secondary"),
+            class_name="session-open",
+            type="button",
+            on_click=AppState.toggle_practice,
+        ),
+        rx.el.button(
+            icon("Check", 18, "bold"), t("Done"),
+            class_name=rx.cond(AppState.practice_done_today, "done-btn is-done", "done-btn"),
+            type="button",
+            on_click=AppState.toggle_practice,
+            custom_attrs={"aria-pressed": AppState.practice_done_today},
+        ),
+        class_name=rx.cond(AppState.practice_done_today, "session done", "session"),
+    )
+
+
+def today_list():
+    return section(
+        t("To do today"),
+        rx.el.div(rx.foreach(AppState.today_sessions, session_row), daily_practice(), class_name="list"),
+    )
+
+
+def goal_card():
+    return link(
+        "/plan",
         rx.el.div(
             rx.el.span(hobby_icon(AppState.goal.hobby, 20), class_name="role-icon"),
             rx.el.div(
-                rx.el.p("Active goal", class_name="eyebrow"),
-                rx.el.h2(AppState.goal.target),
+                rx.el.p(t("Your goal"), class_name="eyebrow"),
+                rx.el.h2(AppState.goal_target),
                 class_name="grow",
             ),
-            rx.el.div(
-                rx.el.span(AppState.points, class_name="big-number"),
-                rx.el.span("points", class_name="tiny muted", style={"display": "block", "text-align": "right"}),
-            ),
+            icon("CaretRight", 18),
             class_name="row",
-            style={"align-items": "flex-start"},
         ),
         rx.el.div(
-            rx.el.div(
-                rx.el.span("Week ", AppState.current_week, " of ", AppState.plan_weeks, class_name="small",
-                           style={"font-weight": "500"}),
-                rx.el.span(AppState.goal_progress, "%", class_name="mono small"),
-                class_name="between",
-            ),
-            progress(AppState.goal_progress, "Goal progress"),
-            rx.el.p(AppState.current_milestone, " · due ", AppState.deadline_label, class_name="small secondary"),
-            class_name="stack",
-            style={"gap": "8px"},
+            rx.el.span(t("Week"), " ", AppState.current_week, " / ", AppState.plan_weeks, class_name="small"),
+            rx.el.span(AppState.goal_progress, "%", class_name="mono small"),
+            class_name="between",
         ),
-        class_name="card stack",
-        style={"gap": "16px"},
-    )
-
-
-def today_sessions():
-    return section(
-        "Today's practice",
-        rx.cond(
-            AppState.today_sessions.length() > 0,
-            rx.el.div(rx.foreach(AppState.today_sessions, session_row), class_name="list"),
-            rx.el.div(
-                empty_state(
-                    "Coffee",
-                    "Rest day",
-                    "No practice planned today. Recovery is part of the plan.",
-                    link("/plan", icon("CalendarDots", 18), "Open this week", class_name="btn"),
-                ),
-                class_name="card",
-            ),
-        ),
-        action=rx.el.span(AppState.today_sessions.length(), " planned", class_name="small muted"),
-    )
-
-
-def metrics_block():
-    return section(
-        "This week",
-        rx.el.div(
-            metric("Sessions done", rx.el.span(AppState.week_done, "/", AppState.week_total)),
-            metric("Current streak", rx.el.span(AppState.streak), "sessions in a row"),
-            metric("Goal progress", rx.el.span(AppState.goal_progress, "%")),
-            metric(
-                "Leaderboard rank",
-                rx.cond(AppState.my_rank > 0, rx.el.span("#", AppState.my_rank), rx.el.span("Hidden")),
-                AppState.goal.hobby + " · " + AppState.goal.level,
-            ),
-            class_name="metrics",
-        ),
+        progress(AppState.goal_progress, "Goal progress"),
+        rx.el.p(AppState.current_milestone, class_name="small secondary"),
+        class_name="card stack goal-card",
     )
 
 
@@ -98,7 +91,7 @@ def next_up():
     return rx.cond(
         AppState.next_session.length() > 0,
         section(
-            "Next up",
+            t("Next up"),
             rx.foreach(
                 AppState.next_session,
                 lambda s: rx.el.button(
@@ -125,15 +118,13 @@ def today_page() -> rx.Component:
         rx.el.header(
             rx.el.div(
                 rx.el.p(AppState.today_label, class_name="eyebrow"),
-                rx.el.h1("Today"),
+                rx.el.h1(t("Today")),
             ),
-            link("/profile", rx.el.span(AppState.initials, class_name="avatar me"),
-                 custom_attrs={"aria-label": "Profile"}),
             class_name="page-head",
         ),
         rx.el.div(
-            rx.el.div(voice_button(), goal_card(), today_sessions(), class_name="stack-lg"),
-            rx.el.div(metrics_block(), next_up(), class_name="stack-lg sticky"),
+            rx.el.div(streak_note(), today_list(), assistant_button(), class_name="stack-lg"),
+            rx.el.div(goal_card(), next_up(), class_name="stack-lg sticky"),
             class_name="grid-2 stack-lg",
         ),
     )

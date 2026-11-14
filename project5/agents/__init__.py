@@ -16,6 +16,7 @@ import datetime as dt
 from project5.agents.connector import suggest_people
 from project5.agents.planner import build_plan, sorted_slots
 from project5.agents.researcher import research
+from project5.i18n import tr
 from project5.models import AgentStep, Goal, Member, PlanResult, Profile
 
 
@@ -36,7 +37,9 @@ def validate_goal(goal: Goal, today: dt.date) -> str:
     return ""
 
 
-def make_plan(profile: Profile, goal: Goal, members: list[Member], today: dt.date) -> PlanResult:
+def make_plan(
+    profile: Profile, goal: Goal, members: list[Member], today: dt.date, lang: str = "en"
+) -> PlanResult:
     steps: list[AgentStep] = []
 
     problem = validate_goal(goal, today)
@@ -51,11 +54,14 @@ def make_plan(profile: Profile, goal: Goal, members: list[Member], today: dt.dat
         )
 
     found = research(goal)
+    hobby, level = tr(goal.hobby, lang), tr(goal.level, lang)
+    if lang == "en":
+        hobby, level = hobby.lower(), level.lower()
     steps.append(
         AgentStep(
             "Researcher",
-            f"Found {len(found.resources)} guides and a learning path of {len(found.stages)} stages "
-            f"for {goal.level.lower()} {goal.hobby.lower()}.",
+            tr("Found {resources} guides and a learning path of {stages} stages for {level} {hobby}.", lang)
+            .format(resources=len(found.resources), stages=len(found.stages), level=level, hobby=hobby),
         )
     )
 
@@ -64,8 +70,9 @@ def make_plan(profile: Profile, goal: Goal, members: list[Member], today: dt.dat
     steps.append(
         AgentStep(
             "Planner",
-            f"Placed {len(plan.sessions)} sessions over {plan.weeks} weeks, "
-            f"about {per_week} a week, only in your free slots.",
+            tr("Placed {sessions} sessions over {weeks} weeks, about {per_week} a week, "
+               "only in your free slots.", lang)
+            .format(sessions=len(plan.sessions), weeks=plan.weeks, per_week=per_week),
         )
     )
 
@@ -73,7 +80,8 @@ def make_plan(profile: Profile, goal: Goal, members: list[Member], today: dt.dat
     steps.append(
         AgentStep(
             "Connector",
-            f"Found {len(people)} people learning {goal.hobby.lower()} at a similar level.",
+            tr("Found {people} people learning {hobby} at a similar level.", lang)
+            .format(people=len(people), hobby=hobby),
         )
     )
     return PlanResult(ok=True, plan=plan, steps=steps)

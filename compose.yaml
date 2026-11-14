@@ -5,13 +5,15 @@
 # then open http://localhost:8080. No API keys or .env file are needed.
 services:
   app:
-    build:
-      context: .
-      args:
-        PORT: 8080
-        # Change this (and rebuild) to open the app from a phone on your Wi-Fi,
-        # e.g. API_URL=http://192.168.1.20:8080 docker compose up --build
-        API_URL: ${API_URL:-http://localhost:8080}
+    build: .
     ports:
       - "8080:8080"
+    # The OpenAI key and model settings (optional; see .env.example).
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Address the browser uses to reach the app. To open it from a phone on
+      # the same Wi-Fi: API_URL=http://<your-computer-ip>:8080 docker compose up
+      REFLEX_API_URL: ${API_URL:-http://localhost:8080}
     restart: unless-stopped

@@ -11,7 +11,7 @@ import datetime as dt
 
 from project5.agents import make_plan
 from project5.agents.planner import monday_of
-from project5.models import ChatMessage, ChatRoom, FreeSlot, Goal, Member, Plan, Profile
+from project5.models import ChatMessage, ChatRoom, FreeSlot, Goal, Member, Plan, Profile, Session
 
 ME = "Danylo"
 
@@ -75,6 +75,25 @@ def plan(today: dt.date) -> Plan:
         session.status = "skipped" if n in (2, 7) else "done"
         session.reminder = False
     return result.plan
+
+
+def practice_days(sessions: list[Session], today: dt.date) -> list[str]:
+    """Days the 10-minute daily practice was done: most rest days since the
+    goal started, but not every one (and never today, so there is something
+    left to do)."""
+    session_days = {s.date for s in sessions}
+    start = min((dt.date.fromisoformat(s.date) for s in sessions), default=today)
+    days = []
+    day = start
+    n = 0
+    while day < today:
+        iso = day.isoformat()
+        if iso not in session_days:
+            n += 1
+            if n % 4 != 2:  # one rest day in four was simply missed
+                days.append(iso)
+        day += dt.timedelta(days=1)
+    return days
 
 
 def rooms() -> list[ChatRoom]:

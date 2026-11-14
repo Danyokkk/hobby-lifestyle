@@ -6,7 +6,7 @@ import reflex as rx
 
 from project5.components.icons import icon
 from project5.components.layout import layout
-from project5.components.ui import button, tag
+from project5.components.ui import button, t, tag
 from project5.state import AppState
 
 PLANS = [
@@ -30,7 +30,7 @@ PLANS = [
         "features": [
             "Everything in Basic",
             "Unlimited goals, several hobbies at once",
-            "Talk to your planner by voice",
+            "Hobby Assistant with voice",
             "Researcher picks fresh guides each week",
             "Connector matches you with practice partners",
             "All chatrooms and all leaderboards",
@@ -43,26 +43,26 @@ def plan_card(plan: dict) -> rx.Component:
     current = AppState.subscription == plan["name"]
     return rx.el.article(
         rx.el.div(
-            rx.el.h2(plan["name"]),
-            rx.cond(current, tag(icon("Check", 12, "bold"), "Current plan")),
+            rx.el.h2(t(plan["name"])),
+            rx.cond(current, tag(icon("Check", 12, "bold"), t("Current plan"))),
             class_name="between",
         ),
         rx.el.p(
             rx.el.span(plan["price"], class_name="price"),
             rx.el.span(" EUR", class_name="mono", style={"font-size": "18px"}),
-            rx.el.span(" / month", class_name="secondary"),
+            rx.el.span(" / ", t("month"), class_name="secondary"),
         ),
-        rx.el.p(plan["pitch"], class_name="secondary"),
+        rx.el.p(t(plan["pitch"]), class_name="secondary"),
         rx.el.ul(
-            *[rx.el.li(icon("Check", 16, "bold"), f, class_name="feature") for f in plan["features"]],
+            *[rx.el.li(icon("Check", 16, "bold"), t(f), class_name="feature") for f in plan["features"]],
             class_name="stack",
             style={"list-style": "none", "padding": "0", "margin": "0", "gap": "10px"},
         ),
         rx.cond(
             current,
-            rx.el.p(icon("Check", 16, "bold"), "You are on this plan", class_name="row small secondary",
+            rx.el.p(icon("Check", 16, "bold"), t("You are on this plan"), class_name="row small secondary",
                     style={"gap": "8px", "justify-content": "center", "height": "44px"}),
-            button(f"Choose {plan['name']}", variant="primary", size="block",
+            button(t(f"Choose {plan['name']}"), variant="primary", size="block",
                    on_click=AppState.choose_subscription(plan["name"])),
         ),
         class_name=rx.cond(current, "card stack-lg plan-current", "card stack-lg"),
@@ -74,9 +74,9 @@ def plans_page() -> rx.Component:
         "plans",
         rx.el.header(
             rx.el.div(
-                rx.el.p("Subscription", class_name="eyebrow"),
-                rx.el.h1("Plans"),
-                rx.el.p("Monthly, cancel any time.", class_name="secondary", style={"margin-top": "6px"}),
+                rx.el.p(t("Subscription"), class_name="eyebrow"),
+                rx.el.h1(t("Plans")),
+                rx.el.p(t("Monthly, cancel any time."), class_name="secondary", style={"margin-top": "6px"}),
             ),
             class_name="page-head",
         ),
