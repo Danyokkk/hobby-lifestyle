@@ -1,5 +1,5 @@
-"""The app shell: sidebar on desktop, bottom tabs on phones, and the
-'talk to your planner' sheet that the voice button opens on any screen."""
+"""The app shell: sidebar on desktop, bottom tabs on phones, the streak at
+the top of every page, the quick tutorial, and the Hobby Assistant panel."""
 
 from __future__ import annotations
 
@@ -7,7 +7,8 @@ import reflex as rx
 
 from project5.components.icons import icon
 from project5.components.session import session_sheet
-from project5.components.ui import link, sheet, skeleton_page
+from project5.components.ui import button, link, segmented, sheet, skeleton_page, t
+from project5.i18n import LANGS
 from project5.state import AppState, AssistantState
 
 TABS = (
@@ -27,15 +28,15 @@ def sidebar(active: str):
     return rx.el.nav(
         rx.el.div(rx.el.span(icon("Target", 18, "bold"), class_name="brand-mark"), "Hobby Lifestyle", class_name="brand"),
         *[
-            link(href, icon(icon_name, 22, "fill" if key == active else "regular"), label,
+            link(href, icon(icon_name, 22, "fill" if key == active else "regular"), t(label),
                  class_name="side-link", custom_attrs=_current(key, active))
             for key, label, href, icon_name in TABS
         ],
         rx.el.div(style={"flex": "1"}),
-        link("/plans", icon("Crown", 22), "Plans", class_name="side-link",
+        link("/plans", icon("Crown", 22), t("Plans"), class_name="side-link",
              custom_attrs=_current("plans", active)),
         rx.el.button(
-            icon("Microphone", 22), "Talk to your planner",
+            icon("Sparkle", 22), t("Hobby Assistant"),
             class_name="side-link", type="button", on_click=AssistantState.toggle,
             style={"border": "0", "background": "transparent", "cursor": "pointer", "width": "100%"},
         ),
@@ -47,7 +48,7 @@ def sidebar(active: str):
 def tabbar(active: str):
     return rx.el.nav(
         *[
-            link(href, icon(icon_name, 24, "fill" if key == active else "regular"), label,
+            link(href, icon(icon_name, 24, "fill" if key == active else "regular"), t(label),
                  class_name="tab", custom_attrs=_current(key, active))
             for key, label, href, icon_name in TABS
         ],
@@ -56,21 +57,110 @@ def tabbar(active: str):
     )
 
 
-def assistant_sheet():
-    line = lambda item: rx.el.p(  # noqa: E731
-        item.text,
-        class_name=rx.cond(item.who == "you", "bubble line-you", "bubble"),
+# ---------- streak at the top ----------
+
+def streak_pill():
+    """The fire: lit once something is done today, grey while today is still open."""
+    return link(
+        "/scores",
+        rx.el.span(icon("Fire", 20, "fill"), class_name=rx.cond(AppState.today_done, "fire lit", "fire")),
+        rx.el.span(AppState.streak, class_name="mono streak-count"),
+        rx.el.span(AppState.streak_label, class_name="small secondary"),
+        class_name="streak-pill",
+        custom_attrs={"title": t("Daily streak: finish at least one thing every day.")},
     )
+
+
+def topbar():
+    return rx.el.div(
+        streak_pill(),
+        rx.el.span(rx.el.span(AppState.points, class_name="mono"), " ", t("pts"), class_name="points-pill"),
+        class_name="topbar",
+    )
+
+
+# ---------- quick tutorial ----------
+
+TUTORIAL = (
+    ("HandWaving", "Welcome to Hobby Lifestyle",
+     "Your hobby plan, fitted into your free time. Pick a language to start."),
+    ("Fire", "Keep the fire going",
+     "Finish at least one thing every day: a session or the 10-minute daily practice. Tap Done and your streak grows."),
+    ("CalendarDots", "Your plan",
+     "Plan shows your week. Tap a session to move or skip it, or add it to Google Calendar."),
+    ("Sparkle", "Your Hobby Assistant",
+     "Ask for a tip, a pep talk or what to practise, or tell it to move a session. Type or use your voice."),
+)
+
+
+def tutorial():
+    def step(n: int, icon_name: str, title: str, text: str):
+        children = [
+            rx.el.span(icon(icon_name, 28), class_name="tutorial-icon"),
+            rx.el.h3(t(title)),
+            rx.el.p(t(text), class_name="secondary"),
+        ]
+        if n == 0:
+            children.append(segmented(list(LANGS), AppState.lang, AppState.set_lang, "Language"))
+        return (n, rx.el.div(*children, class_name="stack tutorial-step", style={"gap": "12px"}))
+
+    dots = rx.el.div(
+        *[rx.el.span(class_name=rx.cond(AppState.tutorial_step == n, "tdot on", "tdot")) for n in range(len(TUTORIAL))],
+        class_name="row", style={"gap": "6px"}, custom_attrs={"aria-hidden": "true"},
+    )
+    return sheet(
+        AppState.tutorial_open,
+        AppState.close_tutorial,
+        t("Quick tour"),
+        rx.match(AppState.tutorial_step, *[step(n, *item) for n, item in enumerate(TUTORIAL)], rx.fragment()),
+        rx.el.div(
+            dots,
+            rx.el.div(
+                rx.cond(
+                    AppState.tutorial_step > 0,
+                    button(t("Back"), on_click=AppState.tutorial_back),
+                    button(t("Skip"), variant="ghost", on_click=AppState.close_tutorial),
+                ),
+                button(
+                    rx.cond(AppState.tutorial_step == len(TUTORIAL) - 1, t("Let's start"), t("Next")),
+                    variant="primary",
+                    on_click=AppState.tutorial_next,
+                ),
+                class_name="row",
+            ),
+            class_name="between",
+        ),
+        label="Quick tour",
+    )
+
+
+# ---------- Hobby Assistant ----------
+
+def assistant_sheet():
+    def line(item):
+        return rx.match(
+            item.who,
+            ("you", rx.el.p(item.text, class_name="bubble line-you")),
+            ("note", rx.el.p(icon("Info", 14), item.text, class_name="row tiny muted", style={"gap": "6px"})),
+            rx.cond(
+                item.text == "",
+                rx.el.div(rx.el.span(), rx.el.span(), rx.el.span(), class_name="bubble typing",
+                          custom_attrs={"aria-label": "Thinking"}),
+                rx.el.div(rx.markdown(item.text), class_name="bubble md"),
+            ),
+        )
+
     return sheet(
         AssistantState.open,
         AssistantState.set_open(False),
-        "Talk to your planner",
+        t("Hobby Assistant"),
         rx.cond(
             AssistantState.lines.length() > 0,
             rx.el.div(rx.foreach(AssistantState.lines, line), class_name="convo", role="log",
                       custom_attrs={"aria-live": "polite"}),
             rx.el.div(
-                rx.el.p("Say or type a change. The plan updates right away.", class_name="small secondary"),
+                rx.el.p(t("Ask for a tip, a pep talk or what to practise, or tell it to move a session."),
+                        class_name="small secondary"),
                 rx.el.div(
                     rx.foreach(
                         AssistantState.examples,
@@ -90,24 +180,24 @@ def assistant_sheet():
                 type="button",
                 on_click=AssistantState.start_listening,
                 style={"border": "0", "cursor": "pointer", "width": "48px", "height": "48px"},
-                custom_attrs={"aria-label": "Speak your request"},
+                custom_attrs={"aria-label": t("Speak")},
             ),
             rx.el.input(
                 value=AssistantState.draft,
                 on_change=AssistantState.set_draft,
-                placeholder=rx.cond(AssistantState.listening, "Listening...", "Move tonight's session to tomorrow"),
+                placeholder=rx.cond(AssistantState.listening, t("Listening..."), t("Ask anything about your hobby")),
                 class_name="input grow",
                 name="request",
                 auto_complete="off",
-                custom_attrs={"aria-label": "Request for your planner"},
+                custom_attrs={"aria-label": t("Message")},
             ),
             rx.el.button(icon("PaperPlaneRight", 20, "fill"), type="submit", class_name="icon-btn",
-                         custom_attrs={"aria-label": "Send"}),
+                         disabled=AssistantState.thinking, custom_attrs={"aria-label": t("Send")}),
             on_submit=AssistantState.ask,
             reset_on_submit=False,
             class_name="row",
         ),
-        label="Talk to your planner",
+        label="Hobby Assistant",
     )
 
 
@@ -116,11 +206,12 @@ def layout(active: str, *content) -> rx.Component:
     return rx.el.div(
         sidebar(active),
         rx.el.main(
-            rx.cond(AppState.ready, rx.fragment(*content), skeleton_page()),
+            rx.cond(AppState.ready, rx.fragment(topbar(), *content), skeleton_page()),
             class_name="main",
         ),
         tabbar(active),
         session_sheet(),
         assistant_sheet(),
+        tutorial(),
         class_name="shell",
     )

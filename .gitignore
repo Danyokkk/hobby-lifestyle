@@ -15,6 +15,7 @@ __pycache__/
 .env
 .env.*
 *.env
+!.env.example
 
 # Local tools (agent skills, editor settings, scratch folders)
 .agents/

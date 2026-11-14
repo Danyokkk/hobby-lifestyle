@@ -11,6 +11,17 @@ import reflex as rx
 from reflex_components_core.react_router.dom import ReactRouterLink
 
 from project5.components.icons import icon
+from project5.i18n import RU
+
+
+def t(text: str):
+    """Screen text in the user's language. Returns a Var that follows the
+    language switch, or the plain text when there is nothing to translate."""
+    if text not in RU:
+        return text
+    from project5.state.app import AppState  # here, to avoid an import loop
+
+    return AppState.texts[text]
 
 
 def link(href: str, *children, **props):
@@ -69,9 +80,9 @@ def error_text(message):
     )
 
 
-def field(label: str, control, *, error=None, hint: str = "", html_for: str = ""):
+def field(label, control, *, error=None, hint=None, html_for: str = ""):
     children = [rx.el.label(label, class_name="label", html_for=html_for), control]
-    if hint:
+    if hint is not None:
         children.append(rx.el.p(hint, class_name="tiny muted"))
     if error is not None:
         children.append(error_text(error))
@@ -165,7 +176,7 @@ def sheet(is_open, on_close, title, *children, label: str = ""):
                 rx.el.div(class_name="grabber"),
                 rx.el.div(
                     rx.el.h2(title),
-                    icon_button("X", "Close", plain=True, on_click=on_close),
+                    icon_button("X", t("Close"), plain=True, on_click=on_close),
                     class_name="between",
                 ),
                 *children,

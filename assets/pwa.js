@@ -12,7 +12,7 @@ if ("serviceWorker" in navigator) {
 // 2. Speech to text for "Talk to your planner".
 // Resolves with what was heard, "" if nothing, null if the browser cannot do it,
 // or "error:<reason>" (e.g. microphone permission denied).
-window.hlListen = function () {
+window.hlListen = function (lang) {
   return new Promise(function (resolve) {
     var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
@@ -27,7 +27,7 @@ window.hlListen = function () {
       }
     };
     var rec = new Recognition();
-    rec.lang = navigator.language || "en-US";
+    rec.lang = lang || navigator.language || "en-US";
     rec.interimResults = false;
     rec.maxAlternatives = 1;
     rec.onresult = function (event) {

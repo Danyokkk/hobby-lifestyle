@@ -1,5 +1,5 @@
 """Plan: weekly practice schedule (week / month timetable), reminders,
-milestones, and what each helper contributed."""
+milestones, Google Calendar, and what each helper contributed."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ import reflex as rx
 
 from project5.components.icons import icon
 from project5.components.layout import layout
-from project5.components.ui import empty_state, icon_button, link, section, segmented, switch, tag
-from project5.models import DAYS
-from project5.state import PlanState
+from project5.components.ui import empty_state, icon_button, link, section, segmented, switch, t, tag
+from project5.i18n import DAYS_SHORT
+from project5.state import AppState, PlanState
 from project5.state.plan import DayView, MonthCell, ReminderView
 
 
@@ -23,7 +23,7 @@ def slot_button(s):
         class_name=rx.cond(s.status == "skipped", "slot skipped", "slot"),
         type="button",
         on_click=PlanState.open_session(s.id),
-        custom_attrs={"aria-label": s.title + ", " + s.start + ", " + s.status},
+        custom_attrs={"aria-label": s.title + ", " + s.start},
     )
 
 
@@ -38,7 +38,7 @@ def day_column(day: DayView):
             rx.cond(
                 day.sessions.length() > 0,
                 rx.foreach(day.sessions, slot_button),
-                rx.el.span("Rest", class_name="small muted", style={"padding": "10px 0"}),
+                rx.el.span(t("Rest"), class_name="small muted", style={"padding": "10px 0"}),
             ),
             class_name="stack",
             style={"gap": "6px"},
@@ -50,20 +50,20 @@ def day_column(day: DayView):
 def week_view():
     return rx.el.div(
         rx.el.div(
-            icon_button("CaretLeft", "Previous week", on_click=PlanState.shift_week(-1)),
+            icon_button("CaretLeft", t("Previous week"), on_click=PlanState.shift_week(-1)),
             rx.el.div(
                 rx.el.p(PlanState.week_title, class_name="small", style={"font-weight": "600"}),
                 rx.el.p(PlanState.week_milestone, class_name="small secondary"),
                 class_name="grow",
                 style={"text-align": "center"},
             ),
-            icon_button("CaretRight", "Next week", on_click=PlanState.shift_week(1)),
+            icon_button("CaretRight", t("Next week"), on_click=PlanState.shift_week(1)),
             class_name="row",
         ),
         rx.el.div(rx.foreach(PlanState.week_days, day_column), class_name="week"),
         rx.el.div(
-            rx.el.button("Back to this week", class_name="chip", type="button", on_click=PlanState.this_week),
-            rx.el.span("Tap a session to move, skip or reschedule it.", class_name="small muted"),
+            rx.el.button(t("This week"), class_name="chip", type="button", on_click=PlanState.this_week),
+            rx.el.span(t("Tap a session to move or skip it."), class_name="small muted"),
             class_name="row wrap",
         ),
         class_name="stack",
@@ -84,27 +84,33 @@ def month_cell(cell: MonthCell):
         class_name=classes,
         type="button",
         on_click=PlanState.open_week_of(cell.iso),
-        custom_attrs={"aria-label": cell.iso + ": " + cell.planned.to_string() + " sessions"},
+        custom_attrs={"aria-label": cell.iso},
     )
 
 
 def month_view():
     return rx.el.div(
         rx.el.div(
-            icon_button("CaretLeft", "Previous month", on_click=PlanState.shift_month(-1)),
+            icon_button("CaretLeft", t("Previous month"), on_click=PlanState.shift_month(-1)),
             rx.el.p(PlanState.month_title, class_name="grow", style={"text-align": "center", "font-weight": "600"}),
-            icon_button("CaretRight", "Next month", on_click=PlanState.shift_month(1)),
+            icon_button("CaretRight", t("Next month"), on_click=PlanState.shift_month(1)),
             class_name="row",
         ),
         rx.el.div(
-            *[rx.el.span(d, class_name="month-head") for d in DAYS],
+            rx.cond(
+                AppState.lang == "ru",
+                rx.fragment(*[rx.el.span(d, class_name="month-head") for d in DAYS_SHORT["ru"]]),
+                rx.fragment(*[rx.el.span(d, class_name="month-head") for d in DAYS_SHORT["en"]]),
+            ),
             rx.foreach(PlanState.month_cells, month_cell),
             class_name="month card",
         ),
         rx.el.div(
-            rx.el.span(rx.el.span(class_name="dot filled"), "Done", class_name="row tiny secondary", style={"gap": "6px"}),
-            rx.el.span(rx.el.span(class_name="dot"), "Planned", class_name="row tiny secondary", style={"gap": "6px"}),
-            rx.el.span("Tap a day to open its week.", class_name="tiny muted"),
+            rx.el.span(rx.el.span(class_name="dot filled"), t("Done"), class_name="row tiny secondary",
+                       style={"gap": "6px"}),
+            rx.el.span(rx.el.span(class_name="dot"), t("Planned"), class_name="row tiny secondary",
+                       style={"gap": "6px"}),
+            rx.el.span(t("Tap a day to open its week."), class_name="tiny muted"),
             class_name="row wrap",
             style={"gap": "16px"},
         ),
@@ -119,28 +125,45 @@ def reminder_row(r: ReminderView):
         rx.cond(r.enabled, icon("Bell", 20), icon("BellSlash", 20, style={"color": "var(--muted)"})),
         rx.el.div(
             rx.el.p(r.title, style={"font-weight": "500"}),
-            rx.el.p("Notify ", rx.el.span(r.when, class_name="mono"), class_name="small secondary"),
+            rx.el.p(t("Notify"), " ", rx.el.span(r.when, class_name="mono"), class_name="small secondary"),
             rx.el.p(r.session_time, class_name="tiny muted mono"),
             class_name="grow",
         ),
-        switch(r.enabled, lambda value: PlanState.set_reminder(r.session_id, value), "Reminder for " + r.title),
+        switch(r.enabled, lambda value: PlanState.set_reminder(r.session_id, value), r.title),
         class_name="list-row",
     )
 
 
 def reminders_view():
     return rx.el.div(
-        rx.el.p(
-            PlanState.reminders_on, " reminders on in this plan. Next 7 days below; each arrives 15 minutes before.",
-            class_name="small secondary",
-        ),
+        rx.el.p(t("Each reminder arrives 15 minutes before the session. Next 7 days:"),
+                class_name="small secondary"),
         rx.cond(
             PlanState.reminders.length() > 0,
             rx.el.div(rx.foreach(PlanState.reminders, reminder_row), class_name="list"),
-            rx.el.div(empty_state("BellSlash", "No upcoming sessions",
-                                  "Reminders appear here for the next 7 days."), class_name="card"),
+            rx.el.div(empty_state("BellSlash", t("No upcoming sessions"),
+                                  t("Reminders appear here for the next 7 days.")), class_name="card"),
         ),
         class_name="stack",
+    )
+
+
+# ---------- Google Calendar ----------
+
+def google_calendar():
+    return rx.el.div(
+        rx.el.span(icon("GoogleLogo", 20), class_name="role-icon"),
+        rx.el.div(
+            rx.el.h3(t("Google Calendar")),
+            rx.el.p(t("Download the plan, then in Google Calendar open Settings, Import, and choose the file. "
+                      "Each session can also be added on its own."), class_name="small secondary"),
+            rx.el.button(icon("DownloadSimple", 18), t("Add plan to Google Calendar"), type="button",
+                         class_name="btn btn-sm", on_click=AppState.export_calendar,
+                         style={"align-self": "flex-start"}),
+            class_name="grow stack",
+            style={"gap": "8px"},
+        ),
+        class_name="card role",
     )
 
 
@@ -149,7 +172,7 @@ def reminders_view():
 def milestones():
     def row(m):
         return rx.el.div(
-            rx.el.span("W", m.week, class_name="mono small muted", style={"width": "32px"}),
+            rx.el.span(t("W"), m.week, class_name="mono small muted", style={"width": "36px"}),
             rx.el.div(
                 rx.el.p(m.title, style={"font-weight": "500"}),
                 rx.el.p(m.detail, class_name="small secondary"),
@@ -157,13 +180,21 @@ def milestones():
             ),
             rx.cond(
                 m.week < PlanState.current_week,
-                tag(icon("Check", 12, "bold"), "Past"),
-                rx.cond(m.week == PlanState.current_week, tag(icon("ArrowRight", 12), "This week"), rx.fragment()),
+                tag(icon("Check", 12, "bold"), t("Past")),
+                rx.cond(m.week == PlanState.current_week, tag(icon("ArrowRight", 12), t("This week")),
+                        rx.fragment()),
             ),
             class_name="list-row",
         )
 
-    return section("Weekly milestones", rx.el.div(rx.foreach(PlanState.milestones, row), class_name="list"))
+    return section(t("Weekly milestones"), rx.el.div(rx.foreach(PlanState.milestone_views, row), class_name="list"))
+
+
+ROLES = (
+    ("MagnifyingGlass", "Researcher", "Guides and resources"),
+    ("CalendarPlus", "Planner", "Sessions in your timetable"),
+    ("UsersThree", "Connector", "People at your level"),
+)
 
 
 def helpers():
@@ -171,7 +202,7 @@ def helpers():
         return rx.el.div(
             rx.el.span(icon(icon_name, 20), class_name="role-icon"),
             rx.el.div(
-                rx.el.div(rx.el.h3(name), rx.el.span(what, class_name="tiny muted"), class_name="between"),
+                rx.el.div(rx.el.h3(t(name)), rx.el.span(t(what), class_name="tiny muted"), class_name="between"),
                 *body,
                 class_name="grow stack",
                 style={"gap": "6px"},
@@ -180,29 +211,29 @@ def helpers():
         )
 
     return section(
-        "How this plan was built",
+        t("How this plan was built"),
         rx.el.div(
             role(
                 "MagnifyingGlass", "Researcher", "Guides and resources",
                 rx.foreach(
-                    PlanState.resources,
+                    PlanState.resource_views,
                     lambda r: rx.el.p(rx.el.span(r.kind, class_name="tag"), " ", r.source, ": ", r.title,
                                       class_name="small secondary"),
                 ),
             ),
             role(
                 "CalendarPlus", "Planner", "Sessions in your timetable",
-                rx.el.p(PlanState.sessions.length(), " sessions over ", PlanState.plan_weeks,
-                        " weeks, placed only in your free slots.", class_name="small secondary"),
-                link("/profile", "Edit free time", class_name="btn btn-sm", style={"align-self": "flex-start"}),
+                rx.el.p(t("Sessions"), ": ", PlanState.sessions.length(), " · ", t("Weeks"), ": ",
+                        PlanState.plan_weeks, ". ", t("Only in your free time."), class_name="small secondary"),
+                link("/profile", t("Edit free time"), class_name="btn btn-sm", style={"align-self": "flex-start"}),
             ),
             role(
                 "UsersThree", "Connector", "People at your level",
                 rx.foreach(
                     PlanState.suggested_people,
-                    lambda m: rx.el.p(m.name, " · ", m.level, " · ", m.city, class_name="small secondary"),
+                    lambda m: rx.el.p(m.name, " · ", m.city, class_name="small secondary"),
                 ),
-                link("/community", "Open community", class_name="btn btn-sm", style={"align-self": "flex-start"}),
+                link("/community", t("Open community"), class_name="btn btn-sm", style={"align-self": "flex-start"}),
             ),
             class_name="list",
         ),
@@ -214,22 +245,22 @@ def plan_page() -> rx.Component:
         "plan",
         rx.el.header(
             rx.el.div(
-                rx.el.p("Training plan", class_name="eyebrow"),
-                rx.el.h1(PlanState.goal.target),
-                rx.el.p(PlanState.goal.level, " · ", PlanState.plan_weeks, " weeks · due ",
-                        PlanState.deadline_label, class_name="small secondary", style={"margin-top": "4px"}),
+                rx.el.p(t("Training plan"), class_name="eyebrow"),
+                rx.el.h1(PlanState.goal_target),
+                rx.el.p(PlanState.goal_level, " · ", t("due"), " ", PlanState.deadline_label,
+                        class_name="small secondary", style={"margin-top": "4px"}),
             ),
-            link("/goal", icon("Plus", 18), "New goal", class_name="btn btn-primary"),
+            link("/goal", icon("Plus", 18), t("New goal"), class_name="btn btn-primary"),
             class_name="page-head wrap",
         ),
-        segmented([("week", "Week"), ("month", "Month"), ("reminders", "Reminders")],
-                  PlanState.view, PlanState.set_view, "Timetable view"),
+        segmented([("week", t("Week")), ("month", t("Month")), ("reminders", t("Reminders"))],
+                  PlanState.view, PlanState.set_view, "View"),
         rx.match(
             PlanState.view,
             ("month", month_view()),
             ("reminders", reminders_view()),
             week_view(),
         ),
-        rx.el.div(milestones(), helpers(), class_name="grid-2 stack-lg"),
+        rx.el.div(rx.el.div(google_calendar(), milestones(), class_name="stack-lg"), helpers(),
+                  class_name="grid-2 stack-lg"),
     )
-

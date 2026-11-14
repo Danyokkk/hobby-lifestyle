@@ -46,3 +46,17 @@ def test_tonight_with_nothing_left_today_changes_nothing():
     friday = dt.date(2026, 11, 13)  # the seeded plan has no Friday sessions
     reply = understand("skip tonight's session", seed.profile(), seed.plan(friday).sessions, friday)
     assert reply.action == "none" and reply.text.startswith("Nothing left today")
+
+
+def ask_ru(text):
+    return understand(text, seed.profile(), seed.plan(TODAY).sessions, TODAY, "ru")
+
+
+def test_russian_requests():
+    assert ask_ru("Сделай занятия по 30 минут").action == "length"
+    assert ask_ru("Пропусти сегодня").action in ("skip", "none")
+    move = ask_ru("Перенеси занятие на завтра")
+    assert move.action == "move" and move.text.startswith("Перенесено")
+    assert ask_ru("Выключи напоминания").enabled is False
+    assert ask_ru("Что дальше?").text.startswith("Дальше:")
+    assert ask_ru("Привет").text.startswith("Я могу")

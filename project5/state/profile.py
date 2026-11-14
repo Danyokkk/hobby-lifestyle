@@ -49,20 +49,22 @@ class ProfileState(AppState):
     @rx.event
     def add_slot(self):
         if not self.new_start or not self.new_end:
-            self.slot_error = "Pick a start and an end time."
+            self.slot_error = self._t("Pick a start and an end time.")
             return None
         start, end = to_minutes(self.new_start), to_minutes(self.new_end)
         if end - start < 15:
-            self.slot_error = "A slot needs at least 15 minutes, ending after it starts."
+            self.slot_error = self._t("A slot needs at least 15 minutes, ending after it starts.")
             return None
         for slot in self.profile.free_slots:
             if slot.day == self.new_day and start < to_minutes(slot.end) and to_minutes(slot.start) < end:
-                self.slot_error = f"Overlaps your {slot.day} {slot.start}-{slot.end} slot."
+                self.slot_error = self._t("Overlaps your {day} {start}-{end} slot.").format(
+                    day=self._t(slot.day), start=slot.start, end=slot.end)
                 return None
         number = max((int(s.id[1:]) for s in self.profile.free_slots if s.id[1:].isdigit()), default=0) + 1
         self.profile.free_slots.append(FreeSlot(f"f{number}", self.new_day, self.new_start, self.new_end))
         self.slot_error = ""
-        return rx.toast.success(f"Added {self.new_day} {self.new_start}-{self.new_end}.")
+        return rx.toast.success(self._t("Added {day} {start}-{end}.").format(
+            day=self._t(self.new_day), start=self.new_start, end=self.new_end))
 
     @rx.event
     def remove_slot(self, slot_id: str):
@@ -83,8 +85,8 @@ class ProfileState(AppState):
     def set_leaderboard(self, visible: bool):
         self.profile.show_on_leaderboard = visible
         if visible:
-            return rx.toast("You appear on leaderboards again.")
-        return rx.toast("You are hidden from leaderboards.")
+            return rx.toast(self._t("You appear on leaderboards again."))
+        return rx.toast(self._t("You are hidden from leaderboards."))
 
     # ---------- skills ----------
 
@@ -97,13 +99,13 @@ class ProfileState(AppState):
     def add_skill(self, form_data: dict | None = None):
         skill = self.new_skill.strip()
         if not skill:
-            self.skill_error = "Type a skill, for example: Barre chords."
+            self.skill_error = self._t("Type a skill, for example: Barre chords.")
             return
         if len(skill) > 40:
-            self.skill_error = "Keep it under 40 characters."
+            self.skill_error = self._t("Keep it under 40 characters.")
             return
         if skill.lower() in (s.lower() for s in self.profile.skills):
-            self.skill_error = "Already on your list."
+            self.skill_error = self._t("Already on your list.")
             return
         self.profile.skills.append(skill)
         self.new_skill = ""
@@ -117,11 +119,11 @@ class ProfileState(AppState):
 
     @rx.var
     def step_title(self) -> str:
-        return ONBOARDING_STEPS[self.step]
+        return self._t(ONBOARDING_STEPS[self.step])
 
     @rx.var
     def step_label(self) -> str:
-        return f"Step {self.step + 1} of {len(ONBOARDING_STEPS)}"
+        return self._t("Step {step} of {total}").format(step=self.step + 1, total=len(ONBOARDING_STEPS))
 
     @rx.var
     def is_last_step(self) -> bool:
@@ -134,12 +136,12 @@ class ProfileState(AppState):
     @rx.event
     def next_step(self):
         if self.step == 0 and not self.profile.free_slots:
-            self.slot_error = "Add at least one free slot so the planner has time to use."
+            self.slot_error = self._t("Add at least one free slot so the planner has time to use.")
             return None
         if self.step < len(ONBOARDING_STEPS) - 1:
             self.step += 1
             return None
-        return [rx.redirect("/goal"), rx.toast.success("Profile saved. Now set a goal.")]
+        return [rx.redirect("/goal"), rx.toast.success(self._t("Profile saved. Now set a goal."))]
 
     @rx.event
     def back_step(self):

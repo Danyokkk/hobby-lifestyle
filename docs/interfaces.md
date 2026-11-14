@@ -46,12 +46,30 @@ All types live in [`project5/models.py`](../project5/models.py).
    violations back to the model instead of trusting it.
 4. Run `pytest`. The screens need no change.
 
-## Talk to your planner
+## Hobby Assistant
 
-`agents/assistant.py::understand(text, profile, sessions, today)` returns a `Reply`:
-the text to show and one action (`move`, `skip`, `done`, `length`, `reminders` or `none`).
-The Reflex state applies the action. A language model can replace `understand` as long as it
-returns the same `Reply`.
+Two paths, chosen by `agents/llm.py::enabled()` (is `OPENAI_API_KEY` set?):
+
+- **Live**: `llm.run_turn(text, context, lang, previous_id, call_tool, on_delta)` streams the
+  model's answer through `on_delta` and runs its tool calls through `call_tool(name, args) -> str`.
+  The tools (`llm.TOOLS`) are the only way the model can change anything:
+  `complete_session(session_id)`, `complete_daily_practice()`, `skip_session(session_id)`,
+  `move_session(session_id, date, start)`, `set_reminders(enabled)`, `open_page(page)`.
+  The state checks every call (a move must land in a free slot) and returns a short result text.
+- **Offline**: `agents/assistant.py::understand(text, profile, sessions, today, lang)` returns a
+  `Reply`: the text to show and one action (`move`, `skip`, `done`, `length`, `reminders` or
+  `none`). The Reflex state applies the action.
+
+To use another AI provider, keep `run_turn`'s signature and the tool names; the state and the
+screens do not change.
+
+## Daily streak and Google Calendar
+
+- `agents/streak.py::daily_streak(active_days: set[str], today) -> int`. A day is active when a
+  session was done that day or the daily practice was ticked.
+- `agents/calendar.py::google_link(title, details, date, start, minutes) -> str` and
+  `plan_ics(events, calendar_name) -> str` (events: `id, title, details, date, start, minutes,
+  reminder`).
 
 ## Privacy rules the code keeps
 

@@ -16,17 +16,33 @@ Project 5 · Sasha, Igor, Danylo
 
 | Screen | What you can do |
 | --- | --- |
-| **Today** | See today's practice sessions, tick them off, watch points and goal progress, talk to your planner |
-| **Plan** | Week and month timetable, reminders on/off, move / skip / reschedule a session, weekly milestones |
+| **Today** | Today's sessions and a 10-minute daily practice, each with one **Done** button; goal progress; the Hobby Assistant |
+| **Plan** | Week and month timetable, reminders on/off, move / skip / reschedule a session, weekly milestones, **Google Calendar** |
 | **New goal** | Pick a hobby, a target, your level and a deadline; the Researcher, Planner and Connector build the plan |
 | **Community** | Hobby chatrooms by level, send messages, connect with people at your level |
-| **Scores** | Points, streak, leaderboard filtered by hobby and level |
-| **Profile** | Weekly free time slots, fitness level, skills, session length, leaderboard privacy |
+| **Scores** | Points, daily streak, leaderboard filtered by hobby and level |
+| **Profile** | Weekly free time slots, fitness level, skills, session length, leaderboard privacy, language, replay the quick tour |
 | **Plans** | Basic (5 EUR/month) and Everything (15 EUR/month) |
 
+On every screen:
+
+- **Daily streak**: the fire at the top counts the days in a row with at least one thing done
+  (a session or the daily practice). It lights up once today counts. A day with nothing done
+  starts it again.
+- **Hobby Assistant**: a chat (typed or spoken) that gives tips, cheers you on, explains the app
+  and changes your plan ("move today's session to tomorrow"). With an OpenAI key it is a live AI
+  assistant; without one, a built-in offline planner answers simple requests.
+- **English and Русский**, chosen in the quick tour or in Profile.
+- **Quick tour**: four short steps on the first visit.
+- Small, smooth animations (GSAP), switched off when the system asks for reduced motion.
+
+**Google Calendar** needs no Google account in the app: each session has an "Add to Google
+Calendar" link, and "Add plan to Google Calendar" downloads the whole plan as an `.ics` file
+(Google Calendar → Settings → Import), with a reminder 15 minutes before each session.
+
 The plan generator runs locally and gives the same plan for the same input, so the app needs
-**no API keys, no database and no internet services**. It also installs as an app (PWA) on phones
-and desktops.
+**no database**, and works **without any API key** (the assistant then uses the offline planner).
+It also installs as an app (PWA) on phones and desktops.
 
 ## Run it
 
@@ -49,14 +65,31 @@ docker build -t hobby-lifestyle .
 docker run --rm -p 8080:8080 hobby-lifestyle
 ```
 
-To open the app from your phone on the same Wi-Fi, build it with your computer's address:
+To open the app from your phone on the same Wi-Fi, start it with your computer's address:
 
 ```bash
-API_URL=http://192.168.1.20:8080 docker compose up --build
+API_URL=http://192.168.1.20:8080 docker compose up
 ```
 
 (The service worker and "install app" need `localhost` or HTTPS; on a LAN address the app still
 works, it just is not installable.)
+
+### Turn on the AI assistant (optional)
+
+```bash
+cp .env.example .env
+```
+
+Put your key after `OPENAI_API_KEY=` in `.env` (this file is never committed or copied into the
+Docker image). `MODEL` picks the model; `OPENAI_REASONING_EFFORT` and `OPENAI_REASONING_MODE`
+set how hard it thinks. To find the strongest settings your key and model accept and save them:
+
+```bash
+python scripts/check_model.py
+```
+
+`docker compose up` reads `.env` by itself; with plain Docker add `--env-file .env` to
+`docker run`.
 
 ### Without Docker (for development)
 
@@ -88,13 +121,18 @@ project5/
     researcher.py    finds guides and a learning path for the hobby
     planner.py       places sessions into free time slots
     connector.py     suggests people with the same hobby and level
-    assistant.py     understands "move tonight's session to tomorrow"
+    assistant.py     offline planner: understands "move tonight's session to tomorrow" (EN/RU)
+    llm.py           the live Hobby Assistant: OpenAI model, instructions, tools
+    streak.py        the daily streak
+    calendar.py      Google Calendar link and .ics export
     __init__.py      make_plan(): runs the three helpers in order
+  i18n.py          English → Russian text, day and month names, plurals
   state/           Reflex state, one file per screen; app.py owns the data
   components/      reusable UI: buttons, inputs, sheet, tab bar, icons
   pages/           one file per screen
-assets/            styles.css (design system), PWA files, icons
-tests/             pytest tests for the planner and the assistant
+assets/            styles.css (design system), motion.js + vendor/gsap.min.js, PWA files, icons
+scripts/           check_model.py (AI settings), make_icons.py
+tests/             pytest tests: planner, assistant, streak, calendar, translations
 docs/              walkthrough of the code, interfaces, branch rules
 ```
 

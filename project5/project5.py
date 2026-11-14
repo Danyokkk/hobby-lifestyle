@@ -9,7 +9,7 @@ from __future__ import annotations
 import reflex as rx
 
 from project5 import pages
-from project5.state import AppState, GoalState, ProfileState, ScoresState
+from project5.state import AppState, GoalState, PlanState, ProfileState, ScoresState
 
 DESCRIPTION = (
     "Hobby planner app: learn a new hobby with a skill goal planner that builds "
@@ -37,6 +37,9 @@ HEAD = [
         href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap",
     ),
     rx.el.script(src="/pwa.js", defer=True),
+    # GSAP 3.15.1, downloaded into assets/vendor, then our animations.
+    rx.el.script(src="/vendor/gsap.min.js", defer=True),
+    rx.el.script(src="/motion.js", defer=True),
 ]
 
 app = rx.App(
@@ -67,5 +70,5 @@ for route, page, title, extra in ROUTES:
         title=title,
         description=DESCRIPTION,
         image="/icon-512.png",
-        on_load=[AppState.load, *extra],
+        on_load=[AppState.load, PlanState.close_session, *extra],  # a page change closes the session sheet
     )

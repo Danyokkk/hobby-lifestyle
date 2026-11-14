@@ -1,63 +1,54 @@
-"""Session pieces shared by Today and Plan: the row, the status label, and
-the action sheet for done / skip / move / reschedule."""
+"""Session pieces shared by Today and Plan: the row with its Done button,
+the status label, and the sheet for done / skip / move / Google Calendar."""
 
 from __future__ import annotations
 
 import reflex as rx
 
 from project5.components.icons import icon
-from project5.components.ui import button, sheet, tag
+from project5.components.ui import button, sheet, t, tag
 from project5.state import AppState, PlanState
 from project5.state.app import SessionView
 
 
 def status_tag(status) -> rx.Component:
-    """Neutral label + icon: the accent is kept for the checkmark itself."""
+    """Neutral label + icon: the accent is kept for the Done button itself."""
     return rx.match(
         status,
-        ("done", tag(icon("Check", 12, "bold"), "Done")),
-        ("skipped", tag(icon("SkipForward", 12), "Skipped")),
-        tag(icon("Clock", 12), "Planned"),
+        ("done", tag(icon("Check", 12, "bold"), t("Done"))),
+        ("skipped", tag(icon("SkipForward", 12), t("Skipped"))),
+        tag(icon("Clock", 12), t("Planned")),
     )
 
 
-def check_button(session: SessionView) -> rx.Component:
-    return rx.el.button(
-        rx.cond(
-            session.status == "skipped",
-            icon("SkipForward", 14),
-            icon("Check", 16, "bold"),
+def done_button(session: SessionView) -> rx.Component:
+    """One big, obvious button. Tapping it again undoes it."""
+    return rx.cond(
+        session.status == "skipped",
+        rx.el.button(icon("ArrowCounterClockwise", 16), t("Restore"), class_name="done-btn ghost", type="button",
+                     on_click=AppState.restore_session(session.id)),
+        rx.el.button(
+            icon("Check", 18, "bold"),
+            t("Done"),
+            class_name=rx.cond(session.status == "done", "done-btn is-done", "done-btn"),
+            type="button",
+            on_click=AppState.toggle_done(session.id),
+            custom_attrs={"aria-pressed": session.status == "done"},
         ),
-        class_name=rx.cond(session.status == "skipped", "check skipped", "check"),
-        role="checkbox",
-        type="button",
-        on_click=AppState.toggle_done(session.id),
-        custom_attrs={
-            "aria-checked": session.status == "done",
-            "aria-label": "Done: " + session.title,
-        },
     )
 
 
 def session_row(session: SessionView) -> rx.Component:
     return rx.el.div(
-        rx.el.span(session.start, class_name="session-time"),
         rx.el.button(
+            rx.el.span(session.start, " · ", session.minutes, " ", t("min"), class_name="mono tiny secondary"),
             rx.el.span(session.title, class_name="session-title"),
             rx.el.span(session.detail, class_name="small secondary"),
-            rx.el.span(
-                status_tag(session.status),
-                rx.el.span(session.minutes, " min", class_name="tiny muted mono", style={"white-space": "nowrap"}),
-                rx.cond(session.reminder, icon("Bell", 14, custom_attrs={"aria-label": "Reminder on"})),
-                class_name="row",
-                style={"gap": "8px", "margin-top": "4px"},
-            ),
             class_name="session-open",
             type="button",
             on_click=PlanState.open_session(session.id),
-            custom_attrs={"aria-label": "Open " + session.title},
         ),
-        check_button(session),
+        done_button(session),
         class_name=rx.cond(session.status == "done", "session done", "session"),
     )
 
@@ -73,7 +64,7 @@ def session_sheet() -> rx.Component:
                 rx.el.p(s.detail, class_name="secondary"),
                 rx.el.p(icon("BookOpenText", 16), s.resource, class_name="row small secondary",
                         style={"gap": "8px"}),
-                rx.el.div(status_tag(s.status), tag("+", s.points, " pts", extra="mono"),
+                rx.el.div(status_tag(s.status), tag("+", s.points, " ", t("pts"), extra="mono"),
                           class_name="row", style={"gap": "8px"}),
                 class_name="stack",
                 style={"gap": "8px"},
@@ -81,28 +72,33 @@ def session_sheet() -> rx.Component:
             rx.el.div(
                 rx.cond(
                     s.status == "done",
-                    button("Mark not done", icon_name="ArrowCounterClockwise", on_click=PlanState.sheet_done),
-                    button("Mark done", icon_name="Check", variant="primary", on_click=PlanState.sheet_done),
+                    button(t("Undo"), icon_name="ArrowCounterClockwise", on_click=PlanState.sheet_done),
+                    button(t("Done"), icon_name="Check", variant="primary", on_click=PlanState.sheet_done),
                 ),
                 rx.cond(
                     s.status == "skipped",
-                    button("Restore", icon_name="ArrowCounterClockwise",
+                    button(t("Restore"), icon_name="ArrowCounterClockwise",
                            on_click=[AppState.restore_session(s.id), PlanState.close_session]),
-                    button("Skip", icon_name="SkipForward", on_click=PlanState.sheet_skip),
+                    button(t("Skip"), icon_name="SkipForward", on_click=PlanState.sheet_skip),
                 ),
-                button("Next free slot", icon_name="ArrowsClockwise", on_click=PlanState.reschedule_next),
+                button(t("Next free slot"), icon_name="ArrowsClockwise", on_click=PlanState.reschedule_next),
                 class_name="row wrap",
                 style={"gap": "8px"},
             ),
+            rx.el.a(
+                icon("GoogleLogo", 18), t("Add to Google Calendar"),
+                href=s.calendar_url, target="_blank", rel="noopener noreferrer", class_name="btn btn-sm",
+                style={"align-self": "flex-start"},
+            ),
             rx.el.hr(class_name="divider"),
             rx.el.div(
-                rx.el.label("Move to", class_name="label", html_for="move-to"),
+                rx.el.label(t("Move to"), class_name="label", html_for="move-to"),
                 rx.cond(
                     PlanState.move_options.length() > 0,
                     rx.el.div(
                         rx.el.div(
                             rx.el.select(
-                                rx.el.option("Choose a free slot", value="", disabled=True),
+                                rx.el.option(t("Choose a free slot"), value="", disabled=True),
                                 rx.foreach(
                                     PlanState.move_options,
                                     lambda o: rx.el.option(o.label, value=o.value),
@@ -115,23 +111,22 @@ def session_sheet() -> rx.Component:
                             icon("CaretDown", 16),
                             class_name="select-wrap grow",
                         ),
-                        button("Move", variant="primary", on_click=PlanState.confirm_move),
+                        button(t("Move"), variant="primary", on_click=PlanState.confirm_move),
                         class_name="row",
                     ),
-                    rx.el.p("No free slots in the next two weeks. Add one in Profile.",
+                    rx.el.p(t("No free slots in the next two weeks. Add one in Profile."),
                             class_name="small secondary"),
                 ),
                 class_name="field",
             ),
-            rx.el.p("Only your free time slots are offered.", class_name="tiny muted"),
+            rx.el.p(t("Only your free time slots are offered."), class_name="tiny muted"),
             class_name="stack-lg",
         )
 
     return sheet(
         PlanState.open_session_id != "",
         PlanState.close_session,
-        "Session",
+        t("Session"),
         rx.foreach(PlanState.open_session_view, body),
-        label="Session details",
+        label="Session",
     )
-
