@@ -1,6 +1,27 @@
+# Built by Reflex on every run
 .states
 .web
-*.py[cod]
-__pycache__/
-*.db
 assets/external/
+reflex.log
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local data and secrets
+*.db
+.env
+.env.*
+*.env
+
+# Local tools (agent skills, editor settings, scratch folders)
+.agents/
+skills-lock.json
+.claude/
+_site/
+learning/
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,150 @@
+"""Data model for Hobby Lifestyle.
+
+Every piece of data the app keeps is one of these small dataclasses. They are
+plain Python (no database, no Reflex imports) so the plan generator and the
+tests can use them without starting the web app. Reflex knows how to send
+dataclasses to the browser, so the same objects also live in the UI state.
+"""
+
+from __future__ import annotations
+
+import dataclasses
+
+# Fixed vocabularies. Using tuples keeps the order stable for dropdowns.
+DAYS: tuple[str, ...] = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
+LEVELS: tuple[str, ...] = ("Beginner", "Intermediate", "Advanced")
+FITNESS_LEVELS: tuple[str, ...] = ("Light", "Moderate", "Active")
+HOBBIES: tuple[str, ...] = ("Guitar", "Running", "Drawing", "Chess")
+SESSION_LENGTHS: tuple[int, ...] = (20, 30, 45, 60)
+
+
+@dataclasses.dataclass
+class FreeSlot:
+    """One window in the weekly timetable when the user can practise."""
+
+    id: str
+    day: str  # one of DAYS
+    start: str  # "HH:MM", 24-hour clock
+    end: str  # "HH:MM", later than start
+
+
+@dataclasses.dataclass
+class Profile:
+    """What the user told us about themselves during onboarding."""
+
+    name: str
+    fitness: str  # one of FITNESS_LEVELS
+    session_minutes: int  # preferred session length
+    skills: list[str]  # things they already know, e.g. "Open chords"
+    free_slots: list[FreeSlot]
+    show_on_leaderboard: bool = True
+
+
+@dataclasses.dataclass
+class Goal:
+    """A measurable hobby target with a deadline."""
+
+    hobby: str  # one of HOBBIES
+    target: str  # "Play 5 songs on guitar"
+    level: str  # one of LEVELS, the level the user starts from
+    start_date: str  # ISO date, always a Monday
+    deadline: str  # ISO date
+
+
+@dataclasses.dataclass
+class Resource:
+    """A guide, video or drill the Researcher picked for the goal."""
+
+    title: str
+    kind: str  # "Video", "Article", "Drill", "Book", "App"
+    source: str  # where it comes from, e.g. "JustinGuitar"
+
+
+@dataclasses.dataclass
+class Milestone:
+    """What one week of the plan is aiming for."""
+
+    week: int  # 1-based
+    title: str
+    detail: str
+
+
+@dataclasses.dataclass
+class Session:
+    """One practice session placed into a free slot."""
+
+    id: str
+    week: int
+    date: str  # ISO date
+    start: str  # "HH:MM"
+    minutes: int
+    title: str
+    detail: str
+    resource: str
+    status: str = "planned"  # "planned" | "done" | "skipped"
+    reminder: bool = True
+
+
+@dataclasses.dataclass
+class Plan:
+    """The generated training plan: weekly milestones plus sessions."""
+
+    goal: Goal
+    weeks: int
+    milestones: list[Milestone]
+    sessions: list[Session]
+    resources: list[Resource]
+
+
+@dataclasses.dataclass
+class AgentStep:
+    """One line of the trace shown while the helpers build a plan."""
+
+    role: str  # "Researcher" | "Planner" | "Connector"
+    summary: str
+
+
+@dataclasses.dataclass
+class PlanResult:
+    """What make_plan returns: either a plan or a readable error."""
+
+    ok: bool
+    plan: Plan | None
+    steps: list[AgentStep]
+    error: str = ""
+
+
+@dataclasses.dataclass
+class Member:
+    """Another person in the community. Only public fields live here:
+    never their timetable or plan."""
+
+    id: str
+    name: str
+    initials: str
+    hobby: str
+    level: str
+    points: int
+    streak: int
+    city: str
+    show_on_leaderboard: bool = True
+
+
+@dataclasses.dataclass
+class ChatMessage:
+    id: str
+    room_id: str
+    author: str
+    initials: str
+    text: str
+    time: str  # "HH:MM" or "Mon 18:40"
+    mine: bool = False
+
+
+@dataclasses.dataclass
+class ChatRoom:
+    id: str
+    hobby: str
+    level: str
+    members: int
+    last_message: str = ""
