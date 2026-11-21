@@ -77,16 +77,13 @@ works, it just is not installable.)
 ### Turn on the AI assistant (optional)
 
 ```bash
-cp .env.example .env
+python scripts/set_key.py
 ```
 
-Put your key after `OPENAI_API_KEY=` in `.env` (this file is never committed or copied into the
-Docker image). `MODEL` picks the model; `OPENAI_REASONING_EFFORT` and `OPENAI_REASONING_MODE`
-set how hard it thinks. To find the strongest settings your key and model accept and save them:
-
-```bash
-python scripts/check_model.py
-```
+Paste your OpenAI key when it asks (it stays hidden) and press Enter. It saves the key to `.env`
+(never committed or copied into the Docker image), then finds the strongest settings your key and
+model accept (`OPENAI_REASONING_EFFORT`, `OPENAI_REASONING_MODE`) and saves those too. Restart the
+app afterwards. `MODEL` in `.env` picks the model; `scripts/check_model.py` re-runs just the check.
 
 `docker compose up` reads `.env` by itself; with plain Docker add `--env-file .env` to
 `docker run`.

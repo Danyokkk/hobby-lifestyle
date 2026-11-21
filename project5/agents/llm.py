@@ -28,6 +28,9 @@ load_dotenv()
 MAX_TOOL_ROUNDS = 5
 
 
+DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
+
 def settings() -> dict:
     return {
         "api_key": os.getenv("OPENAI_API_KEY", "").strip(),
@@ -136,7 +139,9 @@ def client():
     from openai import AsyncOpenAI
 
     s = settings()
-    return AsyncOpenAI(api_key=s["api_key"], base_url=s["base_url"], timeout=300)
+    # An empty OPENAI_BASE_URL= line in .env must mean "the normal OpenAI address":
+    # passing None would make the SDK read that empty variable and fail to connect.
+    return AsyncOpenAI(api_key=s["api_key"], base_url=s["base_url"] or DEFAULT_BASE_URL, timeout=300)
 
 
 async def run_turn(
