@@ -38,6 +38,7 @@ class Profile:
     skills: list[str]  # things they already know, e.g. "Open chords"
     free_slots: list[FreeSlot]
     show_on_leaderboard: bool = True
+    city: str = "Kyiv"
 
 
 @dataclasses.dataclass
@@ -152,6 +153,7 @@ class ChatMessage:
     text: str
     time: str  # "HH:MM" or "Mon 18:40"
     mine: bool = False
+    author_id: str = ""
 
 
 @dataclasses.dataclass

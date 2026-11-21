@@ -68,8 +68,9 @@ sets every number on `/admin` (unlocked with `ADMIN_PASSWORD`); they apply to ev
 
 Without an API key everything still works: the built-in planner runs locally and gives the
 same plan for the same input, and the assistant uses the offline planner. The app needs
-**no database**: your data stays in your browser; the admin rules and calendar feeds are small
-files in `DATA_DIR` (a Docker volume).
+**no database**: profiles, plans and chat live in the server's memory (a demo: they reset when the
+app restarts), language, the habit log and calendar links stay in your browser, and the admin
+rules and calendar feeds are small files in `DATA_DIR` (a Docker volume).
 It also installs as an app (PWA) on phones and desktops.
 
 ## Run it
@@ -182,8 +183,9 @@ tests/             pytest tests: planner, AI planner (fake model), assistant, st
 docs/              walkthrough of the code, interfaces
 ```
 
-- **Reflex** (Python) renders the UI and keeps state on the server; each browser tab gets its own
-  copy, so you only ever see your own timetable and plan.
+- **Reflex** (Python) renders the UI and keeps state on the server. Each browser tab is logged into
+  one profile (switch at the top right) and sees only that profile's timetable and plan; the
+  leaderboard and chatrooms are shared between profiles.
 - **The helpers** sit behind one function, `plan_goal(profile, goal, members, today, lang)`,
   which reports each step as it happens. **Code vs model**: code builds the calendar of free
   slots, the weekly budget and every check; the model only writes the curriculum (milestones,

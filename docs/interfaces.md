@@ -91,7 +91,8 @@ screens do not change.
 
 ## Privacy rules the code keeps
 
-- State is per browser tab; there is no shared store of other users' plans.
+- Each browser tab is logged into one profile; accounts, the leaderboard and chat are shared in the
+  server's memory (no database, reset on restart). A tab only shows its own profile's plan.
 - The live calendar is only reachable with its random token; "Stop updating" switches to a new
   token so the old address stops working.
 - The user's own calendar is read only, and its address stays in their browser.

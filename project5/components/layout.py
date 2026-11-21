@@ -1,5 +1,5 @@
 """The app shell: sidebar on desktop, bottom tabs on phones, the streak at
-the top of every page, the quick tutorial, and the Hobby Assistant panel."""
+the top of every page, the quick tutorial, the profile switcher, and the Hobby Assistant panel."""
 
 from __future__ import annotations
 
@@ -8,9 +8,11 @@ import reflex as rx
 from project5.components.icons import icon
 from project5.components.session import session_sheet
 from project5.components.streak import celebration, streak_pill, streak_sheet
-from project5.components.ui import button, link, segmented, sheet, skeleton_page, t
+from project5.components.ui import avatar, button, error_text, field, link, segmented, select, sheet, skeleton_page, t
 from project5.i18n import LANGS
+from project5.models import HOBBIES, LEVELS
 from project5.state import AppState, AssistantState
+from project5.state.app import ProfileOptionView
 
 TABS = (
     ("today", "Today", "/", "Sun"),
@@ -41,6 +43,14 @@ def sidebar(active: str):
             class_name="side-link", type="button", on_click=AssistantState.toggle,
             style={"border": "0", "background": "transparent", "cursor": "pointer", "width": "100%"},
         ),
+        rx.el.button(
+            icon("UserCircle", 22),
+            rx.el.span(AppState.profile.name),
+            class_name="side-link",
+            type="button",
+            on_click=AppState.open_switcher,
+            style={"border": "0", "background": "transparent", "cursor": "pointer", "width": "100%"},
+        ),
         class_name="sidebar",
         custom_attrs={"aria-label": "Main"},
     )
@@ -58,15 +68,120 @@ def tabbar(active: str):
     )
 
 
-# ---------- streak and points at the top ----------
+# ---------- streak, points and profile at the top ----------
+
+def profile_pill():
+    """Opens the multi-profile login / switcher sheet."""
+    return rx.el.button(
+        avatar(AppState.initials, me=True),
+        rx.el.span(AppState.profile.name, class_name="small", style={"fontWeight": "500"}),
+        icon("CaretDown", 14),
+        type="button",
+        on_click=AppState.open_switcher,
+        class_name="points-pill row",
+        style={"gap": "8px", "cursor": "pointer", "border": "0", "paddingLeft": "6px"},
+        custom_attrs={"aria-label": t("Switch profile"), "title": t("Switch or log into another profile")},
+    )
+
 
 def topbar():
     return rx.el.div(
         streak_pill(),
-        link("/scores", rx.el.span(AppState.points, class_name="mono"), " ", t("pts"),
-             rx.el.span(t("Lv"), " ", AppState.level, class_name="lv tiny mono"), class_name="points-pill",
-             custom_attrs={"aria-label": t("Points and level: open Scores")}),
+        rx.el.div(
+            link("/scores", rx.el.span(AppState.points, class_name="mono"), " ", t("pts"),
+                 rx.el.span(t("Lv"), " ", AppState.level, class_name="lv tiny mono"), class_name="points-pill",
+                 custom_attrs={"aria-label": t("Points and level: open Scores")}),
+            profile_pill(),
+            class_name="row",
+            style={"gap": "8px"},
+        ),
         class_name="topbar",
+    )
+
+
+# ---------- profile switcher / login sheet ----------
+
+def profile_switcher_sheet():
+    def profile_row(m: ProfileOptionView):
+        return rx.el.div(
+            avatar(m.initials, me=m.is_current),
+            rx.el.div(
+                rx.el.p(m.name, style={"fontWeight": "500"}),
+                rx.el.p(
+                    m.detail, " · ",
+                    rx.el.span(m.points, class_name="mono"), " ", t("pts"),
+                    class_name="small secondary",
+                ),
+                class_name="grow",
+            ),
+            rx.cond(
+                m.is_current,
+                rx.el.span(icon("Check", 14, "bold"), t("Current"), class_name="tag"),
+                button(t("Log in"), size="sm", variant="primary", on_click=AppState.switch_profile(m.id)),
+            ),
+            class_name="list-row",
+        )
+
+    return sheet(
+        AppState.switcher_open,
+        AppState.close_switcher,
+        t("Switch profile"),
+        rx.el.div(
+            rx.el.p(
+                t("Log in as any profile to test chatrooms and leaderboards across tabs, or create a new profile."),
+                class_name="small secondary",
+            ),
+            rx.el.div(
+                rx.foreach(AppState.login_profile_views, profile_row),
+                class_name="list",
+            ),
+            rx.el.hr(class_name="divider"),
+            rx.el.form(
+                rx.el.h3(t("Create & log into new profile")),
+                rx.el.div(
+                    field(
+                        t("Name"),
+                        rx.el.input(
+                            value=AppState.new_profile_name,
+                            on_change=AppState.set_new_profile_name,
+                            placeholder=t("e.g. Olena"),
+                            class_name="input",
+                        ),
+                    ),
+                    field(
+                        t("City"),
+                        rx.el.input(
+                            value=AppState.new_profile_city,
+                            on_change=AppState.set_new_profile_city,
+                            placeholder=t("e.g. Kyiv"),
+                            class_name="input",
+                        ),
+                    ),
+                    class_name="row",
+                    style={"gap": "12px"},
+                ),
+                rx.el.div(
+                    field(
+                        t("Hobby"),
+                        select([(h, t(h)) for h in HOBBIES], AppState.new_profile_hobby, AppState.set_new_profile_hobby),
+                    ),
+                    field(
+                        t("Level"),
+                        select([(lv, t(lv)) for lv in LEVELS], AppState.new_profile_level, AppState.set_new_profile_level),
+                    ),
+                    class_name="row",
+                    style={"gap": "12px"},
+                ),
+                error_text(AppState.new_profile_error),
+                button(t("Create & log in"), icon_name="UserPlus", variant="primary", type="submit"),
+                on_submit=AppState.create_and_login_profile,
+                reset_on_submit=False,
+                class_name="stack",
+                style={"gap": "12px"},
+            ),
+            class_name="stack-lg",
+        ),
+        label="Switch profile",
     )
 
 
@@ -207,9 +322,10 @@ def layout(active: str, *content) -> rx.Component:
         assistant_sheet(),
         streak_sheet(),
         celebration(),
+        profile_switcher_sheet(),
         tutorial(),
         class_name="shell",
-        # Read by assets/motion.js: the streak freezes over in the last hours before midnight.
+        # Read by assets/streak.js: the streak freezes over in the last hours before midnight.
         custom_attrs={"data-today-done": AppState.today_done.to_string(), "data-risk-hours": AppState.rules.risk_hours,
                       "data-lang": AppState.lang},
     )

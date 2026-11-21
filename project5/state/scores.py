@@ -7,7 +7,7 @@ import dataclasses
 import reflex as rx
 
 from project5.rules import POINT_RULES
-from project5.state.app import AppState
+from project5.state.app import AppState, parse_day
 
 
 @dataclasses.dataclass
@@ -36,11 +36,20 @@ class ScoresState(AppState):
 
     @rx.event
     def start_page(self):
-        """First visit: show the board for your own hobby and level."""
+        """Refresh live scores from the shared store and set default filters on first visit."""
+        self._refresh_shared(parse_day(self.today_iso))
         if not self.filters_set:
             self.hobby_filter = self.goal.hobby
             self.level_filter = self.goal.level
             self.filters_set = True
+
+    @rx.event
+    def reset_filters(self):
+        """Snap leaderboard filters to the newly logged-in profile's hobby and level."""
+        self._refresh_shared(parse_day(self.today_iso))
+        self.hobby_filter = self.goal.hobby
+        self.level_filter = self.goal.level
+        self.filters_set = True
 
     @rx.event
     def set_hobby_filter(self, value: str):
@@ -60,11 +69,12 @@ class ScoresState(AppState):
 
     @rx.var
     def leaderboard(self) -> list[Row]:
-        """Visible members matching the filters, plus you if you opted in."""
+        """Visible members matching the filters, plus the active profile if opted in."""
         entries = [
             (m.name, m.initials, f"{self._t(m.hobby)} · {self._t(m.level)} · {m.city}", m.points, m.streak, False)
             for m in self.members
-            if m.show_on_leaderboard
+            if m.id != self.user_id
+            and m.show_on_leaderboard
             and self.hobby_filter in ("All hobbies", m.hobby)
             and self.level_filter in ("All levels", m.level)
         ]
@@ -73,11 +83,12 @@ class ScoresState(AppState):
             self.goal.level,
         )
         if self.profile.show_on_leaderboard and me_matches:
+            city_suffix = f" · {self.profile.city}" if getattr(self.profile, "city", "") else ""
             entries.append(
                 (
                     f"{self.profile.name} ({self._t('you')})",
-                    self.profile.name[:2].upper(),
-                    f"{self._t(self.goal.hobby)} · {self._t(self.goal.level)}",
+                    (self.profile.name[:2] or "ME").upper(),
+                    f"{self._t(self.goal.hobby)} · {self._t(self.goal.level)}{city_suffix}",
                     self.points,
                     self.streak,
                     True,

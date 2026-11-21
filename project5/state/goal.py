@@ -154,6 +154,7 @@ class GoalState(AppState):
             self.resources = plan.resources
             self.run_info = self._run_info(result)
             self._publish_feed()
+            self._persist_account()
             self.finished = True
             self.target = ""
             weeks = plan.weeks
