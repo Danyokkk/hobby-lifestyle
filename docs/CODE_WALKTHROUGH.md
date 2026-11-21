@@ -41,24 +41,27 @@ repo root, and `testpaths = tests` tells pytest where the tests live.
 
 One stage, one process, one port. Reflex serves both the pages and the live backend on 8080.
 
-| Lines | What it does |
+| Part | What it does |
 | --- | --- |
-| 2 | Starts from the small official Python 3.13 image. |
-| 5 | Copies the `bun` program from its official image. Reflex uses bun to build the React pages it generates from our Python. |
-| 7-9 | Copies only `requirements.txt` and installs Reflex. Docker caches this step, so changing code does not reinstall packages. |
-| 11 | Copies the project. `.dockerignore` keeps `.venv`, `.git` and local folders out. |
-| 13 | Builds the pages once while building the image, so the container starts in a few seconds. |
-| 15 | Documents the port. |
-| 17 | Starts the app: `--env prod` is the fast production mode; `--single-port` serves pages, the websocket and `/ping` on the same port (8080). |
+| `FROM python:3.13-slim` | The small official Python image. |
+| `ENV` | No `.pyc` files, unbuffered logs, no pip cache, Reflex telemetry off, `DATA_DIR=/data`. |
+| `COPY --from=oven/bun` | The `bun` program, which Reflex uses to build the React pages it generates from our Python. |
+| `useradd ... app` | The app runs as a normal user, never as root; `/data` belongs to it. |
+| `COPY requirements.txt` + `pip install` | Installed before the code is copied, so Docker caches it and code changes do not reinstall packages. |
+| `COPY . .` | The app only: `.dockerignore` leaves out secrets, tests, docs, scripts and local folders. |
+| `reflex export --frontend-only` | Builds the pages once while building the image, so the container starts in seconds. |
+| `VOLUME /data` | Admin rules and calendar feeds; compose mounts a named volume so they survive restarts. |
+| `HEALTHCHECK` | Asks `/ping` every 30 seconds. |
+| `CMD` | `--env prod` is the fast production mode; `--single-port` serves pages, the websocket, `/ping` and `/calendar/...` on 8080. |
 
 ### `compose.yaml`
 
 `docker compose up --build` reads this file: build the image from `.`, map port 8080 to your
-machine, restart it if it crashes. `REFLEX_API_URL` is the address the browser uses to reach the
-app; it defaults to `http://localhost:8080` and is read when the container starts, so opening the
-app from a phone only needs `API_URL=http://<your-ip>:8080 docker compose up`, no rebuild.
-`env_file` passes `.env` (the OpenAI key and model settings) into the container when the file
-exists; without it the assistant uses the offline planner.
+machine, keep `/data` in the `hobby-data` volume, restart it if it crashes. `REFLEX_API_URL` is
+the address the browser uses to reach the app; it defaults to `http://localhost:8080` and is read
+when the container starts, so opening the app from a phone only needs
+`API_URL=http://<your-ip>:8080 docker compose up`, no rebuild. `env_file` passes `.env` (the
+OpenAI key, `ADMIN_PASSWORD`, `PUBLIC_URL`) into the container when the file exists.
 
 ### `.env.example`
 
@@ -205,24 +208,49 @@ OpenAI key, or when the AI service fails.
 | Part | What it does |
 | --- | --- |
 | `load_dotenv()`, `settings()` | Reads `.env`: `OPENAI_API_KEY`, `MODEL` (default `gpt-6-luna`), reasoning effort and mode, verbosity, optional base URL. `enabled()` is true when a key is set. |
-| `TOOLS` | What the model may do in the app, as strict JSON schemas: complete a session, complete the daily practice, skip, move (only to a listed free slot), reminders on/off, open a page. |
-| `INSTRUCTIONS` | Who the assistant is (a warm hobby coach), how the app works (streak, Done, plan, Google Calendar), rules (short answers, only free slots, reply in the app's language) and a `{context}` slot. |
+| `TOOLS` | What the model may do in the app, as strict JSON schemas: complete a session, complete the daily practice, skip, move (only to a listed free slot), reminders on/off, open a page, add an extra session in a free slot, remember a fact about the user, open the streak calendar, sync the user's calendar. |
+| `INSTRUCTIONS` | Who the assistant is (a warm coach), how to be proactive (time left before midnight, freezes, cheering, using what it learned, saving lasting preferences), how the app works (streak and freezes, points set by the admin, both calendar features) and a `{context}` slot. The context has the local time, hours to midnight, streak and freezes, level, the admin's rules, the learned findings and notes, and busy times. |
 | `request_options()` | Turns the settings into request options; empty settings are left out so the model uses its defaults. |
 | `run_turn()` | One answer: sends the question with the instructions and tools, streams text pieces to `on_delta`, and when the model calls tools, runs them through `call_tool` and sends the results back (at most 5 rounds). Returns the response id, so the next question continues the same conversation (`previous_response_id`). |
 
-### `streak.py`
+### `streak.py` (the Duolingo-style streak)
 
-`daily_streak(active_days, today)`: counts back day by day while the day is in `active_days`.
-It starts from today if today already counts, otherwise from yesterday, so the streak does not
-drop to 0 in the morning before you have done anything.
+`compute(active_days, today, freezes_per_week) -> StreakInfo` replays the rules day by day from
+the first active day: an active day adds one; a missed day uses a freeze if the streak is running
+and one is left (the day is `frozen`, the count stays); otherwise the streak ends (`missed`).
+Every Monday the freezes refill to `freezes_per_week` (they never pile up). Today is `pending`
+until something is done, so the streak never drops in the morning. `StreakInfo` also has the
+freezes left, the longest streak and whether a freeze saved yesterday. `week()` and `month()`
+turn it into the cells of the pop-up's week row and month calendar.
 
-### `calendar.py` (Google Calendar)
+### `habits.py` (what the app learns)
+
+Every Done, Skip, Move and daily practice is logged as `Event(kind, weekday, hour, minutes)` in
+the browser (`hl_habits`, at most 400). `follow_through(events, weekday, hour)` is the share of
+sessions done on that weekday and part of the day, smoothed so one skip does not rule out a whole
+evening (0.5 with no data). `findings(events)` turns the log into up to six plain sentences
+(completion rate, best part of the day, most reliable day, most skipped day, usual length, usual
+streak time) as `(template, values)` so they can be translated.
+
+### `calendar.py` (Google Calendar, both ways)
 
 | Part | What it does |
 | --- | --- |
-| `google_link()` | A `calendar.google.com/calendar/render?action=TEMPLATE...` link that opens Google Calendar with the session filled in. |
-| `_escape()`, `_fold()` | iCalendar rules: escape `\ ; , newline`, and split lines longer than 75 bytes (the next part starts with a space). |
-| `plan_ics()` | The whole plan as one `.ics` file: one `VEVENT` per session, with a `VALARM` 15 minutes before when its reminder is on. Times have no time zone, so they stay at the same clock time. Lines end with `\r\n` as the standard requires. |
+| `google_link()` | A link that opens Google Calendar with one session filled in. |
+| `_escape()`, `_fold()` | iCalendar rules: escape `\ ; , newline`, split lines longer than 75 bytes. |
+| `plan_ics(events, name, live=False)` | Sessions as iCalendar text, with a 15-minute alarm when the reminder is on. `live=True` adds the hints that make calendar apps fetch it again every hour. Times have no time zone, so they stay at the same clock time. |
+| `write_feed()`, `read_feed()`, `feed_path()` | The live "Hobby Lifestyle" calendar of one browser, stored as `DATA_DIR/feeds/<token>.ics`. The token is random (24 characters) and checked against a strict pattern, so no other file can be read. |
+| `subscribe_links()` | The Google "add by URL" link (`calendar.google.com/calendar/render?cid=webcal://...`) and the `webcal://` link for Apple Calendar and Outlook. |
+| `busy_from_ics()` | Reads the user's own calendar with `icalendar` and `recurring-ical-events` (repeating events included): busy minutes per day. All-day events and events marked free do not block anything. |
+| `public_host()`, `fetch_busy()` | Downloads the calendar: https only, never an address inside the server's own network, at most 5 MB. |
+| `free_part()`, `clashes()` | The longest free stretch of a slot on a day, and whether a session overlaps a busy time. |
+
+### `adjust.py`
+
+`fit_around_busy(profile, sessions, busy, today, events)` moves every planned session that clashes
+with a busy time to a free time in the next week (`open_slots` with `busy`), choosing among the
+first three days with room the time with the best `follow_through`. With no room at all the
+session is skipped. Returns the list of changes for the toast.
 
 ---
 
@@ -399,10 +427,25 @@ Every function returns plain HTML elements with a CSS class from `styles.css`.
 | Part | What it does |
 | --- | --- |
 | `TABS`, `sidebar()`, `tabbar()` | The five tabs; desktop sidebar with Plans and "Hobby Assistant" at the bottom; phone tab bar. The current tab gets `aria-current="page"`. |
-| `streak_pill()`, `topbar()` | The fire with the streak count (class `lit` once today counts) and the points, at the top of every page; tapping the fire opens Scores. |
+| `topbar()` | The streak pill (from `components/streak.py`) and the points with your level; tapping the points opens Scores. |
 | `TUTORIAL`, `tutorial()` | The quick tour: four steps (welcome and language, the streak, the plan, the assistant), dots, Skip / Back / Next / "Let's start". Seen once, remembered in the browser. |
 | `assistant_sheet()` | The Hobby Assistant: answers drawn as Markdown, typing dots while it thinks, example chips when empty, mic, text box, Send (off while thinking). |
-| `layout()` | Wraps every page: sidebar, top bar, content (or the skeleton until `ready`), tab bar, and the sheets. |
+| `layout()` | Wraps every page: sidebar, top bar, content (or the skeleton until `ready`), tab bar, the sheets, the streak pop-up and the celebration. The shell carries `data-today-done`, `data-risk-hours` and `data-lang` for `assets/streak.js`. |
+
+### `streak.py` (the streak on screen)
+
+| Part | What it does |
+| --- | --- |
+| `streak_pill()` | The fire, the count, a countdown (only in the last hours) and the freezes left; tapping it opens the pop-up. |
+| `streak_sheet()` | The pop-up: big fire and number, time left or "Today counts", the Mo-Su row (check, snowflake, cross, dashed ring for today), the freezes, a month calendar with arrows (done days join into one band, frozen days are blue), and three numbers. |
+| `celebration()` | Full screen when today's first thing is done: the fire ignites, the old number rolls up into the new one, the week row and a cheer, then Continue. |
+
+### `calendar_card.py`
+
+`calendar_section()`: the Hobby Lifestyle calendar card (Add to Google Calendar, Apple or Outlook,
+Copy address, a note when the app is not yet at a public address, Stop updating) and the "Your own
+calendar" card (paste the secret iCal address, Sync now, Disconnect). `habits_section()`: what the
+assistant learned and the notes it saved, each removable, and Clear.
 
 ### `session.py`
 
@@ -434,8 +477,12 @@ describe what to draw; all behaviour is in the state.
 - **`community.py`**: room chips (scroll sideways on phones), the chat with message bubbles
   (yours dark, on the right), the composer with validation and a characters-left counter near
   the limit, and people at your level with Connect / Requested.
-- **`scores.py`**: four metrics, how points work, filters (hobby, level) and the leaderboard with
-  your row highlighted, plus a note with a link to Profile when you are hidden.
+- **`scores.py`**: four metrics (the streak opens the pop-up), your level with a progress bar,
+  how points work with the admin's numbers, what points are, what they give you and why we have
+  them, and the leaderboard (if the admin turned it on) with your row highlighted.
+- **`admin.py`**: locked until `ADMIN_PASSWORD` is entered (five wrong tries end the session's
+  attempts; with no password set it explains how to turn it on). Unlocked: one number field per
+  rule, the leaderboard switch, Save, Back to defaults and Lock.
 - **`profile.py`**: four reusable sections (free time, fitness, skills, session length) plus
   privacy and subscription. `onboarding_page` shows the same sections one per step with
   Back/Continue.
@@ -536,6 +583,12 @@ To add a text: write `t("New text")`, add `"New text": "Новый текст"` 
 - `test_assistant.py`: "move tonight's session to tomorrow" lands on tomorrow; skip, done,
   length (and its limits), reminders off, questions change nothing, unknown requests explain
   the options, "tonight" with nothing left today changes nothing, and the same in Russian.
+- `test_streak_calendar.py`: the streak waits for today, a freeze covers a missed day and adds
+  nothing, no freezes left ends it, freezes refill on Monday, week and month cells, the seeded
+  history; admin rules save, load, clamp and recover from a broken file; points and levels; habits
+  learn reliable times and survive junk; busy times from a calendar (repeats, all-day, free);
+  sessions move out of busy times; the live feed is stored and can be subscribed; private
+  calendar addresses are refused.
 - `test_features.py`: the daily streak (counts today, waits for today, a missed day breaks it);
   the Google Calendar link and `.ics` file (escaping, reminders, crossing midnight, line length);
   one assistant turn with a fake model (a tool call, then streamed text).

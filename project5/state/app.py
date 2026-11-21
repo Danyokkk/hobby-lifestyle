@@ -239,6 +239,8 @@ class AppState(rx.State):
             self.client_synced = True
             if local.isoformat() != self.today_iso:
                 self._seed(local)  # a day starts at the user's own midnight
+        elif local.isoformat() > self.today_iso:
+            self.today_iso = local.isoformat()  # midnight passed while the app was open: a new day
             if not habits.load(self.habits_json)[0]:
                 self.habits_json = habits.dump(seed.habit_events(self.sessions), [])
         if not self.feed_token:

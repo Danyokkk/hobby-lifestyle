@@ -130,7 +130,7 @@ Busy = dict[str, list[tuple[int, int]]]  # iso date -> [(start minute, end minut
 
 def looks_like_ical_url(url: str) -> bool:
     url = url.strip()
-    return url.startswith(("https://", "http://", "webcal://")) and len(url) < 2000
+    return url.startswith(("https://", "webcal://")) and len(url) < 2000
 
 
 def busy_from_ics(text: str, start: dt.date, days: int) -> Busy:
@@ -166,14 +166,47 @@ def busy_from_ics(text: str, start: dt.date, days: int) -> Busy:
     return {d: sorted(v) for d, v in busy.items()}
 
 
+MAX_CALENDAR_BYTES = 5_000_000
+
+
+def public_host(url: str) -> bool:
+    """Only calendars on the public internet: the server must never be made to
+    fetch its own network (localhost, 10.x, 192.168.x, cloud metadata, ...)."""
+    import ipaddress
+    import socket
+    from urllib.parse import urlparse
+
+    parts = urlparse(url)
+    if parts.scheme != "https" or not parts.hostname:
+        return False
+    try:
+        infos = socket.getaddrinfo(parts.hostname, parts.port or 443, proto=socket.IPPROTO_TCP)
+    except OSError:
+        return False
+    for info in infos:
+        address = ipaddress.ip_address(info[4][0])
+        if not address.is_global:
+            return False
+    return True
+
+
 async def fetch_busy(url: str, start: dt.date, days: int = 28) -> Busy:
+    import asyncio
+
     import httpx
 
     url = re.sub(r"^webcal://", "https://", url.strip())
-    async with httpx.AsyncClient(timeout=20, follow_redirects=True) as http:
-        response = await http.get(url)
-        response.raise_for_status()
-    return busy_from_ics(response.text, start, days)
+    if not await asyncio.to_thread(public_host, url):
+        raise ValueError("calendar address must be a public https address")
+    async with httpx.AsyncClient(timeout=20, follow_redirects=False) as http:
+        async with http.stream("GET", url) as response:
+            response.raise_for_status()
+            body = b""
+            async for chunk in response.aiter_bytes():
+                body += chunk
+                if len(body) > MAX_CALENDAR_BYTES:
+                    raise ValueError("calendar is too large")
+    return busy_from_ics(body.decode("utf-8", "replace"), start, days)
 
 
 def free_part(date: str, start: int, end: int, busy: Busy, least: int) -> tuple[int, int] | None:

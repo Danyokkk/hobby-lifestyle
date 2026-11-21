@@ -65,7 +65,9 @@ Two paths, chosen by `agents/llm.py::enabled()` (is `OPENAI_API_KEY` set?):
   model's answer through `on_delta` and runs its tool calls through `call_tool(name, args) -> str`.
   The tools (`llm.TOOLS`) are the only way the model can change anything:
   `complete_session(session_id)`, `complete_daily_practice()`, `skip_session(session_id)`,
-  `move_session(session_id, date, start)`, `set_reminders(enabled)`, `open_page(page)`.
+  `move_session(session_id, date, start)`, `set_reminders(enabled)`, `open_page(page)`,
+  `add_session(date, start, minutes, title, detail)`, `remember(note)`, `show_streak()`,
+  `sync_calendar()`.
   The state checks every call (a move must land in a free slot) and returns a short result text.
 - **Offline**: `agents/assistant.py::understand(text, profile, sessions, today, lang)` returns a
   `Reply`: the text to show and one action (`move`, `skip`, `done`, `length`, `reminders` or
@@ -74,16 +76,25 @@ Two paths, chosen by `agents/llm.py::enabled()` (is `OPENAI_API_KEY` set?):
 To use another AI provider, keep `run_turn`'s signature and the tool names; the state and the
 screens do not change.
 
-## Daily streak and Google Calendar
+## Daily streak, rules and Google Calendar
 
-- `agents/streak.py::daily_streak(active_days: set[str], today) -> int`. A day is active when a
-  session was done that day or the daily practice was ticked.
-- `agents/calendar.py::google_link(title, details, date, start, minutes) -> str` and
-  `plan_ics(events, calendar_name) -> str` (events: `id, title, details, date, start, minutes,
-  reminder`).
+- `agents/streak.py::compute(active_days: set[str], today, freezes_per_week) -> StreakInfo`
+  (`count`, `days` iso -> done/frozen/missed/pending, `freezes_left`, `longest`, `today_done`,
+  `frozen_recently`). A day is active when a session was done or the daily practice was ticked.
+- `rules.py::load() -> Rules`, `save(rules) -> Rules` (clamped), `session_points(minutes, rules)`,
+  `level(points, rules) -> (level, into, needed)`. Stored in `DATA_DIR/rules.json`.
+- `agents/habits.py::follow_through(events, weekday, hour) -> float`, `findings(events)`.
+- `agents/calendar.py`: `plan_ics(events, name, live)`, `write_feed(token, ics)`,
+  `read_feed(token)`, `subscribe_links(url)`, `fetch_busy(url, start, days) -> {iso: [(start, end)]}`.
+- `agents/adjust.py::fit_around_busy(profile, sessions, busy, today, events) -> [Change]`.
+- HTTP: `GET /calendar/<token>.ics` serves the live calendar (`text/calendar`), 404 for unknown tokens.
 
 ## Privacy rules the code keeps
 
 - State is per browser tab; there is no shared store of other users' plans.
+- The live calendar is only reachable with its random token; "Stop updating" switches to a new
+  token so the old address stops working.
+- The user's own calendar is read only, and its address stays in their browser.
+- What the assistant learned stays in the browser and can be cleared on Profile.
 - `Member` holds only public fields (name, initials, hobby, level, points, streak, city).
 - `Profile.show_on_leaderboard = False` removes you from every leaderboard and from your rank.

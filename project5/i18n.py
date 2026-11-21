@@ -548,6 +548,7 @@ UI_RU: dict[str, str] = {
     "What they give you": "Что они дают",
     "Why we have them": "Зачем они нужны",
     "Wrong password.": "Неверный пароль.",
+    "Too many tries. Reload the page later.": "Слишком много попыток. Обновите страницу позже.",
     "points to the next level": "очков до следующего уровня",
     "{goal} points": "Очков: {goal}",
     "{practice} points for {practice_minutes} minutes on any day": "Очков: {practice} за {practice_minutes} мин в любой день",

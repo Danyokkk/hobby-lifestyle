@@ -16,22 +16,30 @@ Project 5 · Sasha, Igor, Danylo
 
 | Screen | What you can do |
 | --- | --- |
-| **Today** | Today's sessions and a 10-minute daily practice, each with one **Done** button; goal progress; the Hobby Assistant |
+| **Today** | A coach note for today, today's sessions and the daily practice, each with one **Done** button; goal progress; the Hobby Assistant |
 | **Plan** | Week and month timetable, reminders on/off, move / skip / reschedule a session, weekly milestones, **Google Calendar** |
 | **New goal** | Pick a hobby, a target, your level and a deadline; watch the Researcher, the AI Planner, the Checker and the Connector build the plan live |
 | **Community** | Hobby chatrooms by level, send messages, connect with people at your level |
-| **Scores** | Points, daily streak, leaderboard filtered by hobby and level |
-| **Profile** | Weekly free time slots, fitness level, skills, session length, leaderboard privacy, language, replay the quick tour |
+| **Scores** | Points, level, daily streak, how points work and why, leaderboard filtered by hobby and level |
+| **Profile** | Free time slots, Google Calendar, what the assistant learned, fitness, skills, session length, privacy, language |
+| **Admin** | Points per session, practice and goal, points per level, streak freezes, warning hours, leaderboard on/off (password) |
 | **Plans** | Basic (5 EUR/month) and Everything (15 EUR/month) |
 
 On every screen:
 
-- **Daily streak**: the fire at the top counts the days in a row with at least one thing done
-  (a session or the daily practice). It lights up once today counts. A day with nothing done
-  starts it again.
-- **Hobby Assistant**: a chat (typed or spoken) that gives tips, cheers you on, explains the app
-  and changes your plan ("move today's session to tomorrow"). With an OpenAI key it is a live AI
-  assistant; without one, a built-in offline planner answers simple requests.
+- **Daily streak**, like Duolingo: the fire at the top counts the days in a row with something
+  done (a session or the daily practice). A day runs from 00:00 to 24:00 in your own time zone.
+  Tap the fire for the streak calendar: this week's checks, a month view, freezes left, your
+  longest streak. The first thing done each day "fires up" the streak full screen.
+- **Streak freezes**: 2 every Monday (they refill, they do not pile up). A missed day uses one
+  automatically: the streak survives, the frozen day adds nothing. In the last 4 hours before
+  midnight an open day starts to freeze over, with a countdown.
+- **Hobby Assistant**: a chat (typed or spoken) that greets you with today's coach note, gives
+  tips, cheers you on, explains the app and changes your plan ("move today's session to
+  tomorrow", "plan an extra session this week"). It learns from what you finish, skip and move
+  (which days and times you really follow through on) and remembers what you tell it. With an
+  OpenAI key it is a live AI assistant; without one, a built-in offline planner answers simple
+  requests.
 - **English and Русский**, chosen in the quick tour or in Profile.
 - **Quick tour**: four short steps on the first visit.
 - Small, smooth animations (GSAP), switched off when the system asks for reduced motion.
@@ -43,13 +51,25 @@ If it still breaks a rule, code drops the broken sessions; if the model fails, t
 planner makes the plan. So every plan passes the same checks. The New goal page shows each
 step as it happens, and how many drafts, seconds and dollars the plan took.
 
-**Google Calendar** needs no Google account in the app: each session has an "Add to Google
-Calendar" link, and "Add plan to Google Calendar" downloads the whole plan as an `.ics` file
-(Google Calendar → Settings → Import), with a reminder 15 minutes before each session.
+**Google Calendar**, both ways, with no Google sign-in:
+
+- **Hobby Lifestyle calendar**: "Add to Google Calendar" subscribes you once to a calendar the
+  app keeps up to date by itself (sessions, reminders, a streak check-in on rest days). No more
+  downloading and importing again after every change. Google fetches it from its own servers,
+  so it updates once the app runs at a public address (`PUBLIC_URL`); Google refreshes
+  subscribed calendars every few hours. Apple Calendar and Outlook work the same way.
+- **Your own calendar**: paste its "Secret address in iCal format" (Google Calendar → Settings →
+  your calendar → Integrate calendar) and sessions move out of the times you are busy, to the
+  free times you most often keep. Read only; the app never changes your calendar.
+
+**Points and why they exist**: points count the practice you actually did, give levels and a
+place on the leaderboard with people at your level, and make slow progress visible. The admin
+sets every number on `/admin` (unlocked with `ADMIN_PASSWORD`); they apply to everyone.
 
 Without an API key everything still works: the built-in planner runs locally and gives the
 same plan for the same input, and the assistant uses the offline planner. The app needs
-**no database**.
+**no database**: your data stays in your browser; the admin rules and calendar feeds are small
+files in `DATA_DIR` (a Docker volume).
 It also installs as an app (PWA) on phones and desktops.
 
 ## Run it
@@ -100,6 +120,17 @@ about 3 minutes, at high/standard about 20 to 50 seconds. Chat answers keep the 
 `docker compose up` reads `.env` by itself; with plain Docker add `--env-file .env` to
 `docker run`.
 
+Each person who runs the app uses their own key: the key is never in the repository or the
+image, because anyone with it can spend the owner's credit.
+
+### Other settings (optional, in `.env`)
+
+| Setting | What it does |
+| --- | --- |
+| `ADMIN_PASSWORD` | Unlocks `/admin` to change points, levels and streak freezes for everyone |
+| `PUBLIC_URL` | The app's public address, so Google Calendar can subscribe to the Hobby Lifestyle calendar |
+| `DATA_DIR` | Where the admin rules and calendar feeds are kept (default `./data`, `/data` in Docker) |
+
 ### Without Docker (for development)
 
 Needs Python 3.11 to 3.14.
@@ -133,17 +164,22 @@ project5/
     connector.py     suggests people with the same hobby and level
     assistant.py     offline planner: understands "move tonight's session to tomorrow" (EN/RU)
     llm.py           the live Hobby Assistant: OpenAI model, instructions, tools
-    streak.py        the daily streak
-    calendar.py      Google Calendar link and .ics export
+    streak.py        the daily streak: local days, weekly freezes, week and month views
+    habits.py        what the app learns from your history (follow-through by day and time)
+    calendar.py      Google Calendar: live feed, one-session link, busy times from your calendar
+    adjust.py        moves sessions out of busy times, to the times you keep best
     __init__.py      plan_goal(): Researcher -> AI Planner + Checker (or built-in) -> Connector
+  rules.py         scoring and streak rules, set by the admin (DATA_DIR/rules.json)
   i18n.py          English → Russian text, day and month names, plurals
   state/           Reflex state, one file per screen; app.py owns the data
   components/      reusable UI: buttons, inputs, sheet, tab bar, icons
   pages/           one file per screen
-assets/            styles.css (design system), motion.js + vendor/gsap.min.js, PWA files, icons
-scripts/           check_model.py (AI settings), make_icons.py
-tests/             pytest tests: planner, AI planner (fake model), assistant, streak, calendar, translations
-docs/              walkthrough of the code, interfaces, branch rules
+assets/            styles.css (design system), motion.js + vendor/gsap.min.js, streak.js (midnight
+                   countdown), PWA files, icons
+scripts/           set_key.py, check_model.py (AI settings), make_icons.py
+tests/             pytest tests: planner, AI planner (fake model), assistant, streak and freezes, rules,
+                   habits, calendar both ways, translations
+docs/              walkthrough of the code, interfaces
 ```
 
 - **Reflex** (Python) renders the UI and keeps state on the server; each browser tab gets its own
@@ -164,4 +200,3 @@ A line-by-line explanation of the code is in [docs/CODE_WALKTHROUGH.md](docs/COD
 - Make a branch per change: `feature/<what>`, `fix/<what>`, `docs/<what>`.
 - Before opening a pull request: `pytest` passes and `docker compose up --build` starts.
 
-Branch history and what is on each old branch: [docs/branches.md](docs/branches.md).

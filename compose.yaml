@@ -2,13 +2,13 @@
 #
 #   docker compose up --build
 #
-# then open http://localhost:8080. No API keys or .env file are needed.
+# then open http://localhost:8080. Works without any keys; put OPENAI_API_KEY
+# (and ADMIN_PASSWORD for /admin) in a .env file to turn on the AI and the admin page.
 services:
   app:
     build: .
     ports:
       - "8080:8080"
-    # The OpenAI key and model settings (optional; see .env.example).
     env_file:
       - path: .env
         required: false
@@ -16,4 +16,9 @@ services:
       # Address the browser uses to reach the app. To open it from a phone on
       # the same Wi-Fi: API_URL=http://<your-computer-ip>:8080 docker compose up
       REFLEX_API_URL: ${API_URL:-http://localhost:8080}
+    volumes:
+      - hobby-data:/data  # admin rules and calendar feeds survive restarts
     restart: unless-stopped
+
+volumes:
+  hobby-data:

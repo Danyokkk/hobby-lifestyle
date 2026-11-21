@@ -27,6 +27,7 @@ class RuleField:
 
 class AdminState(AppState):
     _unlocked: bool = False  # backend only: the browser cannot set it
+    _attempts: int = 0  # wrong passwords in this session
     unlocked_view: bool = False
     admin_error: str = ""
 
@@ -43,11 +44,16 @@ class AdminState(AppState):
     def unlock(self, form: dict):
         expected = os.getenv("ADMIN_PASSWORD", "").strip()
         given = str(form.get("password", ""))
+        if self._attempts >= 5:
+            self.admin_error = self._t("Too many tries. Reload the page later.")
+            return
         if expected and secrets.compare_digest(given.encode(), expected.encode()):
             self._unlocked = True
             self.unlocked_view = True
             self.admin_error = ""
+            self._attempts = 0
         else:
+            self._attempts += 1
             self.admin_error = self._t("Wrong password.")
 
     @rx.event

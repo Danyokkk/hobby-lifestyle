@@ -188,3 +188,14 @@ def test_live_feed_is_stored_and_subscribable(tmp_path, monkeypatch):
     links = subscribe_links(f"https://example.org/calendar/{token}.ics")
     assert links["webcal"].startswith("webcal://example.org/")
     assert "calendar.google.com" in links["google"] and "cid=webcal" in links["google"]
+
+
+def test_calendar_fetch_refuses_private_addresses():
+    from project5.agents.calendar import looks_like_ical_url, public_host
+
+    assert not public_host("https://localhost/cal.ics")
+    assert not public_host("https://127.0.0.1/cal.ics")
+    assert not public_host("https://169.254.169.254/latest/meta-data")
+    assert not public_host("http://example.org/cal.ics")  # https only
+    assert not looks_like_ical_url("http://example.org/cal.ics")
+    assert looks_like_ical_url("webcal://calendar.google.com/calendar/ical/x/basic.ics")
