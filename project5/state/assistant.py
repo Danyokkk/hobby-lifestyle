@@ -200,6 +200,12 @@ class AssistantState(AppState):
                     self._set_last(answer)
 
         async def call_tool(name: str, args: dict) -> str:
+            if name == "search_hobby_resources":
+                hobby = str(args.get("hobby", "")).strip()
+                query = str(args.get("query", "")).strip()
+                if not hobby or not query:
+                    return "Please specify a hobby and a resource query."
+                return await llm.web_search_hobby(hobby, query)
             async with self:
                 return self._run_tool(name, args, redirects)
 
