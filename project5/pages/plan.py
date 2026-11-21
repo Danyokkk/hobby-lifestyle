@@ -151,19 +151,21 @@ def reminders_view():
 # ---------- Google Calendar ----------
 
 def google_calendar():
-    return rx.el.div(
-        rx.el.span(icon("GoogleLogo", 20), class_name="role-icon"),
+    return section(
+        t("Google Calendar"),
         rx.el.div(
-            rx.el.h3(t("Google Calendar")),
-            rx.el.p(t("Download the plan, then in Google Calendar open Settings, Import, and choose the file. "
-                      "Each session can also be added on its own."), class_name="small secondary"),
-            rx.el.button(icon("DownloadSimple", 18), t("Add plan to Google Calendar"), type="button",
-                         class_name="btn btn-sm", on_click=AppState.export_calendar,
-                         style={"align-self": "flex-start"}),
-            class_name="grow stack",
-            style={"gap": "8px"},
+            rx.el.span(icon("GoogleLogo", 20), class_name="role-icon"),
+            rx.el.div(
+                rx.el.p(t("Download the plan, then in Google Calendar open Settings, Import, and choose the file. "
+                          "Each session can also be added on its own."), class_name="small secondary"),
+                rx.el.button(icon("DownloadSimple", 18), t("Add plan to Google Calendar"), type="button",
+                             class_name="btn btn-sm", on_click=AppState.export_calendar,
+                             style={"align-self": "flex-start"}),
+                class_name="grow stack",
+                style={"gap": "12px"},
+            ),
+            class_name="card role",
         ),
-        class_name="card role",
     )
 
 
@@ -202,7 +204,8 @@ def helpers():
         return rx.el.div(
             rx.el.span(icon(icon_name, 20), class_name="role-icon"),
             rx.el.div(
-                rx.el.div(rx.el.h3(t(name)), rx.el.span(t(what), class_name="tiny muted"), class_name="between"),
+                rx.el.div(rx.el.h3(t(name)), rx.el.p(t(what), class_name="tiny muted"), class_name="stack",
+                          style={"gap": "2px"}),
                 *body,
                 class_name="grow stack",
                 style={"gap": "6px"},
@@ -261,6 +264,8 @@ def plan_page() -> rx.Component:
             ("reminders", reminders_view()),
             week_view(),
         ),
-        rx.el.div(rx.el.div(google_calendar(), milestones(), class_name="stack-lg"), helpers(),
+        # Both columns start with a section heading, so their tops line up.
+        rx.el.div(rx.el.div(milestones(), google_calendar(), class_name="stack-lg"),
+                  rx.el.div(helpers(), class_name="stack-lg"),
                   class_name="grid-2 stack-lg"),
     )

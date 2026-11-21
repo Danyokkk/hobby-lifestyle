@@ -19,9 +19,9 @@ DESCRIPTION = (
 # Tags added to <head> on every page: install as an app (PWA), colours for
 # the phone's status bar, icons, fonts.
 HEAD = [
-    rx.el.meta(name="viewport", content="width=device-width, initial-scale=1, viewport-fit=cover"),
-    rx.el.meta(name="theme-color", content="#fafafa", media="(prefers-color-scheme: light)"),
-    rx.el.meta(name="theme-color", content="#0c0c0e", media="(prefers-color-scheme: dark)"),
+    rx.el.meta(name="viewport", content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content"),
+    rx.el.meta(name="theme-color", content="#f2f2f4", media="(prefers-color-scheme: light)"),
+    rx.el.meta(name="theme-color", content="#09090b", media="(prefers-color-scheme: dark)"),
     rx.el.meta(name="color-scheme", content="light dark"),
     rx.el.meta(name="apple-mobile-web-app-capable", content="yes"),
     rx.el.meta(name="mobile-web-app-capable", content="yes"),

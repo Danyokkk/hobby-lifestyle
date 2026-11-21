@@ -441,6 +441,17 @@ describe what to draw; all behaviour is in the state.
 - **Skeletons**: soft pulsing grey blocks. `prefers-reduced-motion` turns animations off for
   people who ask their system for less motion.
 
+### Liquid glass (end of `styles.css`)
+
+The look follows iOS "liquid glass". Floating layers (the tab bar, the sidebar, the top bar pills,
+panels) are thick glass: a see-through fill, `backdrop-filter: blur() saturate()`, a bright top
+edge (`--sheen`) and a soft shadow. Cards are a lighter glass. Anything *inside* glass uses a
+flat fill (`--fill`) instead of more glass, so text stays readable. The selected tab or segment is
+a raised "lens" (`--lens`). A faint accent glow behind the page (`body::before`) gives the glass
+something to show through. People who ask their system for less transparency or more contrast
+get solid surfaces instead. Panels open over a dimmed, blurred page; Escape closes them
+(`pwa.js`).
+
 ### `motion.js` and `vendor/gsap.min.js`
 
 GSAP 3.15.1 is saved in the repo (no CDN, works offline). `motion.js` only decorates: if GSAP is
