@@ -106,8 +106,9 @@ class Plan:
 class AgentStep:
     """One line of the trace shown while the helpers build a plan."""
 
-    role: str  # "Researcher" | "Planner" | "Connector"
+    role: str  # "Researcher" | "Planner" | "Checker" | "Connector"
     summary: str
+    ok: bool = True  # False for "found problems" or "fell back", shown with a warning icon
 
 
 @dataclasses.dataclass
@@ -118,6 +119,13 @@ class PlanResult:
     plan: Plan | None
     steps: list[AgentStep]
     error: str = ""
+    # How the plan was made: "ai" (model + checks) or "rules" (built-in planner).
+    engine: str = "rules"
+    rounds: int = 0  # model drafts sent
+    seconds: float = 0.0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost: float = 0.0  # dollars, from PRICE_IN / PRICE_OUT
 
 
 @dataclasses.dataclass

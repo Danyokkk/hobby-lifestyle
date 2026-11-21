@@ -11,12 +11,35 @@ from project5.components.ui import link, progress, section, t
 from project5.state import AppState, AssistantState, PlanState
 
 
-def streak_note():
-    """Shown until something is done today: what keeps the fire going."""
-    return rx.cond(
-        AppState.today_done,
-        rx.el.p(icon("Fire", 18, "fill"), t("Today counts. Your streak is safe."), class_name="note note-done"),
-        rx.el.p(icon("Fire", 18), t("Finish one thing today to keep your streak."), class_name="note"),
+def coach_card():
+    """The assistant's line for today: what keeps the streak, a warning near
+    midnight (the card freezes over in the browser), or a cheer once done."""
+    c = AppState.coach
+    return rx.el.button(
+        rx.el.span(rx.match(
+            c.icon,
+            ("Fire", icon("Fire", 22, "fill")),
+            ("Snowflake", icon("Snowflake", 22, "fill")),
+            ("Trophy", icon("Trophy", 22, "fill")),
+            ("CheckCircle", icon("CheckCircle", 22, "fill")),
+            ("Lightning", icon("Lightning", 22, "fill")),
+            icon("Sparkle", 22, "fill"),
+        ), class_name="coach-icon"),
+        rx.el.span(
+            rx.el.span(c.title, class_name="coach-title"),
+            rx.el.span(c.text, class_name="small secondary"),
+            rx.cond(
+                ~AppState.today_done,
+                rx.el.span(icon("Timer", 14), t("Do one thing before midnight:"), " ",
+                           rx.el.span(class_name="countdown mono", custom_attrs={"data-countdown": "long"}),
+                           class_name="risk-only row tiny", style={"gap": "4px"}),
+            ),
+            class_name="stack grow", style={"gap": "2px", "text-align": "left"},
+        ),
+        icon("CaretRight", 18),
+        class_name="coach coach-" + c.tone,
+        type="button",
+        on_click=AppState.open_streak,
     )
 
 
@@ -39,7 +62,7 @@ def daily_practice():
         rx.el.button(
             rx.el.span(AppState.practice_minutes, " ", t("min"), " · ", t("Any day"), class_name="mono tiny secondary"),
             rx.el.span(t("Daily practice"), class_name="session-title"),
-            rx.el.span(t("Ten minutes of anything for your hobby. Keeps the streak on rest days."),
+            rx.el.span(t("A few minutes of anything for your hobby. Keeps the streak on rest days."),
                        class_name="small secondary"),
             class_name="session-open",
             type="button",
@@ -123,7 +146,7 @@ def today_page() -> rx.Component:
             class_name="page-head",
         ),
         rx.el.div(
-            rx.el.div(streak_note(), today_list(), assistant_button(), class_name="stack-lg"),
+            rx.el.div(coach_card(), today_list(), assistant_button(), class_name="stack-lg"),
             rx.el.div(goal_card(), next_up(), class_name="stack-lg sticky"),
             class_name="grid-2 stack-lg",
         ),

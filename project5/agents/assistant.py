@@ -86,7 +86,8 @@ def target_day(text: str, today: dt.date) -> dt.date | None:
     return None
 
 
-def understand(text: str, profile: Profile, sessions: list[Session], today: dt.date, lang: str = "en") -> Reply:
+def understand(text: str, profile: Profile, sessions: list[Session], today: dt.date, lang: str = "en",
+               busy: dict | None = None) -> Reply:
     said = text.lower().strip()
     example = tr(EXAMPLES[0], lang)
 
@@ -140,7 +141,7 @@ def understand(text: str, profile: Profile, sessions: list[Session], today: dt.d
 
     if has(said, "move"):
         day = target_day(said, today) or dt.date.fromisoformat(session.date) + dt.timedelta(days=1)
-        options = open_slots(profile, sessions, after=day, days=14, skip_id=session.id)
+        options = open_slots(profile, sessions, after=day, days=14, skip_id=session.id, busy=busy)
         if not options:
             return Reply(say("No free slot in the next two weeks. Add one in Profile, then try again."))
         date, start, available = options[0]

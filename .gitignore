@@ -26,3 +26,10 @@ learning/
 .DS_Store
 .idea/
 .vscode/
+
+# Admin rules and calendar feeds written by the app
+data/
+
+# Instructions for AI coding agents (kept locally, not part of the product)
+AGENTS.md
+CLAUDE.md

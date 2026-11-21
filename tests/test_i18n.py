@@ -10,7 +10,8 @@ from project5.models import FITNESS_LEVELS, HOBBIES, LEVELS
 from project5.pages.plan import ROLES
 from project5.pages.plans import PLANS
 from project5.pages.profile import FITNESS_HELP
-from project5.pages.scores import POINT_RULES
+from project5.pages.scores import POINT_RULES, WHY
+from project5.rules import LIMITS
 from project5.state.assistant import CHAT_EXAMPLES
 from project5.state.profile import ONBOARDING_STEPS
 
@@ -18,11 +19,14 @@ ROOT = pathlib.Path(__file__).resolve().parents[1] / "project5"
 
 # Texts looked up at runtime from data rather than written as t("...").
 DYNAMIC = [*HOBBIES, *LEVELS, *FITNESS_LEVELS, *DAYS_SHORT["en"], *ONBOARDING_STEPS,
-           "Researcher", "Planner", "Connector", "Basic", "Everything", "Today", "Tomorrow", "Yesterday",
+           "Researcher", "Planner", "Checker", "Connector", "Basic", "Everything", "Today", "Tomorrow", "Yesterday",
            "All hobbies", "All levels", *EXAMPLES[:4], *CHAT_EXAMPLES, *FITNESS_HELP.values(),
            *(label for _, label, _, _ in TABS), *(text for _, title, body in TUTORIAL for text in (title, body)),
            *(text for _, name, what in ROLES for text in (name, what)),
            *(text for _, label, value in POINT_RULES for text in (label, value)),
+           *(text for _, title, body in WHY for text in (title, body)),
+           *(label for label, _, _ in LIMITS.values()),
+           "morning", "afternoon", "evening", "night", "Done", "Keep your streak",
            *(text for p in PLANS for text in (p["pitch"], f"Choose {p['name']}", *p["features"]))]
 
 
@@ -34,9 +38,50 @@ def keys_in_code() -> set[str]:
                 continue
             name = node.func.attr if isinstance(node.func, ast.Attribute) else getattr(node.func, "id", "")
             arg = node.args[0]
-            if name in ("t", "_t") and isinstance(arg, ast.Constant) and isinstance(arg.value, str):
+            if name in ("t", "_t", "tr") and isinstance(arg, ast.Constant) and isinstance(arg.value, str):
                 found.add(arg.value)
     return found
+
+
+def ai_planner_texts() -> set[str]:
+    """The Checker's problems ("template", {values}) and the reasons the AI planner stops."""
+    found = set()
+    tree = ast.parse((ROOT / "agents" / "ai_planner.py").read_text())
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Tuple) and len(node.elts) == 2 and isinstance(node.elts[1], ast.Dict)
+                and isinstance(node.elts[0], ast.Constant) and isinstance(node.elts[0].value, str)):
+            found.add(node.elts[0].value)
+        if (isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Attribute)
+                and node.targets[0].attr == "reason" and isinstance(node.value, ast.Constant)):
+            found.add(node.value.value)
+        if isinstance(node, ast.FunctionDef) and node.name == "readable_error":
+            found |= {n.value.value for n in ast.walk(node)
+                      if isinstance(n, ast.Return) and isinstance(n.value, ast.Constant)}
+    return found
+
+
+def habit_texts() -> set[str]:
+    """The findings the habit tracker writes ("template", {values})."""
+    found = set()
+    for node in ast.walk(ast.parse((ROOT / "agents" / "habits.py").read_text())):
+        if (isinstance(node, ast.Tuple) and len(node.elts) == 2 and isinstance(node.elts[1], ast.Dict)
+                and isinstance(node.elts[0], ast.Constant) and isinstance(node.elts[0].value, str)):
+            found.add(node.elts[0].value)
+    return found
+
+
+def test_habit_texts_have_russian():
+    texts = habit_texts()
+    assert len(texts) >= 6
+    missing = sorted(k for k in texts if k not in RU)
+    assert not missing, "Add to UI_RU in project5/i18n.py:\n" + "\n".join(missing)
+
+
+def test_ai_planner_texts_have_russian():
+    texts = ai_planner_texts()
+    assert len(texts) > 20
+    missing = sorted(k for k in texts if k not in RU)
+    assert not missing, "Add to UI_RU in project5/i18n.py:\n" + "\n".join(missing)
 
 
 def test_every_text_has_russian():

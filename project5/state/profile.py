@@ -57,12 +57,16 @@ class ProfileState(AppState):
             deadline=(start + dt.timedelta(weeks=8, days=-1)).isoformat(),
         )
         res = make_plan(self.profile, new_goal, self.members, today)
-        self.goal = new_goal
         if res.ok and res.plan is not None:
+            # Points and streak days from the old plan stay yours.
+            self.earlier_points = self.points - self.rules.practice_points * len(self.practice_days)
+            self.history_days = sorted(set(self.history_days) | {s.date for s in self.sessions if s.status == "done"})
             self.plan_weeks = res.plan.weeks
             self.milestones = res.plan.milestones
             self.sessions = res.plan.sessions
             self.resources = res.plan.resources
+        self.goal = new_goal
+        self._publish_feed()
         self._persist_account()
         return rx.toast.success(f"{self._t('Hobby')}: {self._t(hobby)}")
 

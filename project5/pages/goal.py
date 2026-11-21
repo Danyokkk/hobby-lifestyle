@@ -1,5 +1,5 @@
 """New goal: pick a hobby, a target, a level and a deadline; then watch the
-Researcher, Planner and Connector build the plan."""
+Researcher, Planner, Checker and Connector build the plan, step by step."""
 
 from __future__ import annotations
 
@@ -12,7 +12,8 @@ from project5.state import AppState
 from project5.models import HOBBIES, LEVELS
 from project5.state import GoalState
 
-ROLE_ICONS = {"Researcher": "MagnifyingGlass", "Planner": "CalendarPlus", "Connector": "UsersThree"}
+ROLE_ICONS = {"Researcher": "MagnifyingGlass", "Planner": "CalendarPlus", "Checker": "ShieldCheck",
+              "Connector": "UsersThree"}
 
 
 def hobby_picker():
@@ -94,16 +95,22 @@ def trace():
             ),
             rx.el.div(rx.el.h3(AppState.texts[s.role]), rx.el.p(s.summary, class_name="small secondary"),
                       class_name="grow"),
-            icon("CheckCircle", 20, "fill"),
+            rx.cond(s.ok, icon("CheckCircle", 20, "fill"),
+                    icon("WarningCircle", 20, "fill", style={"color": "var(--accent)"})),
             class_name="role appear",
         )
 
-    def waiting(name: str):
+    def working():
+        """The live line: what the helpers are doing right now."""
         return rx.el.div(
-            rx.el.span(icon(ROLE_ICONS[name], 20), class_name="role-icon"),
-            rx.el.div(rx.el.h3(t(name)), rx.el.div(class_name="skel", style={"width": "70%", "height": "12px",
-                                                                         "margin-top": "6px"}), class_name="grow"),
+            rx.el.span(icon("CircleNotch", 20, class_name="spin"), class_name="role-icon"),
+            rx.el.div(
+                rx.el.p(GoalState.working, class_name="small", style={"font-weight": "500"}),
+                rx.el.div(class_name="skel", style={"width": "70%", "height": "12px", "margin-top": "8px"}),
+                class_name="grow",
+            ),
             class_name="role",
+            role="status",
         )
 
     return rx.cond(
@@ -112,9 +119,7 @@ def trace():
             t("Your helpers"),
             rx.el.div(
                 rx.foreach(GoalState.steps, step),
-                rx.cond(GoalState.building & (GoalState.steps.length() < 1), waiting("Researcher")),
-                rx.cond(GoalState.building & (GoalState.steps.length() < 2), waiting("Planner")),
-                rx.cond(GoalState.building & (GoalState.steps.length() < 3), waiting("Connector")),
+                rx.cond(GoalState.building, working()),
                 class_name="list",
                 custom_attrs={"aria-live": "polite"},
             ),
@@ -123,6 +128,7 @@ def trace():
                 rx.el.div(
                     rx.el.p(icon("CheckCircle", 18, "fill"), t("Plan ready:"), " ", GoalState.goal_target,
                             class_name="row", style={"gap": "8px", "font-weight": "500"}),
+                    rx.cond(GoalState.run_info != "", rx.el.p(GoalState.run_info, class_name="tiny muted mono")),
                     link("/plan", t("See the timetable"), icon("ArrowRight", 18), class_name="btn btn-primary"),
                     class_name="soft stack",
                 ),

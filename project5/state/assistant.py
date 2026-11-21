@@ -13,17 +13,17 @@ import time
 
 import reflex as rx
 
-from project5.agents import llm
+from project5.agents import habits, llm
 from project5.agents.assistant import EXAMPLES, understand
-from project5.agents.planner import open_slots, slot_minutes
-from project5.models import DAYS
+from project5.agents.planner import MIN_SESSION_MINUTES, open_slots, slot_minutes
+from project5.models import DAYS, Session
 from project5.state.app import AppState, end_time, parse_day
 
 PAGES = {"today": "/", "plan": "/plan", "goal": "/goal", "community": "/community", "scores": "/scores",
          "profile": "/profile", "plans": "/plans"}
 
-CHAT_EXAMPLES = ("What should I practise today?", "Cheer me up", "Move today's session to tomorrow",
-                 "How does the streak work?")
+CHAT_EXAMPLES = ("What should I practise today?", "Cheer me up", "Plan an extra session this week",
+                 "How do streak freezes work?")
 
 
 @dataclasses.dataclass
@@ -44,15 +44,23 @@ class AssistantState(AppState):
     def examples(self) -> list[str]:
         return [self._t(text) for text in (CHAT_EXAMPLES if llm.enabled() else EXAMPLES[:4])]
 
+    def _greet(self):
+        """Opening the assistant with an empty chat: it speaks first, with today's coach note."""
+        if self.open and not self.lines:
+            note = self.coach
+            self.lines = [Line("assistant", f"**{note.title}.** {note.text}")]
+
     @rx.event
     def set_open(self, value: bool):
         self.open = value
         self.listening = False
+        self._greet()
 
     @rx.event
     def toggle(self):
         self.open = not self.open
         self.listening = False
+        self._greet()
 
     @rx.event
     def set_draft(self, value: str):
@@ -91,10 +99,32 @@ class AssistantState(AppState):
             f"Goal: {self.goal.target} ({self.goal.hobby}, {self.goal.level}), week {self.current_week} "
             f"of {self.plan_weeks}, {self.goal_progress}% done, deadline {self.goal.deadline}. "
             f"This week's milestone: {self.current_milestone}.",
-            f"Daily streak: {self.streak} days. Something done today: {'yes' if self.today_done else 'no'}. "
-            f"Daily practice done today: {'yes' if self.practice_done_today else 'no'}. Points: {self.points}.",
-            "Sessions from yesterday on (id, date, time, minutes, status, title, what to do):",
+            f"Local time: {self._now():%H:%M}; {self._hours_left():.1f} hours until midnight.",
+            f"Daily streak: {self.streak} days (longest {self.longest_streak}). Something done today: "
+            f"{'yes' if self.today_done else 'no'}. Daily practice done today: "
+            f"{'yes' if self.practice_done_today else 'no'}. Streak freezes left this week: {self.freezes_left} "
+            f"of {self.rules.freezes_per_week}. A freeze saved yesterday: {'yes' if self.frozen_recently else 'no'}.",
+            f"Points: {self.points}, level {self.level} ({self.points_to_next_level} points to the next).",
+            f"Scoring rules (set by the admin): session {self.rules.session_points} points + 1 per "
+            f"{self.rules.minutes_per_bonus} min; daily practice {self.rules.practice_points} points for "
+            f"{self.rules.practice_minutes} min; goal {self.rules.goal_points}; a level every "
+            f"{self.rules.level_points}; {self.rules.freezes_per_week} freezes a week; at-risk warning "
+            f"{self.rules.risk_hours} h before midnight.",
+            "Hobby Lifestyle calendar subscribed: " + ("yes" if self.feed_on == "1" else "no")
+            + ". Own calendar connected: " + ("yes" if self.ical_url else "no") + ".",
         ]
+        learned = [template.format(**values) for template, values in habits.findings(self._habit_events())]
+        lines.append("What the app learned from their history: " + " ".join(learned))
+        notes = self.habit_notes
+        if notes:
+            lines.append("Notes you saved about them earlier: " + " | ".join(notes))
+        busy = self._busy()
+        week = [(today + dt.timedelta(days=i)).isoformat() for i in range(7)]
+        busy_text = "; ".join(f"{d} " + ", ".join(f"{a // 60:02d}:{a % 60:02d}-{b // 60:02d}:{b % 60:02d}"
+                                                 for a, b in busy[d]) for d in week if d in busy)
+        if busy_text:
+            lines.append("Busy in their own calendar (next 7 days): " + busy_text)
+        lines.append("Sessions from yesterday on (id, date, time, minutes, status, title, what to do):")
         since = (today - dt.timedelta(days=1)).isoformat()
         until = (today + dt.timedelta(days=14)).isoformat()
         for s in self.sessions:
@@ -102,22 +132,39 @@ class AssistantState(AppState):
                 lines.append(f"- {s.id}, {s.date} {DAYS[dt.date.fromisoformat(s.date).weekday()]}, "
                              f"{s.start}-{end_time(s.start, s.minutes)}, {s.minutes} min, {s.status}, "
                              f"{s.title}: {s.detail}")
-        free = open_slots(self.profile, self.sessions, today, 14)
+        free = open_slots(self.profile, self.sessions, today, 14, busy=busy)
         lines.append("Free slots with no session yet (date, start, minutes available): "
                      + "; ".join(f"{d} {start} ({m} min)" for d, start, m in free[:14]))
         return "\n".join(lines)
 
     # ---------- tools the model can call ----------
 
-    def _run_tool(self, name: str, args: dict, redirects: list[str]) -> str:
+    def _run_tool(self, name: str, args: dict, followups: list) -> str:
         today = parse_day(self.today_iso)
         session_id = str(args.get("session_id", ""))
         if name == "complete_session":
             return self.complete(session_id)
         if name == "complete_daily_practice":
-            if self.today_iso not in self.practice_days:
-                self.practice_days = [*self.practice_days, self.today_iso]
+            self.practice()
             return f"Daily practice done. Streak: {self.streak} days."
+        if name == "add_session":
+            return self._add_session(args)
+        if name == "remember":
+            note = str(args.get("note", "")).strip()[:200]
+            if not note:
+                return "Nothing to save."
+            events, notes = habits.load(self.habits_json)
+            if note not in notes:
+                self.habits_json = habits.dump(events, [*notes, note])
+            return "Saved. It is shown on Profile under What your assistant learned."
+        if name == "show_streak":
+            self.streak_open = True
+            return "The streak calendar is open."
+        if name == "sync_calendar":
+            if not self.ical_url:
+                return "No calendar is connected. They can connect one on Profile, under Google Calendar."
+            followups.append(AppState.sync_calendar)
+            return "Syncing their calendar now; sessions that clash will move."
         if name == "skip_session":
             return self.skip(session_id)
         if name == "move_session":
@@ -137,9 +184,29 @@ class AssistantState(AppState):
             return f"Reminders {'on' if enabled else 'off'}."
         if name == "open_page":
             page = PAGES.get(str(args.get("page")), "/")
-            redirects.append(page)
+            followups.append(rx.redirect(page))
             return f"Opened {page}."
         return "Unknown tool."
+
+    def _add_session(self, args: dict) -> str:
+        date, start = str(args.get("date", "")), str(args.get("start", ""))
+        free = open_slots(self.profile, self.sessions, parse_day(self.today_iso), 14, busy=self._busy())
+        for day, begin, available in free:
+            if day == date and begin == start:
+                try:
+                    minutes = max(MIN_SESSION_MINUTES, min(int(args.get("minutes", 30)), available))
+                except (TypeError, ValueError):
+                    minutes = min(30, available)
+                week = max(1, (dt.date.fromisoformat(date) - dt.date.fromisoformat(self.goal.start_date)).days // 7 + 1)
+                number = 1 + sum(1 for s in self.sessions if s.id.startswith("x"))
+                title = str(args.get("title", "")).strip()[:60] or "Extra practice"
+                self.sessions = sorted([*self.sessions, Session(
+                    f"x{number:02d}", week, date, start, minutes, title, str(args.get("detail", "")).strip()[:220],
+                    self.resources[0].source + ": " + self.resources[0].title if self.resources else "")],
+                    key=lambda s: (s.date, s.start))
+                self._publish_feed()
+                return f"Added {title} on {date} at {start} for {minutes} min."
+        return "That time is not one of the free slots. Pick one from the list."
 
     def _set_last(self, text: str):
         if self.lines and self.lines[-1].who == "assistant":
@@ -148,7 +215,7 @@ class AssistantState(AppState):
     # ---------- the offline planner ----------
 
     def _offline(self, text: str):
-        reply = understand(text, self.profile, self.sessions, parse_day(self.today_iso), self.lang)
+        reply = understand(text, self.profile, self.sessions, parse_day(self.today_iso), self.lang, self._busy())
         self.lines = [*self.lines, Line("assistant", reply.text)]
         if reply.action == "move":
             self.move_session(reply.session_id, reply.date, reply.start, reply.minutes)
@@ -189,7 +256,7 @@ class AssistantState(AppState):
 
         answer = ""
         shown_at = 0.0
-        redirects: list[str] = []
+        followups: list = []
 
         async def on_delta(delta: str):
             nonlocal answer, shown_at
@@ -207,7 +274,7 @@ class AssistantState(AppState):
                     return "Please specify a hobby and a resource query."
                 return await llm.web_search_hobby(hobby, query)
             async with self:
-                return self._run_tool(name, args, redirects)
+                return self._run_tool(name, args, followups)
 
         error = None
         for attempt in (previous, ""):  # if the old conversation expired, start a fresh one
@@ -233,5 +300,6 @@ class AssistantState(AppState):
                     self._offline(text)
                 else:
                     self._set_last(answer)
-        for page in redirects:
-            yield rx.redirect(page)
+        for event in followups:
+            yield event
+

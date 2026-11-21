@@ -1,5 +1,5 @@
-# Files Docker should not copy into the image: local environments, caches,
-# editor and agent folders, and things that are rebuilt inside the image.
+# Only what the app needs goes into the image: no secrets, local tools,
+# caches, tests or docs.
 .git
 .github
 .venv
@@ -7,6 +7,8 @@
 .states
 .claude
 .agents
+AGENTS.md
+CLAUDE.md
 skills-lock.json
 .pytest_cache
 __pycache__
@@ -14,10 +16,18 @@ __pycache__
 *.db
 *.log
 uploaded_files
+data
 .env
 .env.*
 *.env
 _site
 learning
+docs
+feedback
+tests
+scripts
+pytest.ini
+requirements-dev.txt
 Dockerfile
 compose.yaml
+.DS_Store

@@ -6,6 +6,7 @@ import dataclasses
 
 import reflex as rx
 
+from project5.rules import POINT_RULES
 from project5.state.app import AppState, parse_day
 
 
@@ -18,6 +19,13 @@ class Row:
     points: int
     streak: int
     is_me: bool
+
+
+@dataclasses.dataclass
+class PointRule:
+    icon: str
+    label: str
+    text: str
 
 
 class ScoresState(AppState):
@@ -50,6 +58,14 @@ class ScoresState(AppState):
     @rx.event
     def set_level_filter(self, value: str):
         self.level_filter = value
+
+    @rx.var
+    def point_rules(self) -> list[PointRule]:
+        r = self.rules
+        values = {"session": r.session_points, "minutes": r.minutes_per_bonus, "practice": r.practice_points,
+                  "practice_minutes": r.practice_minutes, "goal": r.goal_points, "level": r.level_points,
+                  "freezes": r.freezes_per_week}
+        return [PointRule(i, self._t(label), self._t(text).format(**values)) for i, label, text in POINT_RULES]
 
     @rx.var
     def leaderboard(self) -> list[Row]:

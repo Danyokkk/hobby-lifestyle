@@ -208,7 +208,7 @@ class PlanState(AppState):
         today = parse_day(self.today_iso)
         after = max(today, dt.date.fromisoformat(session.date))
         options = []
-        for date, start, available in open_slots(self.profile, self.sessions, after, 14, session.id):
+        for date, start, available in open_slots(self.profile, self.sessions, after, 14, session.id, self._busy()):
             if date == session.date and start == session.start:
                 continue
             minutes = min(session.minutes, available)
@@ -237,7 +237,7 @@ class PlanState(AppState):
         if session is None:
             return None
         after = max(parse_day(self.today_iso), dt.date.fromisoformat(session.date) + dt.timedelta(days=1))
-        options = open_slots(self.profile, self.sessions, after, 14, session.id)
+        options = open_slots(self.profile, self.sessions, after, 14, session.id, self._busy())
         if not options:
             return rx.toast.error(self._t("No free slot in the next two weeks. Add one in Profile."))
         date, start, available = options[0]

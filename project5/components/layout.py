@@ -7,6 +7,7 @@ import reflex as rx
 
 from project5.components.icons import icon
 from project5.components.session import session_sheet
+from project5.components.streak import celebration, streak_pill, streak_sheet
 from project5.components.ui import avatar, button, error_text, field, link, segmented, select, sheet, skeleton_page, t
 from project5.i18n import LANGS
 from project5.models import HOBBIES, LEVELS
@@ -67,19 +68,7 @@ def tabbar(active: str):
     )
 
 
-# ---------- streak & profile at the top ----------
-
-def streak_pill():
-    """The fire: lit once something is done today, grey while today is still open."""
-    return link(
-        "/scores",
-        rx.el.span(icon("Fire", 20, "fill"), class_name=rx.cond(AppState.today_done, "fire lit", "fire")),
-        rx.el.span(AppState.streak, class_name="mono streak-count"),
-        rx.el.span(AppState.streak_label, class_name="small secondary"),
-        class_name="streak-pill",
-        custom_attrs={"title": t("Daily streak: finish at least one thing every day.")},
-    )
-
+# ---------- streak, points and profile at the top ----------
 
 def profile_pill():
     """Opens the multi-profile login / switcher sheet."""
@@ -91,7 +80,7 @@ def profile_pill():
         on_click=AppState.open_switcher,
         class_name="points-pill row",
         style={"gap": "8px", "cursor": "pointer", "border": "0", "paddingLeft": "6px"},
-        custom_attrs={"aria-label": "Switch profile", "title": "Switch or log into another profile"},
+        custom_attrs={"aria-label": t("Switch profile"), "title": t("Switch or log into another profile")},
     )
 
 
@@ -99,7 +88,9 @@ def topbar():
     return rx.el.div(
         streak_pill(),
         rx.el.div(
-            rx.el.span(rx.el.span(AppState.points, class_name="mono"), " ", t("pts"), class_name="points-pill"),
+            link("/scores", rx.el.span(AppState.points, class_name="mono"), " ", t("pts"),
+                 rx.el.span(t("Lv"), " ", AppState.level, class_name="lv tiny mono"), class_name="points-pill",
+                 custom_attrs={"aria-label": t("Points and level: open Scores")}),
             profile_pill(),
             class_name="row",
             style={"gap": "8px"},
@@ -125,8 +116,8 @@ def profile_switcher_sheet():
             ),
             rx.cond(
                 m.is_current,
-                rx.el.span(icon("Check", 14, "bold"), "Active", class_name="tag"),
-                button("Log in", size="sm", variant="primary", on_click=AppState.switch_profile(m.id)),
+                rx.el.span(icon("Check", 14, "bold"), t("Current"), class_name="tag"),
+                button(t("Log in"), size="sm", variant="primary", on_click=AppState.switch_profile(m.id)),
             ),
             class_name="list-row",
         )
@@ -134,10 +125,10 @@ def profile_switcher_sheet():
     return sheet(
         AppState.switcher_open,
         AppState.close_switcher,
-        "Switch profile",
+        t("Switch profile"),
         rx.el.div(
             rx.el.p(
-                "Log in as any profile to test chatrooms and leaderboards across tabs, or create a new profile.",
+                t("Log in as any profile to test chatrooms and leaderboards across tabs, or create a new profile."),
                 class_name="small secondary",
             ),
             rx.el.div(
@@ -146,23 +137,23 @@ def profile_switcher_sheet():
             ),
             rx.el.hr(class_name="divider"),
             rx.el.form(
-                rx.el.h3("Create & log into new profile"),
+                rx.el.h3(t("Create & log into new profile")),
                 rx.el.div(
                     field(
-                        "Name",
+                        t("Name"),
                         rx.el.input(
                             value=AppState.new_profile_name,
                             on_change=AppState.set_new_profile_name,
-                            placeholder="e.g. Olena",
+                            placeholder=t("e.g. Olena"),
                             class_name="input",
                         ),
                     ),
                     field(
-                        "City",
+                        t("City"),
                         rx.el.input(
                             value=AppState.new_profile_city,
                             on_change=AppState.set_new_profile_city,
-                            placeholder="e.g. Kyiv",
+                            placeholder=t("e.g. Kyiv"),
                             class_name="input",
                         ),
                     ),
@@ -171,18 +162,18 @@ def profile_switcher_sheet():
                 ),
                 rx.el.div(
                     field(
-                        "Hobby",
-                        select(list(HOBBIES), AppState.new_profile_hobby, AppState.set_new_profile_hobby),
+                        t("Hobby"),
+                        select([(h, t(h)) for h in HOBBIES], AppState.new_profile_hobby, AppState.set_new_profile_hobby),
                     ),
                     field(
-                        "Level",
-                        select(list(LEVELS), AppState.new_profile_level, AppState.set_new_profile_level),
+                        t("Level"),
+                        select([(lv, t(lv)) for lv in LEVELS], AppState.new_profile_level, AppState.set_new_profile_level),
                     ),
                     class_name="row",
                     style={"gap": "12px"},
                 ),
                 error_text(AppState.new_profile_error),
-                button("Create & log in", icon_name="UserPlus", variant="primary", type="submit"),
+                button(t("Create & log in"), icon_name="UserPlus", variant="primary", type="submit"),
                 on_submit=AppState.create_and_login_profile,
                 reset_on_submit=False,
                 class_name="stack",
@@ -200,9 +191,11 @@ TUTORIAL = (
     ("HandWaving", "Welcome to Hobby Lifestyle",
      "Your hobby plan, fitted into your free time. Pick a language to start."),
     ("Fire", "Keep the fire going",
-     "Finish at least one thing every day: a session or the 10-minute daily practice. Tap Done and your streak grows."),
+     "Finish at least one thing every day: a session or the daily practice. Tap the fire to see your streak calendar. "
+     "Two streak freezes each week cover a missed day."),
     ("CalendarDots", "Your plan",
-     "Plan shows your week. Tap a session to move or skip it, or add it to Google Calendar."),
+     "Plan shows your week. Tap a session to move or skip it. Add the Hobby Lifestyle calendar to Google Calendar "
+     "once and it keeps itself up to date."),
     ("Sparkle", "Your Hobby Assistant",
      "Ask for a tip, a pep talk or what to practise, or tell it to move a session. Type or use your voice."),
 )
@@ -327,7 +320,12 @@ def layout(active: str, *content) -> rx.Component:
         tabbar(active),
         session_sheet(),
         assistant_sheet(),
+        streak_sheet(),
+        celebration(),
         profile_switcher_sheet(),
         tutorial(),
         class_name="shell",
+        # Read by assets/streak.js: the streak freezes over in the last hours before midnight.
+        custom_attrs={"data-today-done": AppState.today_done.to_string(), "data-risk-hours": AppState.rules.risk_hours,
+                      "data-lang": AppState.lang},
     )

@@ -7,9 +7,14 @@ Reflex imports this module (app_name = "project5" in rxconfig.py), finds the
 from __future__ import annotations
 
 import reflex as rx
+from starlette.applications import Starlette
+from starlette.requests import Request
+from starlette.responses import PlainTextResponse, Response
+from starlette.routing import Route
 
 from project5 import pages
-from project5.state import AppState, GoalState, PlanState, ProfileState, ScoresState
+from project5.agents.calendar import read_feed
+from project5.state import AdminState, AppState, GoalState, PlanState, ProfileState, ScoresState
 
 DESCRIPTION = (
     "Hobby planner app: learn a new hobby with a skill goal planner that builds "
@@ -37,12 +42,25 @@ HEAD = [
         href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Outfit:wght@400;500;600&display=swap",
     ),
     rx.el.script(src="/pwa.js", defer=True),
+    rx.el.script(src="/streak.js", defer=True),
     # GSAP 3.15.1, downloaded into assets/vendor, then our animations.
     rx.el.script(src="/vendor/gsap.min.js", defer=True),
     rx.el.script(src="/motion.js", defer=True),
 ]
 
+async def calendar_feed(request: Request) -> Response:
+    """The live Hobby Lifestyle calendar that Google / Apple Calendar subscribe to."""
+    ics = read_feed(request.path_params["token"])
+    if ics is None:
+        return PlainTextResponse("Not found", status_code=404)
+    return Response(ics, media_type="text/calendar; charset=utf-8",
+                    headers={"Cache-Control": "no-cache", "Content-Disposition": 'inline; filename="hobby-lifestyle.ics"'})
+
+
+api = Starlette(routes=[Route("/calendar/{token}.ics", calendar_feed)])
+
 app = rx.App(
+    api_transformer=api,
     stylesheets=["/styles.css"],
     head_components=HEAD,
     html_lang="en",
@@ -61,6 +79,7 @@ ROUTES = [
     ("/profile", pages.profile_page, "Profile and free time · Hobby Lifestyle", []),
     ("/onboarding", pages.onboarding_page, "Set up your week · Hobby Lifestyle", [ProfileState.start_onboarding]),
     ("/plans", pages.plans_page, "Plans: Basic and Everything · Hobby Lifestyle", []),
+    ("/admin", pages.admin_page, "Admin: scoring rules · Hobby Lifestyle", [AdminState.start_page]),
 ]
 
 for route, page, title, extra in ROUTES:
