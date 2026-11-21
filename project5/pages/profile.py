@@ -21,7 +21,7 @@ from project5.components.ui import (
     t,
 )
 from project5.i18n import LANGS
-from project5.models import DAYS, FITNESS_LEVELS, SESSION_LENGTHS, FreeSlot
+from project5.models import DAYS, FITNESS_LEVELS, HOBBIES, LEVELS, SESSION_LENGTHS, FreeSlot
 from project5.state import AppState, ProfileState
 
 FITNESS_HELP = {
@@ -29,6 +29,64 @@ FITNESS_HELP = {
     "Moderate": "Active a few times a week.",
     "Active": "Training most days.",
 }
+
+
+def identity_section():
+    return section(
+        t("Profile"),
+        rx.el.div(
+            rx.el.div(
+                field(
+                    "Name",
+                    rx.el.input(
+                        id="profile-name",
+                        value=ProfileState.profile.name,
+                        on_change=ProfileState.set_profile_name,
+                        placeholder="Your name",
+                        class_name="input",
+                    ),
+                    html_for="profile-name",
+                ),
+                field(
+                    "City",
+                    rx.el.input(
+                        id="profile-city",
+                        value=ProfileState.profile.city,
+                        on_change=ProfileState.set_profile_city,
+                        placeholder="Kyiv",
+                        class_name="input",
+                    ),
+                    html_for="profile-city",
+                ),
+                style={"display": "grid", "grid-template-columns": "1fr 1fr", "gap": "10px"},
+            ),
+            rx.el.div(
+                field(
+                    t("Hobby"),
+                    select(
+                        [(h, t(h)) for h in HOBBIES],
+                        ProfileState.goal.hobby,
+                        ProfileState.set_profile_hobby,
+                        id="profile-hobby",
+                    ),
+                    html_for="profile-hobby",
+                ),
+                field(
+                    t("Level"),
+                    select(
+                        [(lv, t(lv)) for lv in LEVELS],
+                        ProfileState.goal.level,
+                        ProfileState.set_profile_level,
+                        id="profile-level",
+                    ),
+                    html_for="profile-level",
+                ),
+                style={"display": "grid", "grid-template-columns": "1fr 1fr", "gap": "10px"},
+            ),
+            error_text(ProfileState.identity_error),
+            class_name="soft stack",
+        ),
+    )
 
 
 def slot_row(slot: FreeSlot):
@@ -165,15 +223,27 @@ def profile_page() -> rx.Component:
             rx.el.div(
                 rx.el.span(ProfileState.initials, class_name="avatar me", style={"width": "56px", "height": "56px",
                                                                                  "font-size": "18px"}),
-                rx.el.div(rx.el.p(t("Profile"), class_name="eyebrow"), rx.el.h1(ProfileState.profile.name)),
+                rx.el.div(
+                    rx.el.p(t("Profile"), class_name="eyebrow"),
+                    rx.el.h1(ProfileState.profile.name),
+                    rx.el.p(
+                        ProfileState.goal_hobby, " · ", ProfileState.goal_level, " · ", ProfileState.profile.city,
+                        class_name="small secondary",
+                    ),
+                ),
                 class_name="row",
                 style={"gap": "16px"},
             ),
-            link("/onboarding", t("Run setup"), class_name="btn btn-sm"),
+            rx.el.div(
+                button("Switch profile", icon_name="UserCircle", size="sm", on_click=AppState.open_switcher),
+                link("/onboarding", t("Run setup"), class_name="btn btn-sm"),
+                class_name="row",
+                style={"gap": "8px"},
+            ),
             class_name="page-head",
         ),
         rx.el.div(
-            rx.el.div(free_time_section(), skills_section(), class_name="stack-lg"),
+            rx.el.div(identity_section(), free_time_section(), skills_section(), class_name="stack-lg"),
             rx.el.div(
                 language_section(),
                 fitness_section(),

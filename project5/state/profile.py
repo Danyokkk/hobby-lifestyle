@@ -1,18 +1,23 @@
-"""ProfileState: timetable, free slots, fitness, skills, session length,
-privacy. The onboarding steps reuse the same handlers."""
+"""ProfileState: identity (name, city, preset hobby, level), timetable,
+free slots, fitness, skills, session length, privacy."""
 
 from __future__ import annotations
 
+import datetime as dt
+
 import reflex as rx
 
-from project5.agents.planner import to_minutes
-from project5.models import DAYS, FreeSlot
-from project5.state.app import AppState
+from project5.agents import make_plan
+from project5.agents.planner import monday_of, to_minutes
+from project5.models import DAYS, HOBBIES, LEVELS, FreeSlot, Goal
+from project5.state.app import DEFAULT_HOBBY_TARGETS, AppState, parse_day
 
 ONBOARDING_STEPS = ("Free time", "Fitness", "Skills", "Session length")
 
 
 class ProfileState(AppState):
+    identity_error: str = ""
+
     new_day: str = "Fri"
     new_start: str = "18:00"
     new_end: str = "19:00"
@@ -20,6 +25,55 @@ class ProfileState(AppState):
     new_skill: str = ""
     skill_error: str = ""
     step: int = 0  # onboarding step, 0-based
+
+    # ---------- identity, location & preset hobby editing ----------
+
+    @rx.event
+    def set_profile_name(self, value: str):
+        cleaned = value.strip()
+        if cleaned:
+            self.profile.name = cleaned[:28]
+            self._persist_account()
+
+    @rx.event
+    def set_profile_city(self, value: str):
+        cleaned = value.strip()
+        if cleaned:
+            self.profile.city = cleaned[:32]
+            self._persist_account()
+
+    @rx.event
+    def set_profile_hobby(self, value: str | list[str]):
+        hobby = value if isinstance(value, str) else value[0]
+        if hobby not in HOBBIES or hobby == self.goal.hobby:
+            return None
+        today = parse_day(self.today_iso)
+        start = monday_of(today)
+        new_goal = Goal(
+            hobby=hobby,
+            target=DEFAULT_HOBBY_TARGETS.get(hobby, "Play 5 songs on guitar"),
+            level=self.goal.level,
+            start_date=start.isoformat(),
+            deadline=(start + dt.timedelta(weeks=8, days=-1)).isoformat(),
+        )
+        res = make_plan(self.profile, new_goal, self.members, today)
+        self.goal = new_goal
+        if res.ok and res.plan is not None:
+            self.plan_weeks = res.plan.weeks
+            self.milestones = res.plan.milestones
+            self.sessions = res.plan.sessions
+            self.resources = res.plan.resources
+        self._persist_account()
+        return rx.toast.success(f"{self._t('Hobby')}: {self._t(hobby)}")
+
+    @rx.event
+    def set_profile_level(self, value: str | list[str]):
+        level = value if isinstance(value, str) else value[0]
+        if level not in LEVELS or level == self.goal.level:
+            return None
+        self.goal.level = level
+        self._persist_account()
+        return rx.toast.success(f"{self._t('Level')}: {self._t(level)}")
 
     # ---------- free slots ----------
 
@@ -63,27 +117,32 @@ class ProfileState(AppState):
         number = max((int(s.id[1:]) for s in self.profile.free_slots if s.id[1:].isdigit()), default=0) + 1
         self.profile.free_slots.append(FreeSlot(f"f{number}", self.new_day, self.new_start, self.new_end))
         self.slot_error = ""
+        self._persist_account()
         return rx.toast.success(self._t("Added {day} {start}-{end}.").format(
             day=self._t(self.new_day), start=self.new_start, end=self.new_end))
 
     @rx.event
     def remove_slot(self, slot_id: str):
         self.profile.free_slots = [s for s in self.profile.free_slots if s.id != slot_id]
+        self._persist_account()
 
     # ---------- fitness, length, privacy ----------
 
     @rx.event
     def set_fitness(self, value: str | list[str]):
         self.profile.fitness = value if isinstance(value, str) else value[0]
+        self._persist_account()
 
     @rx.event
     def set_session_minutes(self, value: str | list[str]):
         chosen = value if isinstance(value, str) else value[0]
         self.profile.session_minutes = int(chosen)
+        self._persist_account()
 
     @rx.event
     def set_leaderboard(self, visible: bool):
         self.profile.show_on_leaderboard = visible
+        self._persist_account()
         if visible:
             return rx.toast(self._t("You appear on leaderboards again."))
         return rx.toast(self._t("You are hidden from leaderboards."))
@@ -110,10 +169,12 @@ class ProfileState(AppState):
         self.profile.skills.append(skill)
         self.new_skill = ""
         self.skill_error = ""
+        self._persist_account()
 
     @rx.event
     def remove_skill(self, skill: str):
         self.profile.skills = [s for s in self.profile.skills if s != skill]
+        self._persist_account()
 
     # ---------- onboarding ----------
 
@@ -141,6 +202,7 @@ class ProfileState(AppState):
         if self.step < len(ONBOARDING_STEPS) - 1:
             self.step += 1
             return None
+        self._persist_account()
         return [rx.redirect("/goal"), rx.toast.success(self._t("Profile saved. Now set a goal."))]
 
     @rx.event
