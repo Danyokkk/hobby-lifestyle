@@ -52,3 +52,9 @@ document.addEventListener("keydown", function (event) {
   var close = top && top.querySelector(":scope > .between .icon-btn");
   if (close) close.click();
 });
+
+// 4. The Hobby Assistant chat follows the newest message as it streams in.
+new MutationObserver(function () {
+  var convo = document.querySelector(".sheet .convo");
+  if (convo) convo.scrollTop = convo.scrollHeight;
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true });

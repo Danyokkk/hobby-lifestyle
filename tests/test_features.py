@@ -113,3 +113,10 @@ def test_run_turn_calls_tools_then_streams():
     assert api.calls[1]["previous_response_id"] == "r1"
     assert api.calls[1]["input"] == [{"type": "function_call_output", "call_id": "c1",
                                        "output": "Daily practice done."}]
+
+
+def test_empty_base_url_uses_openai(monkeypatch):
+    # An empty OPENAI_BASE_URL= line in .env must not break the connection.
+    monkeypatch.setenv("OPENAI_API_KEY", "test-key")
+    monkeypatch.setenv("OPENAI_BASE_URL", "")
+    assert str(llm.client().base_url).startswith("https://api.openai.com/v1")
