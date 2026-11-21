@@ -6,9 +6,10 @@ import reflex as rx
 
 from project5.components.icons import icon
 from project5.components.layout import layout
-from project5.components.ui import avatar, empty_state, field, link, metric, section, select, t
+from project5.components.ui import avatar, empty_state, field, link, metric, progress, section, select, t
 from project5.models import HOBBIES, LEVELS
-from project5.state import ScoresState
+from project5.rules import POINT_RULES
+from project5.state import AppState, ScoresState
 from project5.state.scores import Row
 
 
@@ -31,28 +32,54 @@ def lb_row(r: Row):
     )
 
 
-POINT_RULES = (
-    ("CheckCircle", "Completed session", "10 points, plus 1 for every 5 minutes"),
-    ("Clock", "Daily practice", "5 points for 10 minutes on any day"),
-    ("Target", "Goal reached", "150 points"),
-    ("Fire", "Daily streak", "Days in a row with at least one thing done. A day with nothing done starts it again."),
+# Why points exist, in three short answers.
+WHY = (
+    ("Eye", "What they are",
+     "Points count the practice you actually did: every finished session, every daily practice, every goal."),
+    ("Gift", "What they give you",
+     "Levels to climb, a place on the leaderboard with people at your level, and proof of how far you have come."),
+    ("Heartbeat", "Why we have them",
+     "Learning a hobby is slow. Points and the streak make small daily progress visible, so it is easier to keep "
+     "going on days when you do not feel it."),
 )
 
 
 def how_points_work():
-    rows = POINT_RULES
+    def rule(r):
+        return rx.el.div(
+            rx.match(r.icon, *[(i, icon(i, 18)) for i, _, _ in POINT_RULES], icon("Star", 18)),
+            rx.el.div(rx.el.p(r.label, style={"font-weight": "500"}), rx.el.p(r.text, class_name="small secondary"),
+                      class_name="grow"),
+            class_name="list-row",
+        )
+
     return section(
         t("How points work"),
+        rx.el.div(rx.foreach(ScoresState.point_rules, rule), class_name="list"),
         rx.el.div(
-            *[
-                rx.el.div(icon(i, 18),
-                          rx.el.div(rx.el.p(t(label), style={"font-weight": "500"}),
-                                    rx.el.p(t(value), class_name="small secondary"), class_name="grow"),
-                          class_name="list-row")
-                for i, label, value in rows
-            ],
-            class_name="list",
+            *[rx.el.div(icon(i, 20), rx.el.p(t(title), style={"font-weight": "600"}),
+                        rx.el.p(t(text), class_name="small secondary"), class_name="why stack", style={"gap": "6px"})
+              for i, title, text in WHY],
+            class_name="why-grid",
         ),
+        rx.el.p(icon("ShieldCheck", 14), t("The admin sets these numbers for everyone."), " ",
+                link("/admin", t("Admin"), style={"text-decoration": "underline"}),
+                class_name="row tiny muted wrap", style={"gap": "6px"}),
+    )
+
+
+def level_card():
+    return rx.el.div(
+        rx.el.div(
+            rx.el.span(icon("Star", 22, "fill"), class_name="role-icon"),
+            rx.el.div(rx.el.p(t("Level"), " ", AppState.level, style={"font-weight": "600"}),
+                      rx.el.p(AppState.points_to_next_level, " ", t("points to the next level"),
+                              class_name="small secondary"),
+                      class_name="grow"),
+            class_name="row",
+        ),
+        progress(AppState.level_progress, "Level progress"),
+        class_name="card stack",
     )
 
 
@@ -67,17 +94,22 @@ def scores_page() -> rx.Component:
             rx.el.div(
                 rx.el.div(
                     metric(t("Total points"), ScoresState.points),
-                    metric(t("Daily streak"), rx.el.span(icon("Fire", 22, "fill", class_name="fire lit"),
-                                                          ScoresState.streak, class_name="row", style={"gap": "6px"}),
-                           ScoresState.streak_label),
+                    rx.el.button(
+                        metric(t("Daily streak"), rx.el.span(icon("Fire", 22, "fill", class_name="fire lit"),
+                                                              ScoresState.streak, class_name="row", style={"gap": "6px"}),
+                               ScoresState.streak_label),
+                        type="button", class_name="metric-btn", on_click=AppState.open_streak,
+                        custom_attrs={"aria-label": t("Daily streak: tap to see your streak calendar")},
+                    ),
                     metric(t("Sessions done"), ScoresState.sessions_done_total, t("this goal")),
                     metric(t("Goals reached"), ScoresState.goals_completed),
                     class_name="metrics",
                 ),
+                level_card(),
                 how_points_work(),
                 class_name="stack-lg",
             ),
-            section(
+            rx.cond(ScoresState.rules.leaderboard, section(
                 t("Leaderboard"),
                 rx.el.div(
                     field(t("Hobby"), select([(h, t(h)) for h in ("All hobbies", *HOBBIES)], ScoresState.hobby_filter,
@@ -98,7 +130,7 @@ def scores_page() -> rx.Component:
                             link("/profile", t("Change in Profile"), style={"text-decoration": "underline"}),
                             class_name="row small secondary wrap", style={"gap": "6px"}),
                 ),
-            ),
+            )),
             class_name="grid-2 stack-lg",
         ),
     )

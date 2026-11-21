@@ -10,6 +10,7 @@ from __future__ import annotations
 import datetime as dt
 
 from project5.agents import make_plan
+from project5.agents.habits import Event
 from project5.agents.planner import monday_of
 from project5.models import ChatMessage, ChatRoom, FreeSlot, Goal, Member, Plan, Profile, Session
 
@@ -94,6 +95,32 @@ def practice_days(sessions: list[Session], today: dt.date) -> list[str]:
                 days.append(iso)
         day += dt.timedelta(days=1)
     return days
+
+
+def history_days(goal: Goal, today: dt.date) -> list[str]:
+    """Active days before this goal started (an earlier drawing goal), so the
+    streak calendar has a few months of history. Roughly one day in nine was
+    missed and covered by a streak freeze; never two in the same week."""
+    start = dt.date.fromisoformat(goal.start_date)
+    first = start - dt.timedelta(days=75)
+    days, day, n = [], first, 0
+    while day < start:
+        n += 1
+        if n % 9 != 0:
+            days.append(day.isoformat())
+        day += dt.timedelta(days=1)
+    return days
+
+
+def habit_events(sessions: list[Session]) -> list[Event]:
+    """What the app has learned so far, from the sessions already done or skipped."""
+    events = []
+    for s in sessions:
+        if s.status in ("done", "skipped"):
+            when = dt.date.fromisoformat(s.date)
+            events.append(Event("done" if s.status == "done" else "skip", when.weekday(),
+                                int(s.start[:2]), s.minutes))
+    return events
 
 
 def rooms() -> list[ChatRoom]:

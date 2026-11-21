@@ -6,6 +6,7 @@ from __future__ import annotations
 import reflex as rx
 
 from project5.components.icons import icon
+from project5.components.calendar_card import calendar_section
 from project5.components.layout import layout
 from project5.components.ui import empty_state, icon_button, link, section, segmented, switch, t, tag
 from project5.i18n import DAYS_SHORT
@@ -148,27 +149,6 @@ def reminders_view():
     )
 
 
-# ---------- Google Calendar ----------
-
-def google_calendar():
-    return section(
-        t("Google Calendar"),
-        rx.el.div(
-            rx.el.span(icon("GoogleLogo", 20), class_name="role-icon"),
-            rx.el.div(
-                rx.el.p(t("Download the plan, then in Google Calendar open Settings, Import, and choose the file. "
-                          "Each session can also be added on its own."), class_name="small secondary"),
-                rx.el.button(icon("DownloadSimple", 18), t("Add plan to Google Calendar"), type="button",
-                             class_name="btn btn-sm", on_click=AppState.export_calendar,
-                             style={"align-self": "flex-start"}),
-                class_name="grow stack",
-                style={"gap": "12px"},
-            ),
-            class_name="card role",
-        ),
-    )
-
-
 # ---------- milestones and helpers ----------
 
 def milestones():
@@ -265,7 +245,7 @@ def plan_page() -> rx.Component:
             week_view(),
         ),
         # Both columns start with a section heading, so their tops line up.
-        rx.el.div(rx.el.div(milestones(), google_calendar(), class_name="stack-lg"),
+        rx.el.div(rx.el.div(milestones(), calendar_section(), class_name="stack-lg"),
                   rx.el.div(helpers(), class_name="stack-lg"),
                   class_name="grid-2 stack-lg"),
     )

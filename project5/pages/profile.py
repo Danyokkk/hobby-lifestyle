@@ -6,6 +6,7 @@ from __future__ import annotations
 import reflex as rx
 
 from project5.components.icons import icon
+from project5.components.calendar_card import calendar_section, habits_section
 from project5.components.layout import layout
 from project5.components.ui import (
     button,
@@ -173,7 +174,8 @@ def profile_page() -> rx.Component:
             class_name="page-head",
         ),
         rx.el.div(
-            rx.el.div(free_time_section(), skills_section(), class_name="stack-lg"),
+            rx.el.div(free_time_section(), calendar_section(), habits_section(), skills_section(),
+                      class_name="stack-lg"),
             rx.el.div(
                 language_section(),
                 fitness_section(),
@@ -191,6 +193,8 @@ def profile_page() -> rx.Component:
                         class_name="card row",
                     ),
                 ),
+                link("/admin", icon("ShieldCheck", 16), t("Admin: scoring rules"), class_name="row small secondary",
+                     style={"gap": "6px"}),
                 class_name="stack-lg",
             ),
             class_name="grid-2 stack-lg",

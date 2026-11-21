@@ -138,7 +138,10 @@ class GoalState(AppState):
                 return
             plan = result.plan
             # Keep the points already earned: they stay yours when the plan changes.
-            self.earlier_points = self.points
+            self.earlier_points = self.points - self.rules.practice_points * len(self.practice_days)
+            # And keep the streak: days done in the old plan stay in the history.
+            done_days = {s.date for s in self.sessions if s.status == "done"}
+            self.history_days = sorted(set(self.history_days) | done_days)
             # Sessions earlier this week that already passed are not left as "missed".
             for session in plan.sessions:
                 if session.date < today.isoformat():
@@ -150,6 +153,7 @@ class GoalState(AppState):
             self.sessions = plan.sessions
             self.resources = plan.resources
             self.run_info = self._run_info(result)
+            self._publish_feed()
             self.finished = True
             self.target = ""
             weeks = plan.weeks

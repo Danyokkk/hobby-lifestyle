@@ -157,12 +157,16 @@ def open_slots(
     after: dt.date,
     days: int = 14,
     skip_id: str = "",
+    busy: dict | None = None,
 ) -> list[tuple[str, str, int]]:
     """Free windows from `after` (inclusive) on that have no session yet.
 
     Returns (iso date, start, minutes available). Used by Move and by the
-    voice planner to find a new place for a session.
+    voice planner to find a new place for a session. `busy` (from the
+    user's own calendar) cuts the busy part out of a slot.
     """
+    from project5.agents.calendar import free_part
+
     taken = {s.date for s in sessions if s.id != skip_id and s.status != "skipped"}
     result = []
     for offset in range(days):
@@ -171,6 +175,11 @@ def open_slots(
         if date.isoformat() in taken:
             continue
         for slot in sorted_slots(profile.free_slots):
-            if slot.day == day_name:
-                result.append((date.isoformat(), slot.start, slot_minutes(slot)))
+            if slot.day != day_name:
+                continue
+            part = free_part(date.isoformat(), to_minutes(slot.start), to_minutes(slot.end), busy or {},
+                             MIN_SESSION_MINUTES)
+            if part:
+                start = f"{part[0] // 60:02d}:{part[0] % 60:02d}"
+                result.append((date.isoformat(), start, part[1] - part[0]))
     return result

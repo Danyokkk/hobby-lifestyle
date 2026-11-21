@@ -1,6 +1,7 @@
 """Reflex state, split by feature. AppState owns the data; the others add
 the vars and event handlers one screen needs."""
 
+from project5.state.admin import AdminState
 from project5.state.app import AppState
 from project5.state.assistant import AssistantState
 from project5.state.community import CommunityState
@@ -10,6 +11,7 @@ from project5.state.profile import ProfileState
 from project5.state.scores import ScoresState
 
 __all__ = [
+    "AdminState",
     "AppState",
     "AssistantState",
     "CommunityState",

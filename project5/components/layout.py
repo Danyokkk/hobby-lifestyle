@@ -7,6 +7,7 @@ import reflex as rx
 
 from project5.components.icons import icon
 from project5.components.session import session_sheet
+from project5.components.streak import celebration, streak_pill, streak_sheet
 from project5.components.ui import button, link, segmented, sheet, skeleton_page, t
 from project5.i18n import LANGS
 from project5.state import AppState, AssistantState
@@ -57,24 +58,14 @@ def tabbar(active: str):
     )
 
 
-# ---------- streak at the top ----------
-
-def streak_pill():
-    """The fire: lit once something is done today, grey while today is still open."""
-    return link(
-        "/scores",
-        rx.el.span(icon("Fire", 20, "fill"), class_name=rx.cond(AppState.today_done, "fire lit", "fire")),
-        rx.el.span(AppState.streak, class_name="mono streak-count"),
-        rx.el.span(AppState.streak_label, class_name="small secondary"),
-        class_name="streak-pill",
-        custom_attrs={"title": t("Daily streak: finish at least one thing every day.")},
-    )
-
+# ---------- streak and points at the top ----------
 
 def topbar():
     return rx.el.div(
         streak_pill(),
-        rx.el.span(rx.el.span(AppState.points, class_name="mono"), " ", t("pts"), class_name="points-pill"),
+        link("/scores", rx.el.span(AppState.points, class_name="mono"), " ", t("pts"),
+             rx.el.span(t("Lv"), " ", AppState.level, class_name="lv tiny mono"), class_name="points-pill",
+             custom_attrs={"aria-label": t("Points and level: open Scores")}),
         class_name="topbar",
     )
 
@@ -85,9 +76,11 @@ TUTORIAL = (
     ("HandWaving", "Welcome to Hobby Lifestyle",
      "Your hobby plan, fitted into your free time. Pick a language to start."),
     ("Fire", "Keep the fire going",
-     "Finish at least one thing every day: a session or the 10-minute daily practice. Tap Done and your streak grows."),
+     "Finish at least one thing every day: a session or the daily practice. Tap the fire to see your streak calendar. "
+     "Two streak freezes each week cover a missed day."),
     ("CalendarDots", "Your plan",
-     "Plan shows your week. Tap a session to move or skip it, or add it to Google Calendar."),
+     "Plan shows your week. Tap a session to move or skip it. Add the Hobby Lifestyle calendar to Google Calendar "
+     "once and it keeps itself up to date."),
     ("Sparkle", "Your Hobby Assistant",
      "Ask for a tip, a pep talk or what to practise, or tell it to move a session. Type or use your voice."),
 )
@@ -212,6 +205,11 @@ def layout(active: str, *content) -> rx.Component:
         tabbar(active),
         session_sheet(),
         assistant_sheet(),
+        streak_sheet(),
+        celebration(),
         tutorial(),
         class_name="shell",
+        # Read by assets/motion.js: the streak freezes over in the last hours before midnight.
+        custom_attrs={"data-today-done": AppState.today_done.to_string(), "data-risk-hours": AppState.rules.risk_hours,
+                      "data-lang": AppState.lang},
     )

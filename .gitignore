@@ -26,3 +26,6 @@ learning/
 .DS_Store
 .idea/
 .vscode/
+
+# Admin rules and calendar feeds written by the app
+data/

@@ -223,14 +223,12 @@ UI_RU: dict[str, str] = {
     "Session length": "Длина занятия",
     # Top bar and streak
     "Daily streak": "Серия дней",
-    "Daily streak: finish at least one thing every day.": "Серия дней: выполняйте хотя бы одно дело каждый день.",
     "+{points} points. Streak: {days} {label}.": "+{points} очк. Серия: {days} {label}.",
     "+{points} points. {title} done.": "+{points} очк. «{title}» — готово.",
     "Goal reached: {goal}. +{points} points.": "Цель достигнута: {goal}. +{points} очк.",
     # Today
     "To do today": "На сегодня",
     "Today counts. Your streak is safe.": "Сегодня засчитано. Серия в безопасности.",
-    "Finish one thing today to keep your streak.": "Сделайте сегодня одно дело, чтобы сохранить серию.",
     "Ask your Hobby Assistant": "Спросите Hobby-ассистента",
     "Tips, motivation, or change your plan by voice": "Советы, мотивация или изменения плана голосом",
     "Daily practice": "Ежедневная практика", "Any day": "Любой день",
@@ -262,11 +260,6 @@ UI_RU: dict[str, str] = {
     "No upcoming sessions": "Ближайших занятий нет",
     "Reminders appear here for the next 7 days.": "Здесь появятся напоминания на 7 дней вперёд.",
     "Google Calendar": "Google Календарь",
-    "Download the plan, then in Google Calendar open Settings, Import, and choose the file. "
-    "Each session can also be added on its own.":
-        "Скачайте план, затем в Google Календаре откройте «Настройки» → «Импорт» и выберите файл. "
-        "Каждое занятие можно добавить и отдельно.",
-    "Add plan to Google Calendar": "Добавить план в Google Календарь",
     "No upcoming sessions to export.": "Нет ближайших занятий для экспорта.",
     "Plan saved. In Google Calendar: Settings, Import, choose the file.":
         "План сохранён. В Google Календаре: «Настройки» → «Импорт», выберите файл.",
@@ -301,11 +294,8 @@ UI_RU: dict[str, str] = {
     # Scores
     "Hobby tracker": "Трекер хобби", "Total points": "Всего очков", "Sessions done": "Занятий выполнено",
     "this goal": "по этой цели", "Goals reached": "Целей достигнуто", "How points work": "Как начисляются очки",
-    "Completed session": "Выполненное занятие", "10 points, plus 1 for every 5 minutes": "10 очков и ещё 1 за каждые 5 минут",
-    "5 points for 10 minutes on any day": "5 очков за 10 минут в любой день",
-    "Goal reached": "Цель достигнута", "150 points": "150 очков",
-    "Days in a row with at least one thing done. A day with nothing done starts it again.":
-        "Дни подряд, когда сделано хотя бы одно дело. День без дел обнуляет серию.",
+    "Completed session": "Выполненное занятие",
+    "Goal reached": "Цель достигнута",
     "Leaderboard": "Рейтинг", "No one here yet": "Здесь пока никого",
     "Try another hobby or level.": "Попробуйте другое хобби или уровень.",
     "You are hidden from leaderboards.": "Вы скрыты из рейтингов.", "Change in Profile": "Изменить в профиле",
@@ -363,11 +353,7 @@ UI_RU: dict[str, str] = {
     "Your hobby plan, fitted into your free time. Pick a language to start.":
         "План для вашего хобби, вписанный в свободное время. Выберите язык.",
     "Keep the fire going": "Не дайте огню погаснуть",
-    "Finish at least one thing every day: a session or the 10-minute daily practice. Tap Done and your streak grows.":
-        "Каждый день делайте хотя бы одно: занятие или 10-минутную практику. Нажмите «Готово» — серия растёт.",
     "Your plan": "Ваш план",
-    "Plan shows your week. Tap a session to move or skip it, or add it to Google Calendar.":
-        "В «Плане» — ваша неделя. Нажмите на занятие, чтобы перенести, пропустить или добавить в Google Календарь.",
     "Your Hobby Assistant": "Ваш Hobby-ассистент",
     "Ask for a tip, a pep talk or what to practise, or tell it to move a session. Type or use your voice.":
         "Попросите совет, поддержку или план на сегодня, или перенести занятие. Пишите или говорите.",
@@ -377,14 +363,12 @@ UI_RU: dict[str, str] = {
         "Попросите совет, поддержку или план на сегодня, или перенести занятие.",
     "Ask anything about your hobby": "Спросите что угодно о хобби",
     "What should I practise today?": "Что мне сегодня практиковать?", "Cheer me up": "Подбодри меня",
-    "Move today's session to tomorrow": "Перенеси сегодняшнее занятие на завтра",
-    "How does the streak work?": "Как работает серия?",
     "Move tonight's session to tomorrow": "Перенеси вечернее занятие на завтра",
-    "Skip today": "Пропусти сегодня", "I finished today's session": "Я закончил сегодняшнее занятие",
+    "Skip today": "Пропусти сегодня", "I finished today's session": "Сегодняшнее занятие выполнено",
     "Make sessions 30 minutes": "Сделай занятия по 30 минут",
     "Speech input is not available here. Type your request instead.":
         "Голосовой ввод здесь недоступен. Напишите запрос.",
-    "Could not hear that. Try again or type it.": "Не расслышал. Попробуйте ещё раз или напишите.",
+    "Could not hear that. Try again or type it.": "Не удалось расслышать. Попробуйте ещё раз или напишите.",
     "The assistant could not reach the AI service, so the offline planner answered.":
         "Ассистент не смог связаться с ИИ, поэтому ответил офлайн-планировщик.",
     # Offline assistant replies
@@ -468,6 +452,170 @@ UI_RU: dict[str, str] = {
     "Runs on {first} and {second} are on back-to-back days; leave a rest day between.":
         "Пробежки {first} и {second} идут подряд — нужен день отдыха.",
     "The plan was not valid JSON for submit_plan. Send it again.": "План пришёл в неверном формате.",
+    # the streak (Duolingo style)
+    "A day runs from 00:00 to 24:00 your time. One finished session or the daily practice counts.":
+        "День длится с 00:00 до 24:00 по вашему времени. Засчитывается одно занятие или ежедневная практика.",
+    "A few minutes of anything for your hobby. Keeps the streak on rest days.":
+        "Несколько минут чего угодно для хобби. Сохраняет серию в дни отдыха.",
+    "A freeze saved your streak": "Заморозка спасла серию",
+    "A missed day uses one automatically. You get a fresh set every Monday.":
+        "Пропущенный день тратит одну заморозку автоматически. Каждый понедельник — новый набор.",
+    "Daily practice is already done today.": "Ежедневная практика сегодня уже выполнена.",
+    "Daily streak: tap to see your streak calendar": "Серия дней: нажмите, чтобы открыть календарь серии",
+    "Day {count} done. Come back tomorrow to keep it going.": "День {count} засчитан. Возвращайтесь завтра, чтобы продолжить.",
+    "Days in a row with something done. Missed days use a streak freeze ({freezes} each week); with none left, "
+    "it starts again.":
+        "Дни подряд, когда что-то сделано. Пропуск тратит заморозку ({freezes} в неделю); если их нет, серия "
+        "начинается заново.",
+    "Days this month": "Дней в этом месяце",
+    "Do one small thing today: a {minutes}-minute practice is enough.":
+        "Сделайте сегодня что-то небольшое: хватит практики на {minutes} мин.",
+    "Do one thing before midnight:": "Успейте до полуночи:",
+    "Frozen": "Заморожено",
+    "Frozen this month": "Заморожено в этом месяце",
+    "Keep your streak": "Сохраните серию",
+    "Longest streak": "Лучшая серия",
+    "Missed": "Пропущено",
+    "No session today. A {minutes}-minute practice keeps your {count}-day streak.":
+        "Сегодня занятий нет. Практика на {minutes} мин сохранит серию ({count} дн.).",
+    "Start a new streak": "Начните новую серию",
+    "Streak extended": "Серия продлена",
+    "Streak freezes": "Заморозки серии",
+    "Streak freezes left this week": "Заморозок осталось на этой неделе",
+    "That is a real habit now. Few people get this far.": "Это уже настоящая привычка. Так далеко доходят немногие.",
+    "This slot is often a struggle": "Это время часто срывается",
+    "Today counts": "Сегодня засчитано",
+    "Yesterday was covered by a streak freeze. {left} left this week, refilled on Monday.":
+        "Вчерашний день закрыла заморозка. На этой неделе осталось: {left}, в понедельник пополнятся.",
+    "{count}-day streak!": "Серия {count} дн.!",
+    "{title} at {time} keeps your streak alive. You have done this {count} {days} in a row.":
+        "«{title}» в {time} сохранит серию. Вы занимаетесь уже {count} {days} подряд.",
+    "{title} at {time} tends to slip for you. If today gets busy, the {minutes}-minute practice still keeps your "
+    "{count}-day streak.":
+        "«{title}» в {time} у вас часто срывается. Если день будет загружен, практика на {minutes} мин всё равно "
+        "сохранит серию ({count} дн.).",
+    "Finish at least one thing every day: a session or the daily practice. Tap the fire to see your streak calendar. "
+    "Two streak freezes each week cover a missed day.":
+        "Делайте хотя бы одно дело каждый день: занятие или ежедневную практику. Нажмите на огонь, чтобы открыть "
+        "календарь серии. Две заморозки в неделю закрывают пропущенный день.",
+    "How do streak freezes work?": "Как работают заморозки серии?",
+    # points, levels and the admin
+    "A new level every {level} points": "Новый уровень каждые {level} очк.",
+    "Admin": "Админ",
+    "Admin is switched off": "Админка выключена",
+    "Admin password": "Пароль администратора",
+    "Admin: scoring rules": "Админ: правила очков",
+    "Back to defaults": "Вернуть по умолчанию",
+    "Bonus for reaching a goal": "Бонус за достижение цели",
+    "Changes apply to everyone on their next page load. Points from the current plan and the daily practice are "
+    "counted again with the new values.":
+        "Изменения применяются для всех при следующей загрузке страницы. Очки текущего плана и ежедневной практики "
+        "пересчитываются по новым значениям.",
+    "Daily practice length (min)": "Длина ежедневной практики (мин)",
+    "Enter the admin password to change the rules.": "Введите пароль администратора, чтобы изменить правила.",
+    "Learning a hobby is slow. Points and the streak make small daily progress visible, so it is easier to keep "
+    "going on days when you do not feel it.":
+        "Хобби осваивается медленно. Очки и серия делают маленький ежедневный прогресс заметным — так проще "
+        "продолжать, даже когда его не чувствуешь.",
+    "Levels": "Уровни",
+    "Levels to climb, a place on the leaderboard with people at your level, and proof of how far you have come.":
+        "Уровни для роста, место в рейтинге среди людей вашего уровня и наглядный путь, который вы прошли.",
+    "Lock": "Заблокировать",
+    "Lv": "Ур.",
+    "Minutes for 1 bonus point": "Минут за 1 бонусное очко",
+    "Points and level: open Scores": "Очки и уровень: открыть «Очки»",
+    "Points count the practice you actually did: every finished session, every daily practice, every goal.":
+        "Очки считают реальную практику: каждое занятие, каждую ежедневную практику, каждую цель.",
+    "Points for the daily practice": "Очки за ежедневную практику",
+    "Points per level": "Очков на уровень",
+    "Points per session": "Очки за занятие",
+    "Points, levels and streaks": "Очки, уровни и серии",
+    "Rules are back to the defaults.": "Правила сброшены к значениям по умолчанию.",
+    "Rules saved. Everyone sees them on their next page load.":
+        "Правила сохранены. Все увидят их при следующей загрузке страницы.",
+    "Save rules": "Сохранить правила",
+    "Scoring rules": "Правила очков",
+    "Set ADMIN_PASSWORD in the .env file and restart the app to turn it on.":
+        "Укажите ADMIN_PASSWORD в файле .env и перезапустите приложение, чтобы включить её.",
+    "Show the leaderboard on Scores": "Показывать рейтинг на странице «Очки»",
+    "Streak freezes per week": "Заморозок серии в неделю",
+    "The admin sets these numbers for everyone.": "Эти значения задаёт администратор для всех.",
+    "Unlock": "Открыть",
+    "Unlock the admin page first.": "Сначала откройте админку.",
+    "Use whole numbers only.": "Используйте только целые числа.",
+    "Warn hours before midnight": "Предупреждать за сколько часов до полуночи",
+    "What they are": "Что это",
+    "What they give you": "Что они дают",
+    "Why we have them": "Зачем они нужны",
+    "Wrong password.": "Неверный пароль.",
+    "points to the next level": "очков до следующего уровня",
+    "{goal} points": "Очков: {goal}",
+    "{practice} points for {practice_minutes} minutes on any day": "Очков: {practice} за {practice_minutes} мин в любой день",
+    "{session} points, plus 1 for every {minutes} minutes": "Очков: {session}, плюс 1 за каждые {minutes} мин",
+    # Google Calendar both ways
+    "Add it once. Every change to your plan shows up there by itself: sessions, reminders and a streak check-in "
+    "on rest days.":
+        "Добавьте один раз — все изменения плана появятся там сами: занятия, напоминания и отметка серии в дни отдыха.",
+    "Apple or Outlook": "Apple или Outlook",
+    "Calendar address copied.": "Адрес календаря скопирован.",
+    "Calendar synced. Your plan already fits around it.": "Календарь синхронизирован. План уже с ним не пересекается.",
+    "Connect it and sessions move out of the way when you are busy. Read only: the app never changes your calendar.":
+        "Подключите его — и занятия сами уйдут с занятого времени. Только чтение: приложение не меняет ваш календарь.",
+    "Copy address": "Скопировать адрес",
+    "Could not read that calendar. Check the address and try again.":
+        "Не удалось прочитать календарь. Проверьте адрес и попробуйте ещё раз.",
+    "Disconnect": "Отключить",
+    "Google Calendar on a computer: Settings, pick your calendar, Integrate calendar, copy the Secret address in "
+    "iCal format.":
+        "Google Календарь на компьютере: Настройки, выберите календарь, «Интеграция календаря», скопируйте "
+        "«Секретный адрес в формате iCal».",
+    "Google reads this calendar over the internet, so it starts updating once the app runs at a public address. "
+    "Apple Calendar on this computer works now.":
+        "Google читает этот календарь через интернет, поэтому обновления начнутся, когда приложение будет доступно по "
+        "публичному адресу. Календарь Apple на этом компьютере работает уже сейчас.",
+    "Google refreshes subscribed calendars every few hours.": "Google обновляет подписанные календари раз в несколько часов.",
+    "Hobby Lifestyle calendar": "Календарь Hobby Lifestyle",
+    "On": "Вкл.",
+    "Or download the plan once (.ics)": "Или скачать план один раз (.ics)",
+    "Paste the secret address in iCal format (it starts with https://).":
+        "Вставьте секретный адрес в формате iCal (он начинается с https://).",
+    "Plan shows your week. Tap a session to move or skip it. Add the Hobby Lifestyle calendar to Google Calendar "
+    "once and it keeps itself up to date.":
+        "В «Плане» — ваша неделя. Нажмите на занятие, чтобы перенести или пропустить его. Добавьте календарь "
+        "Hobby Lifestyle в Google Календарь один раз — дальше он обновляется сам.",
+    "Secret address in iCal format": "Секретный адрес в формате iCal",
+    "Stop updating this calendar": "Остановить обновление календаря",
+    "Sync now": "Синхронизировать",
+    "Synced at {time}. Busy times in the next 4 weeks: {count}.": "Синхронизировано в {time}. Занятых промежутков на 4 недели: {count}.",
+    "Syncing...": "Синхронизация...",
+    "The Hobby Lifestyle calendar stopped updating. Remove it in Google Calendar.":
+        "Календарь Hobby Lifestyle больше не обновляется. Удалите его в Google Календаре.",
+    "Where do I find it?": "Где его найти?",
+    "Your calendar changed, so sessions moved to free times: {count}.":
+        "Календарь изменился, поэтому занятия перенесены на свободное время: {count}.",
+    "Your calendar is disconnected.": "Календарь отключён.",
+    "Your own calendar": "Ваш календарь",
+    # what the assistant learned
+    "Clear what it learned": "Очистить изученное",
+    "Cleared. The assistant starts learning again from now.": "Очищено. Ассистент начнёт изучать вас заново.",
+    "Forget this": "Забыть",
+    "Learned from what you finish, skip and move, and from what you tell the assistant. Kept in this browser only.":
+        "Изучено по тому, что вы выполняете, пропускаете и переносите, и по вашим словам ассистенту. Хранится только "
+        "в этом браузере.",
+    "Plan an extra session this week": "Добавь ещё одно занятие на этой неделе",
+    "Still learning your rhythm: finish or skip a few sessions and tips will get personal.":
+        "Ассистент ещё изучает ваш ритм: выполните или пропустите несколько занятий — и советы станут личными.",
+    "What your assistant learned": "Что узнал ассистент",
+    "You finish {rate}% of your sessions.": "Вы выполняете {rate}% занятий.",
+    "You follow through best in the {part}.": "Лучше всего у вас получается заниматься {part}.",
+    "You usually keep your streak around {hour}:00.": "Обычно вы продлеваете серию около {hour}:00.",
+    "Your usual session is about {minutes} minutes.": "Обычное занятие у вас — около {minutes} мин.",
+    "{day} is your most reliable day.": "{day} — ваш самый надёжный день.",
+    "{day} sessions get skipped or moved most often.": "{day}: занятия чаще всего пропускаются или переносятся.",
+    "morning": "утром",
+    "afternoon": "днём",
+    "evening": "вечером",
+    "night": "ночью",
 }
 
 RU: dict[str, str] = {**CONTENT_RU, **UI_RU}
