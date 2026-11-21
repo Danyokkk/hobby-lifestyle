@@ -1445,3 +1445,421 @@ textarea.input {
 .typing span:nth-child(3) {
   animation-delay: 320ms;
 }
+
+/* =====================================================================
+   Liquid glass
+   Floating layers (tab bar, sidebar, top bar, sheets) are thick glass;
+   content cards are a lighter glass. Glass never sits on glass with a
+   blur: things inside a card use flat fills. A soft accent glow behind
+   the page gives the glass something to refract.
+   ===================================================================== */
+
+:root {
+  --bg: #f2f2f4;
+  --glass: rgba(255, 255, 255, 0.64);
+  --glass-thick: rgba(255, 255, 255, 0.78);
+  --glass-edge: rgba(255, 255, 255, 0.85);
+  --glass-line: rgba(24, 24, 27, 0.07);
+  --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(255, 255, 255, 0.3);
+  --glass-shadow: 0 0 0 1px var(--glass-line), 0 1px 2px rgba(24, 24, 27, 0.04), 0 10px 30px -8px rgba(24, 24, 27, 0.1);
+  --glass-shadow-lg: 0 0 0 1px var(--glass-line), 0 2px 8px rgba(24, 24, 27, 0.06), 0 30px 70px -12px rgba(24, 24, 27, 0.22);
+  --blur: blur(22px) saturate(170%);
+  --blur-lg: blur(40px) saturate(200%);
+  --fill: rgba(120, 120, 128, 0.12); /* flat fill inside glass: tracks, icon tiles */
+  --lens: rgba(255, 255, 255, 0.94); /* the raised "selected" pill */
+  --lens-shadow: 0 1px 2px rgba(24, 24, 27, 0.08), 0 4px 12px -2px rgba(24, 24, 27, 0.1);
+  --overlay: rgba(24, 24, 27, 0.22);
+  --glow-1: rgba(217, 84, 30, 0.16);
+  --glow-2: rgba(161, 161, 170, 0.28);
+  --r-card: 22px;
+  --r-input: 14px;
+  --r-sheet: 30px;
+  --ease: cubic-bezier(0.32, 0.72, 0, 1); /* iOS sheet curve */
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #09090b;
+    --glass: rgba(39, 39, 42, 0.5);
+    --glass-thick: rgba(31, 31, 35, 0.72);
+    --glass-edge: rgba(255, 255, 255, 0.09);
+    --glass-line: rgba(0, 0, 0, 0.5);
+    --sheen: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(255, 255, 255, 0.03);
+    --glass-shadow: 0 0 0 1px var(--glass-line), 0 10px 30px -8px rgba(0, 0, 0, 0.45);
+    --glass-shadow-lg: 0 0 0 1px var(--glass-line), 0 30px 80px -10px rgba(0, 0, 0, 0.7);
+    --fill: rgba(118, 118, 128, 0.22);
+    --lens: rgba(255, 255, 255, 0.14);
+    --lens-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --overlay: rgba(0, 0, 0, 0.42);
+    --glow-1: rgba(238, 106, 53, 0.13);
+    --glow-2: rgba(82, 82, 91, 0.22);
+  }
+}
+
+/* The light behind the glass */
+body {
+  background: transparent;
+}
+
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(70vmax 55vmax at 88% -12%, var(--glow-1), transparent 62%),
+    radial-gradient(60vmax 50vmax at -12% 112%, var(--glow-2), transparent 60%);
+}
+
+h1 {
+  font-size: 32px;
+  letter-spacing: -0.028em;
+  line-height: 1.1;
+}
+
+/* ---------- content glass ---------- */
+
+.card,
+.list,
+.week,
+.voice,
+.note,
+.points-pill,
+.streak-pill {
+  background: var(--glass);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--sheen), var(--glass-shadow);
+}
+
+.list > * + * {
+  border-top: 1px solid var(--glass-line);
+}
+
+.note {
+  border-style: solid;
+}
+
+.note:not(.note-done) {
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  border: 1px dashed var(--border);
+}
+
+/* Things inside glass are flat fills, never blurred glass */
+.soft,
+.slot,
+.tag,
+.role-icon,
+.tutorial-icon,
+.skel {
+  background: var(--fill);
+}
+
+/* ---------- timetable: one glass panel, hairline columns ---------- */
+
+.week {
+  gap: 0;
+}
+
+.day {
+  background: transparent;
+}
+
+.week > .day + .day {
+  border-top: 1px solid var(--glass-line);
+}
+
+@media (min-width: 1024px) {
+  .week > .day + .day {
+    border-top: 0;
+    border-left: 1px solid var(--glass-line);
+  }
+}
+
+.day.today {
+  background: rgba(127, 127, 127, 0.06);
+}
+
+.month.card {
+  padding: 12px;
+}
+
+/* ---------- floating chrome: thick glass ---------- */
+
+.tabbar {
+  inset: auto 12px calc(10px + env(safe-area-inset-bottom)) 12px;
+  height: var(--tabbar-h);
+  padding: 6px;
+  border-radius: 34px;
+  border: 1px solid var(--glass-edge);
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--blur-lg);
+  backdrop-filter: var(--blur-lg);
+  box-shadow: var(--sheen), var(--glass-shadow-lg);
+}
+
+.tab {
+  border-radius: 28px;
+  transition: transform 160ms var(--ease), background 200ms var(--ease);
+}
+
+.tab[aria-current="page"] {
+  background: var(--lens);
+  box-shadow: var(--lens-shadow);
+}
+
+.main {
+  padding-bottom: calc(var(--tabbar-h) + 44px + env(safe-area-inset-bottom));
+}
+
+@media (min-width: 1024px) {
+  .sidebar {
+    inset: 12px auto 12px 12px;
+    width: 232px;
+    border: 1px solid var(--glass-edge);
+    border-radius: 28px;
+    background: var(--glass-thick);
+    -webkit-backdrop-filter: var(--blur-lg);
+    backdrop-filter: var(--blur-lg);
+    box-shadow: var(--sheen), var(--glass-shadow);
+  }
+
+  .side-link[aria-current="page"] {
+    background: var(--lens);
+    box-shadow: var(--lens-shadow);
+  }
+
+  .main {
+    padding-bottom: 64px;
+  }
+}
+
+/* ---------- sheets: thick glass over a blurred, dimmed page ---------- */
+
+.overlay {
+  background: var(--overlay);
+  -webkit-backdrop-filter: blur(8px) saturate(120%);
+  backdrop-filter: blur(8px) saturate(120%);
+}
+
+.sheet {
+  background: var(--glass-thick);
+  -webkit-backdrop-filter: var(--blur-lg);
+  backdrop-filter: var(--blur-lg);
+  border: 1px solid var(--glass-edge);
+  border-bottom: 0;
+  border-radius: var(--r-sheet) var(--r-sheet) 0 0;
+  box-shadow: var(--sheen), var(--glass-shadow-lg);
+  overscroll-behavior: contain;
+  animation-duration: 420ms;
+}
+
+@media (min-width: 720px) {
+  .sheet {
+    border-bottom: 1px solid var(--glass-edge);
+    border-radius: var(--r-sheet);
+    padding: 22px 26px 26px;
+    animation-duration: 340ms;
+  }
+}
+
+/* ---------- controls ---------- */
+
+.btn,
+.icon-btn:not(.plain),
+.chip {
+  background: var(--glass-thick);
+  border: 1px solid var(--glass-edge);
+  box-shadow: var(--sheen), 0 0 0 1px var(--glass-line);
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -8px var(--accent);
+}
+
+.btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.chip[aria-pressed="true"] {
+  background: var(--text);
+  border-color: var(--text);
+  box-shadow: none;
+}
+
+.segmented {
+  background: var(--fill);
+}
+
+.segmented button {
+  transition: background 220ms var(--ease), box-shadow 220ms var(--ease), color 220ms var(--ease);
+}
+
+.segmented button[aria-pressed="true"] {
+  background: var(--lens);
+  box-shadow: var(--lens-shadow);
+}
+
+.input {
+  background: var(--glass-thick);
+  border-color: var(--glass-line);
+}
+
+.done-btn {
+  background: var(--glass-thick);
+  box-shadow: var(--sheen);
+}
+
+.done-btn.is-done {
+  background: var(--accent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 8px 20px -8px var(--accent);
+}
+
+.voice-dot {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 10px 24px -8px var(--accent);
+}
+
+.progress {
+  background: var(--fill);
+}
+
+/* ---------- people who ask for less transparency or more contrast ---------- */
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .card,
+  .list,
+  .week,
+  .voice,
+  .note-done,
+  .points-pill,
+  .streak-pill,
+  .tabbar,
+  .sidebar,
+  .sheet,
+  .btn:not(.btn-primary),
+  .icon-btn:not(.plain),
+  .chip:not([aria-pressed="true"]),
+  .input,
+  .done-btn:not(.is-done) {
+    background: var(--surface-solid);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+    border-color: var(--border);
+  }
+
+  .overlay {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  body::before {
+    display: none;
+  }
+}
+
+/* ---------- feels native on a phone ---------- */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+button,
+a,
+[role="button"],
+.tab,
+.slot,
+.cell {
+  touch-action: manipulation;
+}
+
+button,
+[role="button"],
+.tab,
+.side-link {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+/* Hover only where there is a real pointer; on touch it would stick after a tap. */
+@media (hover: none) {
+  .btn:not(.btn-primary):not(.btn-ghost):hover {
+    background: var(--glass-thick);
+  }
+
+  .btn-primary:hover {
+    filter: none;
+  }
+
+  .cell:not(.today):hover {
+    background: transparent;
+  }
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .slot,
+  .session-open,
+  .list-row a,
+  .goal-card {
+    transition: background 160ms ease-out, transform 120ms ease-out;
+  }
+
+  .slot:hover {
+    background: rgba(127, 127, 127, 0.18);
+  }
+
+  .chip:hover,
+  .icon-btn:not(.plain):hover {
+    background: var(--lens);
+  }
+}
+
+.slot:active,
+.goal-card:active {
+  transform: scale(0.98);
+}
+
+/* Session panel actions: an even 2 x 2 grid of equal buttons */
+.actions-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.actions-grid > .btn {
+  width: 100%;
+  padding: 0 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Timetable slots: room for long titles in the 7-column week */
+@media (min-width: 1024px) {
+  .slot {
+    padding: 10px;
+    overflow-wrap: break-word;
+  }
+}
+
+/* Narrow desktops: a little less padding so whole words fit in 7 columns */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .week > .day {
+    padding: 12px 5px;
+  }
+
+  .slot {
+    padding: 8px 7px;
+  }
+
+  .slot-title {
+    font-size: 13px;
+  }
+}

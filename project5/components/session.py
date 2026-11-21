@@ -82,13 +82,12 @@ def session_sheet() -> rx.Component:
                     button(t("Skip"), icon_name="SkipForward", on_click=PlanState.sheet_skip),
                 ),
                 button(t("Next free slot"), icon_name="ArrowsClockwise", on_click=PlanState.reschedule_next),
-                class_name="row wrap",
-                style={"gap": "8px"},
-            ),
-            rx.el.a(
-                icon("GoogleLogo", 18), t("Add to Google Calendar"),
-                href=s.calendar_url, target="_blank", rel="noopener noreferrer", class_name="btn btn-sm",
-                style={"align-self": "flex-start"},
+                rx.el.a(
+                    icon("GoogleLogo", 18), t("Google Calendar"),
+                    href=s.calendar_url, target="_blank", rel="noopener noreferrer", class_name="btn",
+                    custom_attrs={"aria-label": t("Add to Google Calendar")},
+                ),
+                class_name="actions-grid",  # an even 2 x 2 grid of equal buttons
             ),
             rx.el.hr(class_name="divider"),
             rx.el.div(

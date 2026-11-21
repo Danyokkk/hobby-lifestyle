@@ -42,3 +42,13 @@ window.hlListen = function (lang) {
     rec.start();
   });
 };
+
+// 3. Escape closes the open panel (quick tour, session, Hobby Assistant),
+//    the same as tapping its close button.
+document.addEventListener("keydown", function (event) {
+  if (event.key !== "Escape") return;
+  var sheets = document.querySelectorAll(".sheet");
+  var top = sheets[sheets.length - 1];
+  var close = top && top.querySelector(":scope > .between .icon-btn");
+  if (close) close.click();
+});
