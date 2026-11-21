@@ -50,18 +50,18 @@ def goal(today: dt.date) -> Goal:
 def members() -> list[Member]:
     """Other people. Uneven numbers on purpose: real scores are messy."""
     return [
-        Member("u1", "Sasha", "SM", "Guitar", "Beginner", 1137, 9, "Kyiv"),
-        Member("u2", "Igor", "IV", "Guitar", "Beginner", 862, 4, "Lviv"),
+        Member("u1", "Sasha", "SM", "Guitar", "Beginner", 1137, 9, "Kirov"),
+        Member("u2", "Igor", "IV", "Guitar", "Beginner", 862, 4, "Hobart"),
         Member("u3", "Marta", "MK", "Guitar", "Intermediate", 1490, 17, "Warsaw"),
         Member("u4", "Oleh", "OP", "Guitar", "Beginner", 403, 2, "Odesa"),
         Member("u5", "Lina", "LS", "Guitar", "Advanced", 2216, 31, "Vilnius"),
         Member("u6", "Tomas", "TR", "Running", "Intermediate", 1873, 12, "Riga"),
         Member("u7", "Iryna", "IH", "Running", "Beginner", 691, 6, "Kharkiv"),
-        Member("u8", "Petro", "PD", "Chess", "Intermediate", 1322, 8, "Dnipro"),
-        Member("u9", "Nadia", "NB", "Chess", "Beginner", 257, 1, "Krakow"),
+        Member("u8", "Petro", "PD", "Chess", "Intermediate", 1322, 8, "Paphos"),
+        Member("u9", "Nadia", "NB", "Chess", "Beginner", 257, 1, "Zurich"),
         Member("u10", "Ruta", "RJ", "Drawing", "Beginner", 548, 5, "Kaunas"),
-        Member("u11", "Andrii", "AT", "Drawing", "Intermediate", 1064, 11, "Kyiv", False),
-        Member("u12", "Kateryna", "KZ", "Guitar", "Beginner", 978, 7, "Poltava"),
+        Member("u11", "Andrii", "AT", "Drawing", "Intermediate", 1064, 11, "Nicosia", False),
+        Member("u12", "Kateryna", "KZ", "Guitar", "Beginner", 978, 7, "London"),
     ]
 
 

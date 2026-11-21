@@ -14,7 +14,7 @@ class Row:
     rank: int
     name: str
     initials: str
-    detail: str  # "Guitar · Beginner · Kyiv"
+    detail: str  # "Guitar · Beginner · Paphos"
     points: int
     streak: int
     is_me: bool
