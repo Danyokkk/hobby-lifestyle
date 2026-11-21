@@ -1,18 +1,25 @@
-"""The three helpers that build a plan, and the one entry point the app calls.
+"""The helpers that build a plan, and the entry points the app calls.
 
     Researcher  -> finds guides and a learning path   (researcher.py)
-    Planner     -> places sessions into free slots     (planner.py)
+    Planner     -> writes the sessions:
+                   with an API key, the AI planner drafts them and the
+                   Checker verifies them in code (ai_planner.py);
+                   without one, or if the AI planner fails, the rule-based
+                   planner places them (planner.py)
     Connector   -> suggests people at the same level   (connector.py)
 
-`make_plan` runs them in order and returns a PlanResult with a short trace.
-To switch to real AI agents later, keep this function's signature and
-replace the body of each helper; the UI does not need to change.
+`plan_goal` runs them in order, reports each step as it happens (for the
+live trace on the New goal page) and returns a PlanResult. `make_plan` is
+the same flow without the model, for tests and offline use.
 """
 
 from __future__ import annotations
 
 import datetime as dt
 
+from collections.abc import Awaitable, Callable
+
+from project5.agents import ai_planner, llm
 from project5.agents.connector import suggest_people
 from project5.agents.planner import build_plan, sorted_slots
 from project5.agents.researcher import research
@@ -37,51 +44,166 @@ def validate_goal(goal: Goal, today: dt.date) -> str:
     return ""
 
 
-def make_plan(
-    profile: Profile, goal: Goal, members: list[Member], today: dt.date, lang: str = "en"
-) -> PlanResult:
-    steps: list[AgentStep] = []
+Step = Callable[[AgentStep], Awaitable[None]]
 
+
+def precheck(profile: Profile, goal: Goal, today: dt.date) -> str:
+    """A readable reason the plan cannot be built, or ''."""
     problem = validate_goal(goal, today)
     if problem:
-        return PlanResult(ok=False, plan=None, steps=steps, error=problem)
+        return problem
     if not sorted_slots(profile.free_slots):
-        return PlanResult(
-            ok=False,
-            plan=None,
-            steps=steps,
-            error="Add at least one free time slot of 15 minutes or more in your profile.",
-        )
+        return "Add at least one free time slot of 15 minutes or more in your profile."
+    return ""
 
-    found = research(goal)
+
+def _names(goal: Goal, lang: str) -> tuple[str, str]:
     hobby, level = tr(goal.hobby, lang), tr(goal.level, lang)
     if lang == "en":
         hobby, level = hobby.lower(), level.lower()
-    steps.append(
-        AgentStep(
-            "Researcher",
-            tr("Found {resources} guides and a learning path of {stages} stages for {level} {hobby}.", lang)
-            .format(resources=len(found.resources), stages=len(found.stages), level=level, hobby=hobby),
-        )
+    return hobby, level
+
+
+def researcher_step(found, goal: Goal, lang: str) -> AgentStep:
+    hobby, level = _names(goal, lang)
+    return AgentStep(
+        "Researcher",
+        tr("Found {resources} guides and a learning path of {stages} stages for {level} {hobby}.", lang)
+        .format(resources=len(found.resources), stages=len(found.stages), level=level, hobby=hobby),
     )
 
-    plan = build_plan(profile, goal, found)
+
+def rules_planner_step(plan, lang: str) -> AgentStep:
     per_week = round(len(plan.sessions) / plan.weeks)
-    steps.append(
-        AgentStep(
-            "Planner",
-            tr("Placed {sessions} sessions over {weeks} weeks, about {per_week} a week, "
-               "only in your free slots.", lang)
-            .format(sessions=len(plan.sessions), weeks=plan.weeks, per_week=per_week),
-        )
+    return AgentStep(
+        "Planner",
+        tr("Placed {sessions} sessions over {weeks} weeks, about {per_week} a week, "
+           "only in your free slots.", lang)
+        .format(sessions=len(plan.sessions), weeks=plan.weeks, per_week=per_week),
     )
+
+
+def connector_step(people, goal: Goal, lang: str) -> AgentStep:
+    hobby, _ = _names(goal, lang)
+    return AgentStep(
+        "Connector",
+        tr("Found {people} people learning {hobby} at a similar level.", lang).format(people=len(people), hobby=hobby),
+    )
+
+
+def make_plan(
+    profile: Profile, goal: Goal, members: list[Member], today: dt.date, lang: str = "en"
+) -> PlanResult:
+    """Rule-based plan, no model: same input, same plan."""
+    problem = precheck(profile, goal, today)
+    if problem:
+        return PlanResult(ok=False, plan=None, steps=[], error=problem)
+    found = research(goal)
+    plan = build_plan(profile, goal, found)
+    people = suggest_people(goal.hobby, goal.level, members)
+    steps = [researcher_step(found, goal, lang), rules_planner_step(plan, lang), connector_step(people, goal, lang)]
+    return PlanResult(ok=True, plan=plan, steps=steps)
+
+
+def problem_text(problems: list, lang: str, limit: int = 2) -> str:
+    """Short list for the trace: one example per kind of problem.
+
+    'W01-Sat is used twice (+3 like it); Week 3 has no sessions and 2 more'
+    """
+    kinds: dict[str, list[dict]] = {}
+    for text, values in problems:
+        kinds.setdefault(text, []).append(values)
+    parts = []
+    for text, examples in list(kinds.items())[:limit]:
+        part = tr(text, lang).format(**examples[0]).split(";")[0].rstrip(".")
+        if len(examples) > 1:
+            part += tr(" (+{count} like it)", lang).format(count=len(examples) - 1)
+        parts.append(part)
+    shown = "; ".join(parts)
+    more = sum(len(examples) for examples in list(kinds.values())[limit:])
+    if more:
+        shown += tr(" and {count} more", lang).format(count=more)
+    return shown
+
+
+async def plan_goal(
+    profile: Profile,
+    goal: Goal,
+    members: list[Member],
+    today: dt.date,
+    lang: str = "en",
+    on_step: Step | None = None,
+    on_status: Callable[[str], Awaitable[None]] | None = None,
+    use_ai: bool | None = None,
+    api=None,
+) -> PlanResult:
+    """Researcher -> AI Planner + Checker (or the rule-based planner) -> Connector.
+
+    on_step gets each finished step for the live trace; on_status gets a short
+    "working on it" line while the model thinks.
+    """
+    steps: list[AgentStep] = []
+
+    async def step(role: str, summary: str, ok: bool = True) -> None:
+        item = AgentStep(role, summary, ok)
+        steps.append(item)
+        if on_step:
+            await on_step(item)
+
+    async def status(text: str) -> None:
+        if on_status:
+            await on_status(text)
+
+    problem = precheck(profile, goal, today)
+    if problem:
+        return PlanResult(ok=False, plan=None, steps=steps, error=problem)
+
+    found = research(goal)
+    first = researcher_step(found, goal, lang)
+    await step(first.role, first.summary)
+
+    use_ai = llm.enabled() if use_ai is None else use_ai
+    outcome = None
+    if use_ai:
+        model = llm.settings()["model"]
+
+        async def report(kind: str, data: dict) -> None:
+            if kind == "working":
+                text = ("The Planner ({model}) is writing your plan..." if data["round"] == 1
+                        else "The Planner is fixing the plan...")
+                await status(tr(text, lang).format(model=model))
+            elif kind == "draft":
+                text = ("Drafted {sessions} sessions with {model}." if data["round"] == 1
+                        else "Sent a corrected plan with {sessions} sessions.")
+                await step("Planner", tr(text, lang).format(sessions=data["sessions"], model=model))
+            elif kind == "problems":
+                await status(tr("Checking the plan...", lang))
+                await step("Checker", tr("Found {count} problems and sent them back: {list}.", lang)
+                           .format(count=len(data["problems"]), list=problem_text(data["problems"], lang)), ok=False)
+            elif kind == "passed":
+                await step("Checker", tr("Passed every check: only free slots, no overlaps, "
+                                         "weekly time kept, every week covered.", lang))
+            elif kind == "salvaged":
+                await step("Checker", tr("Kept {kept} sessions from the best draft and removed {removed} "
+                                         "that broke the rules.", lang).format(**data))
+
+        outcome = await ai_planner.run(profile, goal, today, found, lang, report=report, api=api)
+
+    if outcome is not None and outcome.plan is not None:
+        plan = outcome.plan
+    else:
+        if outcome is not None:
+            await step("Planner", tr("The AI planner stopped ({reason}), so the built-in planner made the plan.", lang)
+                       .format(reason=tr(outcome.reason, lang)), ok=False)
+        plan = build_plan(profile, goal, found)
+        placed = rules_planner_step(plan, lang)
+        await step(placed.role, placed.summary)
 
     people = suggest_people(goal.hobby, goal.level, members)
-    steps.append(
-        AgentStep(
-            "Connector",
-            tr("Found {people} people learning {hobby} at a similar level.", lang)
-            .format(people=len(people), hobby=hobby),
-        )
-    )
-    return PlanResult(ok=True, plan=plan, steps=steps)
+    last = connector_step(people, goal, lang)
+    await step(last.role, last.summary)
+    result = PlanResult(ok=True, plan=plan, steps=steps, engine="ai" if outcome and outcome.plan else "rules")
+    if outcome is not None:
+        result.rounds, result.seconds = outcome.rounds, outcome.seconds
+        result.tokens_in, result.tokens_out, result.cost = outcome.tokens_in, outcome.tokens_out, outcome.cost
+    return result

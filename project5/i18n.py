@@ -411,6 +411,63 @@ UI_RU: dict[str, str] = {
     "I can move, skip or complete sessions, change their length, and switch reminders. Try: {example}.":
         "Я могу переносить, пропускать и отмечать занятия, менять их длину и включать напоминания. "
         "Попробуйте: {example}.",
+    # AI planner: live trace on New goal
+    "Checker": "Проверка",
+    "The Researcher is looking for guides...": "Исследователь ищет материалы...",
+    "The Planner ({model}) is writing your plan...": "Планировщик ({model}) составляет план...",
+    "The Planner is fixing the plan...": "Планировщик исправляет план...",
+    "Checking the plan...": "Проверяем план...",
+    "Drafted {sessions} sessions with {model}.": "Черновик от {model}: занятий — {sessions}.",
+    "Sent a corrected plan with {sessions} sessions.": "Исправленный план: занятий — {sessions}.",
+    "Found {count} problems and sent them back: {list}.": "Нашли проблем: {count}, отправили на исправление: {list}.",
+    " and {count} more": " и ещё {count}",
+    " (+{count} like it)": " (+{count} таких же)",
+    "Passed every check: only free slots, no overlaps, weekly time kept, every week covered.":
+        "Все проверки пройдены: только свободные окна, без наложений, недельное время соблюдено, "
+        "каждая неделя занята.",
+    "Kept {kept} sessions from the best draft and removed {removed} that broke the rules.":
+        "Из лучшего черновика оставили занятий: {kept}, убрали нарушающих правила: {removed}.",
+    "The AI planner stopped ({reason}), so the built-in planner made the plan.":
+        "ИИ-планировщик остановился ({reason}), поэтому план составил встроенный планировщик.",
+    "Something went wrong while building the plan. Please try again.":
+        "Не получилось составить план. Попробуйте ещё раз.",
+    "Built-in planner": "Встроенный планировщик",
+    "AI planner": "ИИ-планировщик",
+    "1 draft": "1 черновик",
+    "{count} drafts": "черновиков: {count}",
+    # why the AI planner stopped
+    "time limit reached": "вышло время",
+    "still had problems after the last draft": "ошибки остались и в последнем черновике",
+    "no free slots before the deadline": "до дедлайна нет свободных окон",
+    "the model answered without a plan": "модель ответила без плана",
+    "the API key was not accepted": "API-ключ не принят",
+    "the model is busy or out of credit": "модель занята или закончился баланс",
+    "could not reach the model": "нет связи с моделью",
+    "the model name was not found": "модель с таким названием не найдена",
+    "the model rejected the request": "модель отклонила запрос",
+    "the model could not answer": "модель не смогла ответить",
+    # what the Checker found (the model reads these in English)
+    "Week {week} has no milestone.": "У недели {week} нет этапа.",
+    "Week {week} has {count} milestones; give it exactly one.": "У недели {week} этапов: {count}, нужен один.",
+    "Milestone week {week} is outside weeks 1 to {weeks}.": "Этап недели {week} вне недель 1–{weeks}.",
+    "The milestone for week {week} has no title.": "У этапа недели {week} нет названия.",
+    "{slot} is not one of the free slots. Use only the listed slot ids.": "{slot} — не свободное окно.",
+    "{slot} is used twice. Use each slot at most once.": "{slot} занято дважды.",
+    "{slot} is {minutes} min; sessions need at least {least} min.":
+        "{slot}: {minutes} мин, а нужно не меньше {least} мин.",
+    "{slot} is {minutes} min but that free slot is only {most} min.":
+        "{slot}: {minutes} мин, а окно всего {most} мин.",
+    "The session in {slot} has no title.": "У занятия в {slot} нет названия.",
+    "The session in {slot} uses an unknown resource; pick one from the list.":
+        "Занятие в {slot} ссылается на неизвестный материал.",
+    "Week {week} has no sessions; it has free slots, so use at least one.":
+        "На неделе {week} нет занятий, хотя есть свободные окна.",
+    "Week {week} has {count} sessions; the limit is {limit}.": "На неделе {week} занятий: {count}, лимит — {limit}.",
+    "Week {week} adds up to {total} min; the weekly budget is {limit} min.":
+        "Неделя {week}: {total} мин при лимите {limit} мин.",
+    "Runs on {first} and {second} are on back-to-back days; leave a rest day between.":
+        "Пробежки {first} и {second} идут подряд — нужен день отдыха.",
+    "The plan was not valid JSON for submit_plan. Send it again.": "План пришёл в неверном формате.",
 }
 
 RU: dict[str, str] = {**CONTENT_RU, **UI_RU}

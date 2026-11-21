@@ -18,7 +18,7 @@ Project 5 · Sasha, Igor, Danylo
 | --- | --- |
 | **Today** | Today's sessions and a 10-minute daily practice, each with one **Done** button; goal progress; the Hobby Assistant |
 | **Plan** | Week and month timetable, reminders on/off, move / skip / reschedule a session, weekly milestones, **Google Calendar** |
-| **New goal** | Pick a hobby, a target, your level and a deadline; the Researcher, Planner and Connector build the plan |
+| **New goal** | Pick a hobby, a target, your level and a deadline; watch the Researcher, the AI Planner, the Checker and the Connector build the plan live |
 | **Community** | Hobby chatrooms by level, send messages, connect with people at your level |
 | **Scores** | Points, daily streak, leaderboard filtered by hobby and level |
 | **Profile** | Weekly free time slots, fitness level, skills, session length, leaderboard privacy, language, replay the quick tour |
@@ -36,12 +36,20 @@ On every screen:
 - **Quick tour**: four short steps on the first visit.
 - Small, smooth animations (GSAP), switched off when the system asks for reduced motion.
 
+**The AI planner** (with an OpenAI key) writes the plan itself, and plain code checks it:
+sessions only in your free slots, no slot twice, within your weekly time, every week covered,
+rest days between runs. Problems go back to the model to fix, at most 4 drafts or 2 minutes.
+If it still breaks a rule, code drops the broken sessions; if the model fails, the built-in
+planner makes the plan. So every plan passes the same checks. The New goal page shows each
+step as it happens, and how many drafts, seconds and dollars the plan took.
+
 **Google Calendar** needs no Google account in the app: each session has an "Add to Google
 Calendar" link, and "Add plan to Google Calendar" downloads the whole plan as an `.ics` file
 (Google Calendar → Settings → Import), with a reminder 15 minutes before each session.
 
-The plan generator runs locally and gives the same plan for the same input, so the app needs
-**no database**, and works **without any API key** (the assistant then uses the offline planner).
+Without an API key everything still works: the built-in planner runs locally and gives the
+same plan for the same input, and the assistant uses the offline planner. The app needs
+**no database**.
 It also installs as an app (PWA) on phones and desktops.
 
 ## Run it
@@ -85,6 +93,10 @@ Paste your OpenAI key when it asks (it stays hidden) and press Enter. It saves t
 model accept (`OPENAI_REASONING_EFFORT`, `OPENAI_REASONING_MODE`) and saves those too. Restart the
 app afterwards. `MODEL` in `.env` picks the model; `scripts/check_model.py` re-runs just the check.
 
+The AI planner has its own, faster settings (`PLANNER_REASONING_EFFORT=high`,
+`PLANNER_REASONING_MODE=standard`, `PLANNER_TIME_LIMIT=120`): a whole plan at max/pro takes
+about 3 minutes, at high/standard about 20 to 50 seconds. Chat answers keep the top settings.
+
 `docker compose up` reads `.env` by itself; with plain Docker add `--env-file .env` to
 `docker run`.
 
@@ -116,28 +128,31 @@ project5/
   seed.py          starting data: Danylo's guitar goal in week 3 of 8, people, chat
   agents/          the logic, plain Python, no web code
     researcher.py    finds guides and a learning path for the hobby
-    planner.py       places sessions into free time slots
+    planner.py       built-in planner: places sessions into free time slots (no AI)
+    ai_planner.py    AI planner: the model drafts, code checks, the model repairs
     connector.py     suggests people with the same hobby and level
     assistant.py     offline planner: understands "move tonight's session to tomorrow" (EN/RU)
     llm.py           the live Hobby Assistant: OpenAI model, instructions, tools
     streak.py        the daily streak
     calendar.py      Google Calendar link and .ics export
-    __init__.py      make_plan(): runs the three helpers in order
+    __init__.py      plan_goal(): Researcher -> AI Planner + Checker (or built-in) -> Connector
   i18n.py          English → Russian text, day and month names, plurals
   state/           Reflex state, one file per screen; app.py owns the data
   components/      reusable UI: buttons, inputs, sheet, tab bar, icons
   pages/           one file per screen
 assets/            styles.css (design system), motion.js + vendor/gsap.min.js, PWA files, icons
 scripts/           check_model.py (AI settings), make_icons.py
-tests/             pytest tests: planner, assistant, streak, calendar, translations
+tests/             pytest tests: planner, AI planner (fake model), assistant, streak, calendar, translations
 docs/              walkthrough of the code, interfaces, branch rules
 ```
 
 - **Reflex** (Python) renders the UI and keeps state on the server; each browser tab gets its own
   copy, so you only ever see your own timetable and plan.
-- **The three helpers** sit behind one function, `make_plan(profile, goal, members, today)`.
-  To use real AI agents later, replace the inside of `researcher.py`, `planner.py` and
-  `connector.py`; the screens do not change. See [docs/interfaces.md](docs/interfaces.md).
+- **The helpers** sit behind one function, `plan_goal(profile, goal, members, today, lang)`,
+  which reports each step as it happens. **Code vs model**: code builds the calendar of free
+  slots, the weekly budget and every check; the model only writes the curriculum (milestones,
+  session titles and details) and picks slots from the list. See
+  [docs/interfaces.md](docs/interfaces.md).
 - **Design**: one stylesheet, zinc neutrals, one burnt-orange accent, Outfit and Geist Mono fonts,
   Phosphor icons, light and dark mode from the system setting.
 

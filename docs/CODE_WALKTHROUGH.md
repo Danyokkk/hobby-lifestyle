@@ -150,7 +150,30 @@ here, so tests and the planner use it without a web server.
 | --- | --- |
 | 12-22 | `suggest_people`: keeps members with the same hobby who chose to be visible, keeps those at most one level away, and sorts by level distance first and then by points (the `-` puts the highest first). `[:limit]` keeps the top few. |
 
-### `__init__.py` (the `make_plan` entry point)
+### `ai_planner.py` (the AI planner: draft, check, repair)
+
+The model writes the plan; plain code decides what is allowed and checks it.
+
+| Part | What it does |
+| --- | --- |
+| `Slot`, `slot_calendar` | Code lists every usable free slot from today to the deadline with an id like `W02-Wed`, its date, start and length. The model only ever chooses from this list. |
+| `Budget`, `weekly_budget` | The weekly load, same as the built-in planner: sessions per week by level (by fitness for running), minutes per week = sessions x preferred length, rest days for running. |
+| `find_problems` | The check, in plain Python: every milestone week 1..N exactly once; each session in a listed slot, no slot twice, at least 15 minutes and no longer than the slot, a known resource; every week with free slots has a session; weekly count and minutes within budget; no back-to-back runs. Returns `(template, values)` pairs so the same problem is sent to the model in English and shown in the trace in the user's language. `check_plan` is the English version. |
+| `salvage` | When the loop ends without a clean draft: keeps the sessions of the best draft that break no rule (in date order, within budget), fills missing milestones from the learning path. Nothing is invented. |
+| `to_plan` | Turns a checked draft into `Plan`/`Session` objects; ids `sNNk`, dates and times come from the slot, never from the model. |
+| `submit_tool` | The one tool, a strict JSON schema: milestones (week, title, detail) and sessions (slot, minutes, title, detail, resource; resource is an enum of the researched resources). |
+| `PLANNER_INSTRUCTIONS`, `brief` | The rules (the same ones the check enforces) and the input: goal, learner, learning path, session types, resources and the calendar. |
+| `run` | The loop. Each round sends the brief (or the problems) with `tool_choice="required"` and `previous_response_id`, parses the `submit_plan` call, checks it, keeps the draft with the fewest problems, and reports each step through `report`. It stops when the check passes, after `MAX_ROUNDS` (4) drafts, or at the time limit (`PLANNER_TIME_LIMIT`, 120 s, enforced with `asyncio.wait_for`). Network, key and quota errors become a short reason (`readable_error`), never a crash. Counts tokens and the cost from `PRICE_IN`/`PRICE_OUT` (dollars per million tokens). |
+
+### `__init__.py` (the `plan_goal` and `make_plan` entry points)
+
+`plan_goal` (async) is what the New goal page calls: Researcher, then the AI planner when a key
+is set (with its Planner and Checker steps), else or on failure the built-in planner, then the
+Connector. Every step goes to `on_step` as it happens and the "working on it" line to
+`on_status`. The result says which engine made the plan and how many drafts, seconds, tokens
+and dollars it took. `make_plan` is the same flow without a model (tests, seed data).
+`problem_text` shortens the Checker's list for the trace: one example per kind, "(+17 like it)".
+
 
 | Lines | What it does |
 | --- | --- |
@@ -286,7 +309,7 @@ keeps the screen in sync.
 | 33-43 | Placeholder and the allowed date range for the date picker (1 to 16 weeks from today). |
 | 45-53 | `start_form`: runs when the page opens: clears old errors and suggests a deadline 8 weeks away. |
 | 55-77 | One small setter per field; typing clears the error. |
-| 79-131 | `build`: an **async generator** handler. Every `yield` sends the current state to the browser, so the user sees progress while the handler is still running. It validates first (error stays on the form). Then it sets `building`, scrolls to the helpers list, calls `make_plan`, shows each helper's line with a short pause so the steps can be followed, keeps the points already earned (`earlier_points = points`) so changing goal never loses points, marks sessions earlier this week as skipped (you did not have this plan then), replaces the plan, and shows a success toast. |
+| `build` | A **background** event (`@rx.event(background=True)`): it runs while the page stays live, and changes state only inside `async with self`. It validates first (error stays on the form), sets `building` and the `working` line, scrolls to the helpers list, then calls `plan_goal`. Each finished step is appended to `steps` the moment it happens (with a short pause so it can be read) and `working` shows what the model is doing now. Any unexpected error ends with a readable message instead of a stuck button. At the end it keeps the points already earned (`earlier_points = points`), marks sessions earlier this week as skipped, replaces the plan, fills `run_info` ("AI planner · 2 drafts · 53 s · $0.0040") and shows a success toast. |
 
 ### `community.py`
 
@@ -516,7 +539,14 @@ To add a text: write `t("New text")`, add `"New text": "Новый текст"` 
 - `test_features.py`: the daily streak (counts today, waits for today, a missed day breaks it);
   the Google Calendar link and `.ics` file (escaping, reminders, crossing midnight, line length);
   one assistant turn with a fake model (a tool call, then streamed text).
-- `test_i18n.py`: every text on screen has a Russian translation with the same `{placeholders}`.
+- `test_ai_planner.py`: the AI planner with a fake model (no network): a good draft passes; the
+  check catches each rule (unknown slot, slot twice, too long, empty week, missing milestone,
+  weekly budget, back-to-back runs); a passing plan is used and code sets every date and time;
+  problems go back as `function_call_output` and the repair is used; after 4 bad drafts code
+  cleans up the best one; a failing model or nothing to save falls back to the built-in
+  planner; the time limit stops the loop; the cost uses the prices per million tokens.
+- `test_i18n.py`: every text on screen (and every Checker problem and stop reason) has a Russian
+  translation with the same `{placeholders}`.
 
 Run them with `pytest`. CI (`.github/workflows/ci.yml`) runs them on every push, checks every
 page compiles (`reflex compile --dry`), builds the Docker image and checks the container answers.

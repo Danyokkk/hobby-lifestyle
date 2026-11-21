@@ -8,6 +8,9 @@ Settings come from environment variables (a local `.env` file works too):
     OPENAI_REASONING_MODE     standard | pro (leave empty if the model has no modes)
     OPENAI_VERBOSITY          low | medium | high
     OPENAI_BASE_URL           optional, for a compatible gateway
+    PLANNER_REASONING_EFFORT  optional, effort for drafting plans only
+    PLANNER_REASONING_MODE    optional, mode for drafting plans only
+    PLANNER_TIME_LIMIT        seconds the AI planner may take in total (default 120)
 
 `run_turn` streams one reply. When the model calls a tool, the app runs it
 (through `call_tool`, which changes the user's plan) and sends the result
@@ -119,15 +122,24 @@ def instructions(context: str, lang: str) -> str:
     return INSTRUCTIONS.format(language=language, context=context)
 
 
-def request_options() -> dict:
-    """Model settings from the environment; empty values are left out."""
+def request_options(task: str = "") -> dict:
+    """Model settings from the environment; empty values are left out.
+
+    task="planner" lets PLANNER_REASONING_EFFORT / PLANNER_REASONING_MODE
+    override the effort and mode for plan drafting only (a full plan at the
+    highest settings can take minutes; chat replies stay at the top settings).
+    """
     s = settings()
     options: dict = {"model": s["model"]}
+    effort, mode = s["effort"], s["mode"]
+    if task:
+        effort = os.getenv(f"{task.upper()}_REASONING_EFFORT", "").strip() or effort
+        mode = os.getenv(f"{task.upper()}_REASONING_MODE", "").strip() or mode
     reasoning = {}
-    if s["effort"]:
-        reasoning["effort"] = s["effort"]
-    if s["mode"]:
-        reasoning["mode"] = s["mode"]
+    if effort:
+        reasoning["effort"] = effort
+    if mode:
+        reasoning["mode"] = mode
     if reasoning:
         options["reasoning"] = reasoning
     if s["verbosity"]:

@@ -1231,6 +1231,18 @@ textarea.input {
   color: var(--muted);
 }
 
+/* The live "working" line on New goal. Reduced motion stops it (block below)
+   and the breathing skeleton next to it still says "busy". */
+.spin {
+  animation: spin 0.9s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

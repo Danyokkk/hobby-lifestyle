@@ -120,3 +120,12 @@ def test_empty_base_url_uses_openai(monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "test-key")
     monkeypatch.setenv("OPENAI_BASE_URL", "")
     assert str(llm.client().base_url).startswith("https://api.openai.com/v1")
+
+
+def test_planner_has_its_own_reasoning_settings(monkeypatch):
+    monkeypatch.setenv("OPENAI_REASONING_EFFORT", "max")
+    monkeypatch.setenv("OPENAI_REASONING_MODE", "pro")
+    monkeypatch.setenv("PLANNER_REASONING_EFFORT", "high")
+    monkeypatch.setenv("PLANNER_REASONING_MODE", "standard")
+    assert llm.request_options()["reasoning"] == {"effort": "max", "mode": "pro"}  # chat
+    assert llm.request_options("planner")["reasoning"] == {"effort": "high", "mode": "standard"}
