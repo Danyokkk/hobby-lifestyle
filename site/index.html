@@ -44,6 +44,15 @@
     .brand img { width: 32px; height: 32px; border-radius: 9px; }
     .nav-link { color: var(--text-2); text-decoration: none; font-weight: 500; font-size: 15px; }
     .nav-link:hover { color: var(--text); }
+    .nav { display: flex; gap: 20px; }
+    .nav-link, .brand { white-space: nowrap; }
+    @media (max-width: 480px) { .nav { gap: 16px; } .wide-only { display: none; } }
+
+    .data { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .data code { font: 13px/1.4 ui-monospace, "SF Mono", Menlo, monospace; color: var(--text-2); }
+    .data .card p + p { margin-top: 10px; }
+    .promise { margin: 24px 0 0; color: var(--text-2); max-width: 72ch; }
+    .promise a { color: var(--accent); font-weight: 600; }
 
     .hero { position: relative; display: grid; grid-template-columns: 1.05fr 1fr; gap: 48px; align-items: center; padding: 56px 0 96px; }
     .hero::before {
@@ -117,7 +126,7 @@
       .hero { grid-template-columns: 1fr; padding-top: 24px; gap: 24px; }
       .phones { height: 440px; }
       .phone { width: 180px; border-radius: 26px; border-width: 5px; }
-      .features, .steps { grid-template-columns: 1fr; }
+      .features, .steps, .data { grid-template-columns: 1fr; }
       section { padding: 64px 0; }
     }
     @media (max-width: 480px) {
@@ -131,7 +140,11 @@
   <div class="wrap">
     <header>
       <a class="brand" href="./"><img src="img/icon-192.png" alt="">Hobby Lifestyle</a>
-      <a class="nav-link" href="__REPO_URL__">GitHub</a>
+      <nav class="nav">
+        <a class="nav-link wide-only" href="#google-data">Your data</a>
+        <a class="nav-link" href="privacy.html">Privacy</a>
+        <a class="nav-link" href="__REPO_URL__">GitHub</a>
+      </nav>
     </header>
 
     <main>
@@ -198,6 +211,34 @@
           <li><h3>Mark your free time</h3><p>Tap the hours you are free, or let it read them from Google Calendar.</p></li>
           <li><h3>Practise and keep the streak</h3><p>Open Today, do the session, tick it off. The plan adapts when life happens.</p></li>
         </ol>
+      </section>
+
+      <section id="google-data">
+        <h2>Your Google data, and why we ask</h2>
+        <p class="sub">Google is optional: you can sign up with an email and password and mark your free time by hand. If you
+          use Google, the app asks only for what these features need.</p>
+        <div class="data">
+          <div class="card">
+            <h3>Sign in with Google</h3>
+            <p>Your name, email address and profile picture, to create your account and show your name to friends.</p>
+            <p><code>openid email profile</code></p>
+          </div>
+          <div class="card">
+            <h3>Your plan in your calendar</h3>
+            <p>The app creates one calendar called &ldquo;Hobby Lifestyle&rdquo; and adds, moves and removes your practice
+              sessions in it. It cannot see or change your other calendars.</p>
+            <p><code>calendar.app.created</code></p>
+          </div>
+          <div class="card">
+            <h3>Planning around your week</h3>
+            <p>The app reads only when you are busy, so it never plans a session over a lesson or a meeting. It never
+              sees event titles, descriptions, guests or places.</p>
+            <p><code>calendar.freebusy</code></p>
+          </div>
+        </div>
+        <p class="promise">Google data is used only to provide these features. It is never sold, never used for ads and
+          never used to train AI models. You can disconnect Google or delete your account in Profile at any time. Read the
+          full <a href="privacy.html">Privacy Policy</a>.</p>
       </section>
 
       <section class="cta">
