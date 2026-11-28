@@ -258,6 +258,9 @@ Without `DATABASE_URL` the app uses a SQLite file in `DATA_DIR` (local runs and 
    (the same value as in `.env`) and the optional keys, builds the `Dockerfile` and gives the
    app an `onrender.com` address, which the app picks up by itself. For Google sign-in, add
    `<that address>/auth/google/callback` to the Google client's redirect URIs.
+   To use your own domain (Google's verification needs one you can prove you own), add it under
+   the service's Custom Domains, point a CNAME at the `onrender.com` address (DNS only, no
+   proxy), and set `PUBLIC_URL` to it; this project runs on `https://hobby.daan1k.xyz`.
 3. **Deploys.** Render deploys every push to main once CI passes, so a failing build never goes
    live. `deploy.yml` then checks that the live app answers.
 4. **Website.** Set the GitHub Actions variable `APP_URL` to the app's address and run the

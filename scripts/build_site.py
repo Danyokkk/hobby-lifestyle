@@ -1,7 +1,7 @@
 """Builds the public pages (home, privacy policy, terms) into assets/.
 
 The live app serves everything in assets/ from its own address, so after this runs
-https://hobby-lifestyle.onrender.com/about, /privacy and /terms open without signing in.
+https://hobby.daan1k.xyz/about, /privacy and /terms open without signing in.
 Google's OAuth consent screen wants exactly that: a home page and policy pages on the
 same verified domain as the app.
 
@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-APP_URL = "https://hobby-lifestyle.onrender.com"
+APP_URL = "https://hobby.daan1k.xyz"
 REPO_URL = "https://github.com/Danyokkk/hobby-lifestyle"
 
 # source in site/ : file in assets/. A folder with an index.html is what makes /about work.

@@ -226,7 +226,8 @@ def google() -> int:
     have = current()
     print("Google sign-in for the live app.")
     print("In the Google Cloud console -> Clients -> your Web client, under 'Authorised redirect URIs' add:")
-    print("  https://hobby-lifestyle.onrender.com/auth/google/callback")
+    print("  https://hobby.daan1k.xyz/auth/google/callback")
+    print("(and, if you still use the Render address, https://hobby-lifestyle.onrender.com/auth/google/callback)")
     print("and Save. Then copy the Client ID and Client secret from the same page.")
     new: dict[str, str] = {}
     for key, prompt, check in (
