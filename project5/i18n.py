@@ -397,10 +397,10 @@ UI_RU: dict[str, str] = {
     # AI planner: live trace on New goal
     "Checker": "Проверка",
     "The Researcher is looking for guides...": "Исследователь ищет материалы...",
-    "The Planner ({model}) is writing your plan...": "Планировщик ({model}) составляет план...",
+    "The Planner is writing your plan...": "Планировщик составляет план...",
     "The Planner is fixing the plan...": "Планировщик исправляет план...",
     "Checking the plan...": "Проверяем план...",
-    "Drafted {sessions} sessions with {model}.": "Черновик от {model}: занятий — {sessions}.",
+    "Wrote a draft with {sessions} sessions.": "Составлен черновик: занятий — {sessions}.",
     "Sent a corrected plan with {sessions} sessions.": "Исправленный план: занятий — {sessions}.",
     "Found {count} problems and sent them back: {list}.": "Нашли проблем: {count}, отправили на исправление: {list}.",
     " and {count} more": " и ещё {count}",
@@ -422,13 +422,13 @@ UI_RU: dict[str, str] = {
     "time limit reached": "вышло время",
     "still had problems after the last draft": "ошибки остались и в последнем черновике",
     "no free slots before the deadline": "до дедлайна нет свободных окон",
-    "the model answered without a plan": "модель ответила без плана",
+    "the AI gave no plan": "ИИ не прислал план",
     "the API key was not accepted": "API-ключ не принят",
-    "the model is busy or out of credit": "модель занята или закончился баланс",
-    "could not reach the model": "нет связи с моделью",
-    "the model name was not found": "модель с таким названием не найдена",
-    "the model rejected the request": "модель отклонила запрос",
-    "the model could not answer": "модель не смогла ответить",
+    "the AI service is busy": "ИИ-сервис занят",
+    "could not reach the AI service": "нет связи с ИИ-сервисом",
+    "the AI service is not set up right": "ИИ-сервис настроен неверно",
+    "the AI service turned the request down": "ИИ-сервис отклонил запрос",
+    "the AI service could not answer": "ИИ-сервис не смог ответить",
     # what the Checker found (the model reads these in English)
     "Week {week} has no milestone.": "У недели {week} нет этапа.",
     "Week {week} has {count} milestones; give it exactly one.": "У недели {week} этапов: {count}, нужен один.",
@@ -870,6 +870,43 @@ POLISH_RU: dict[str, str] = {
         "Этот файл не подходит. Попробуйте JPG или PNG до 8 МБ.",
     "Something went wrong while saving the photo. Please try again.":
         "Не удалось сохранить фото. Попробуйте ещё раз.",
+    "How your plan is made": "Как составляется план",
+    "Four helpers work for you, one after another. It takes about a minute, and you watch each step.":
+        "На вас работают четыре помощника, один за другим. Это занимает около минуты, и вы видите каждый шаг.",
+    "Finds guides, videos and drills for your hobby and checks that every link opens.":
+        "Находит материалы, видео и упражнения для вашего хобби и проверяет, что каждая ссылка открывается.",
+    "Writes your week-by-week plan and picks the days and times from the free time you set in Profile.":
+        "Пишет план по неделям и выбирает дни и время из свободных окон, которые вы указали в профиле.",
+    "Rejects any session that lands outside your free time or on top of another one, and sends it back to be fixed.":
+        "Отклоняет занятие, которое выпало за свободное время или наложилось на другое, и отправляет на исправление.",
+    "Finds people at your level to practise with (open People to meet them).":
+        "Находит людей вашего уровня для совместных занятий (знакомьтесь во вкладке «Люди»).",
+    "Your calendar": "Ваш календарь",
+    "Then every session is put on your calendar in the app, and into Google Calendar too if you connect it.":
+        "Потом каждое занятие попадает в календарь приложения, а если подключить Google Календарь, то и в него.",
+    "Your sessions are sent to the Hobby Lifestyle calendar in": "Занятия отправляются в календарь Hobby Lifestyle в",
+    "Move one there and the plan follows.": "Перенесите занятие там, и план подстроится.",
+    "Want these on your phone's calendar too? Connect Google Calendar and every session is added there.":
+        "Хотите видеть их и в календаре телефона? Подключите Google Календарь, и каждое занятие появится там.",
+    "Other calendar apps can follow your plan: open Profile, Calendar.":
+        "Другие календари тоже могут следовать за планом: откройте профиль, раздел «Календарь».",
+    "Dates": "Даты",
+    "Each session sits inside a free slot you set in Profile, never on top of another session, and the weekly time "
+    "you chose is kept.":
+        "Каждое занятие стоит в свободном окне из профиля, не накладывается на другое, а выбранное недельное время "
+        "соблюдается.",
+    "The first weeks": "Первые недели",
+    "The rest of the weeks are in the timetable.": "Остальные недели смотрите в расписании.",
+    "Made by the built-in planner and checked by the Checker.":
+        "План составил встроенный планировщик, а помощник «Проверка» его проверил.",
+    "Written by the AI Planner and checked by the Checker.": "План написал ИИ-планировщик, а помощник «Проверка» его проверил.",
+    "Not switched on yet": "Ещё не включено",
+    "Google says the Calendar API is not switched on for this app yet, so nothing can be sent to your calendar. "
+    "Whoever runs the app turns it on once in Google Cloud (APIs & Services, Library, Google Calendar API, Enable), "
+    "then press Sync now.":
+        "Google сообщает, что Calendar API для этого приложения ещё не включён, поэтому в ваш календарь ничего не "
+        "отправить. Тот, кто запускает приложение, включает его один раз в Google Cloud (APIs & Services, Library, "
+        "Google Calendar API, Enable), затем нажмите «Синхронизировать».",
     "Everything else in the app opens as soon as the plan is ready.":
         "Остальное приложение откроется, как только план будет готов.",
 }

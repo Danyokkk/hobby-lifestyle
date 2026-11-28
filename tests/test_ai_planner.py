@@ -178,7 +178,7 @@ def test_falls_back_to_rules_when_the_model_fails():
     result, events = run(FakeModel(ConnectionError("offline")))
     assert result.ok and result.engine == "rules"
     stop = next(e for e in events if not e.ok)
-    assert "built-in planner" in stop.summary and "could not reach the model" in stop.summary
+    assert "built-in planner" in stop.summary and "could not reach the AI service" in stop.summary
     assert len(result.plan.sessions) > 0
 
 
@@ -208,3 +208,12 @@ def test_cost_uses_prices_per_million_tokens(monkeypatch):
     _, _, _, calendar, budget, resources = setup()
     result, _ = run(FakeModel(good_draft(calendar, budget, resources)))
     assert result.cost == round(1000 / 1e6 * 2 + 500 / 1e6 * 10, 4)
+
+
+def test_the_trace_never_names_the_model(monkeypatch):
+    """What the user reads must not say which AI model is behind the Planner."""
+    monkeypatch.setenv("MODEL", "secret-model-name-9")
+    _, _, _, calendar, budget, resources = setup()
+    result, events = run(FakeModel(good_draft(calendar, budget, resources)))
+    text = " ".join(e.summary for e in events)
+    assert "secret-model-name-9" not in text and "gpt" not in text.lower()

@@ -44,6 +44,7 @@ log = logging.getLogger(__name__)
 
 CALENDAR_SYNC_MINUTES = 15  # read the user's own calendar again after this long
 GOOGLE_PULL_SECONDS = 45  # look for changes made in Google Calendar this often while the app is open
+GOOGLE_RETRY_SECONDS = 60  # after a failed round, try again after this long
 
 DEFAULT_HOBBY_TARGETS = {
     "Guitar": "Play 5 songs on guitar",
@@ -268,7 +269,7 @@ class AppState(rx.State):
     google_on: bool = False  # GOOGLE_CLIENT_ID / SECRET are set on the server
     gcal_on: bool = False  # this account is connected
     gcal_email: str = ""
-    gcal_state: str = ""  # "" | "syncing" | "ok" | "error" | "reconnect"
+    gcal_state: str = ""  # "" | "syncing" | "ok" | "error" | "reconnect" | "setup" (Calendar API off in Google Cloud)
     gcal_synced_at: float = 0.0
     _gcal_dirty: bool = True  # the plan changed since the last push
     _gcal_pulled: float = 0.0
@@ -1182,9 +1183,11 @@ class AppState(rx.State):
     @rx.event
     def calendar_tick(self):
         """Every few seconds while the app is open (assets/pwa.js): push changes, now and then pull."""
-        if not self.gcal_on or self.gcal_state in ("syncing", "reconnect"):
+        if not self.gcal_on or self.gcal_state in ("syncing", "reconnect", "setup"):
             return None
-        if self._gcal_dirty or time.time() - self._gcal_pulled > GOOGLE_PULL_SECONDS:
+        # After an error wait a minute (the screen says so) instead of asking Google every few seconds.
+        wait = GOOGLE_RETRY_SECONDS if self.gcal_state == "error" else GOOGLE_PULL_SECONDS
+        if (self._gcal_dirty and self.gcal_state != "error") or time.time() - self._gcal_pulled > wait:
             return AppState.sync_google
         return None
 
@@ -1255,7 +1258,13 @@ class AppState(rx.State):
             error = "reconnect"
         except (gcal.CalendarError, httpx.HTTPError, KeyError, ValueError) as exc:
             log.warning("Google Calendar sync error: %r", exc)
-            error = "error"
+            reason = getattr(exc, "reason", "")
+            if reason in ("accessNotConfigured", "SERVICE_DISABLED"):
+                error = "setup"  # the Calendar API is off in the Google Cloud project: waiting will not help
+            elif reason in ("insufficientPermissions", "ACCESS_TOKEN_SCOPE_INSUFFICIENT"):
+                error = "reconnect"  # the calendar permission was not given: ask for it again
+            else:
+                error = "error"
         async with self:
             self._gcal_pulled = time.time()
             if error:

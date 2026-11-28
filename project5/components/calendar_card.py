@@ -17,8 +17,9 @@ from project5.components.ui import button, section, t
 from project5.state import AppState
 
 
-def google_card():
-    status = rx.match(
+def gcal_status():
+    """The little tag with how the Google Calendar sync is doing."""
+    return rx.match(
         AppState.gcal_state,
         ("syncing", rx.el.span(icon("ArrowsClockwise", 14), t("Syncing..."), class_name="tag row spin-icon",
                                style={"gap": "4px"})),
@@ -26,10 +27,28 @@ def google_card():
                              style={"gap": "4px"})),
         ("reconnect", rx.el.span(icon("WarningCircle", 14), t("Access removed"), class_name="tag tag-warn row",
                                  style={"gap": "4px"})),
+        ("setup", rx.el.span(icon("WarningCircle", 14), t("Not switched on yet"), class_name="tag tag-warn row",
+                             style={"gap": "4px"})),
         rx.el.span(icon("CheckCircle", 14, "fill"), rx.cond(AppState.gcal_synced_label != "",
                                                              AppState.gcal_synced_label, t("On")),
                    class_name="tag tag-good row", style={"gap": "4px"}),
     )
+
+
+def gcal_setup_note():
+    """Shown when Google says the Calendar API is off for this app (only the server owner can fix that)."""
+    return rx.cond(
+        AppState.gcal_on & (AppState.gcal_state == "setup"),
+        rx.el.p(icon("Info", 16), rx.el.span(
+            t("Google says the Calendar API is not switched on for this app yet, so nothing can be sent to your "
+              "calendar. Whoever runs the app turns it on once in Google Cloud (APIs & Services, Library, "
+              "Google Calendar API, Enable), then press Sync now.")),
+            class_name="row small secondary", style={"gap": "8px", "align-items": "flex-start"}),
+    )
+
+
+def google_card():
+    status = gcal_status()
     return rx.el.div(
         rx.el.div(
             rx.el.span(icon("GoogleLogo", 20, "bold"), class_name="role-icon"),
@@ -49,6 +68,7 @@ def google_card():
             rx.cond(AppState.gcal_on, status),
             class_name="row", style={"align-items": "flex-start", "gap": "12px"},
         ),
+        gcal_setup_note(),
         rx.cond(
             AppState.gcal_on,
             rx.el.div(

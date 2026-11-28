@@ -366,14 +366,14 @@ def readable_error(error: Exception) -> str:
     if "Authentication" in name or "PermissionDenied" in name:
         return "the API key was not accepted"
     if "RateLimit" in name:
-        return "the model is busy or out of credit"
+        return "the AI service is busy"
     if "Connection" in name or "Timeout" in name:
-        return "could not reach the model"
+        return "could not reach the AI service"
     if "NotFound" in name:
-        return "the model name was not found"
+        return "the AI service is not set up right"
     if "BadRequest" in name:
-        return "the model rejected the request"
-    return "the model could not answer"
+        return "the AI service turned the request down"
+    return "the AI service could not answer"
 
 
 # ---------- the loop ----------
@@ -477,7 +477,7 @@ async def run(
         previous = response.id
         calls = [item for item in response.output if getattr(item, "type", "") == "function_call"]
         if not calls:
-            outcome.reason = "the model answered without a plan"
+            outcome.reason = "the AI gave no plan"
             break
         call = calls[-1]
         try:

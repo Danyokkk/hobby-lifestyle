@@ -200,3 +200,21 @@ def test_the_public_address_comes_from_public_url_then_render(monkeypatch):
     assert auth.public_url("http://localhost:8000") == "https://hobby.onrender.com"
     monkeypatch.setenv("PUBLIC_URL", "https://hobby.example.org")
     assert auth.configured_url() == "https://hobby.example.org"
+
+
+def test_a_refused_calendar_carries_googles_reason():
+    """The screen tells apart 'Calendar API is off' from 'try again', so the reason must come through."""
+    def api_off(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(403, json={"error": {"code": 403, "status": "PERMISSION_DENIED",
+                                                   "errors": [{"reason": "accessNotConfigured"}]}})
+
+    with pytest.raises(gcal.CalendarError) as caught:
+        run(with_google(api_off, lambda http: gcal.ensure_calendar(http, "t", "", TZ)))
+    assert caught.value.reason == "accessNotConfigured" and "403" in str(caught.value)
+
+    def odd(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, text="oops")
+
+    with pytest.raises(gcal.CalendarError) as caught:
+        run(with_google(odd, lambda http: gcal.ensure_calendar(http, "t", "", TZ)))
+    assert caught.value.reason == ""

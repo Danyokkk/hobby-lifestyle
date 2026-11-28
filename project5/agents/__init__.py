@@ -194,17 +194,15 @@ async def plan_goal(
 
     outcome = None
     if use_ai:
-        model = llm.settings()["model"]
-
         async def report(kind: str, data: dict) -> None:
             if kind == "working":
-                text = ("The Planner ({model}) is writing your plan..." if data["round"] == 1
+                text = ("The Planner is writing your plan..." if data["round"] == 1
                         else "The Planner is fixing the plan...")
-                await status(tr(text, lang).format(model=model))
+                await status(tr(text, lang))
             elif kind == "draft":
-                text = ("Drafted {sessions} sessions with {model}." if data["round"] == 1
+                text = ("Wrote a draft with {sessions} sessions." if data["round"] == 1
                         else "Sent a corrected plan with {sessions} sessions.")
-                await step("Planner", tr(text, lang).format(sessions=data["sessions"], model=model))
+                await step("Planner", tr(text, lang).format(sessions=data["sessions"]))
             elif kind == "problems":
                 await status(tr("Checking the plan...", lang))
                 await step("Checker", tr("Found {count} problems and sent them back: {list}.", lang)

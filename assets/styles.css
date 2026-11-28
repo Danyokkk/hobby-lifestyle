@@ -3606,9 +3606,15 @@ html:has(.shell) body {
   overflow: hidden;
 }
 
-/* The content column. It scrolls on its own, so the sidebar and the tab bar never move. */
+/* The content column. It scrolls on its own, so the sidebar and the tab bar never move.
+   It fills the frame, so the sidebar and tab bar must sit above it or it would catch their clicks. */
+.sidebar {
+  z-index: 30;
+}
+
 .main-scroll {
   position: absolute;
+  z-index: 1;
   inset: 0;
   overflow-x: hidden;
   overflow-y: auto;

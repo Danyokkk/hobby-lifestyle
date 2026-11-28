@@ -41,7 +41,14 @@ _access: dict[str, tuple[str, float]] = {}  # user id -> (access token, expiry),
 
 
 class CalendarError(Exception):
-    """Google answered with an error the next round may not have."""
+    """Google answered with an error the next round may not have.
+
+    `reason` is Google's own short code when it sent one (e.g. "accessNotConfigured": the Calendar API
+    is not switched on for the app), so the screen can say what to do."""
+
+    def __init__(self, message: str, reason: str = ""):
+        super().__init__(message)
+        self.reason = reason
 
 
 class Revoked(CalendarError):
@@ -83,7 +90,15 @@ async def _call(http: httpx.AsyncClient, token: str, method: str, path: str, **k
 
 
 def _fail(response: httpx.Response, what: str) -> CalendarError:
-    return CalendarError(f"{what}: Google answered {response.status_code}")
+    reason = ""
+    try:
+        error = response.json().get("error", {})
+        found = error.get("errors") or [{}]
+        reason = str(found[0].get("reason") or error.get("status") or "")[:60]
+    except (ValueError, AttributeError, IndexError, TypeError):
+        pass
+    detail = f" ({reason})" if reason else ""
+    return CalendarError(f"{what}: Google answered {response.status_code}{detail}", reason)
 
 
 async def ensure_calendar(http: httpx.AsyncClient, token: str, calendar_id: str, tz: str) -> tuple[str, bool]:
