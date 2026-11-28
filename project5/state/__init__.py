@@ -4,6 +4,7 @@ the vars and event handlers one screen needs."""
 from project5.state.admin import AdminState
 from project5.state.app import AppState
 from project5.state.assistant import AssistantState
+from project5.state.auth import AuthState
 from project5.state.community import CommunityState
 from project5.state.goal import GoalState
 from project5.state.plan import PlanState
@@ -14,6 +15,7 @@ __all__ = [
     "AdminState",
     "AppState",
     "AssistantState",
+    "AuthState",
     "CommunityState",
     "GoalState",
     "PlanState",

@@ -11,6 +11,9 @@ Settings come from environment variables (a local `.env` file works too):
     PLANNER_REASONING_EFFORT  optional, effort for drafting plans only
     PLANNER_REASONING_MODE    optional, mode for drafting plans only
     PLANNER_TIME_LIMIT        seconds the AI planner may take in total (default 120)
+    RESEARCH_REASONING_EFFORT optional, effort for the web research (default medium)
+    RESEARCH_REASONING_MODE   optional, mode for the web research (default standard)
+    RESEARCH_TIME_LIMIT       seconds the web research may take (default 90)
 
 `run_turn` streams one reply. When the model calls a tool, the app runs it
 (through `call_tool`, which changes the user's plan) and sends the result
@@ -32,6 +35,9 @@ MAX_TOOL_ROUNDS = 5
 
 
 DEFAULT_BASE_URL = "https://api.openai.com/v1"
+
+# A web search should take seconds, not minutes: research does not use the chat's top settings.
+TASK_DEFAULTS = {"research": ("medium", "standard")}
 
 
 def settings() -> dict:
@@ -105,6 +111,14 @@ TOOLS = [
     _function("show_streak", "Open the streak calendar pop-up (streak, freezes, month view).", {}, []),
     _function("sync_calendar", "Read the user's own calendar again and move sessions out of busy times.", {}, []),
     _function(
+        "fix_plan_problem",
+        "Apply the one-tap fix for a problem from the plan health check (listed in the user context), "
+        "or all of them. Use it when the user agrees to fix it or asks to clean up the plan.",
+        {"kind": {"type": "string", "enum": ["all", "calendar", "outside_free", "double_booked", "behind_pace",
+                                             "heavy_week", "slipping", "left_open"]}},
+        ["kind"],
+    ),
+    _function(
         "open_page",
         "Open a screen of the app for the user.",
         {"page": {"type": "string", "enum": ["today", "plan", "goal", "community", "scores", "profile", "plans"]}},
@@ -112,7 +126,8 @@ TOOLS = [
     ),
     _function(
         "search_hobby_resources",
-        "Search the web ONLY for hobby learning resources (e.g., piano notes, sheet music, guitar tabs, chess puzzles, drawing drills, running guides).",
+        "Search the web ONLY for hobby learning resources (e.g., piano notes, sheet music, guitar tabs, "
+        "chess puzzles, drawing drills, running guides). Every link returned has been opened and checked.",
         {
             "hobby": {
                 "type": "string",
@@ -159,10 +174,13 @@ Tools and Plan Changes:
 - You can change the plan with tools. Use them when the user asks for a change (done, skip, move,
   add, reminders, calendar sync) and then confirm in one sentence what changed.
 - Only use free slots listed in the user context below.
+- The plan health check (in the user context) lists problems in their plan. Mention the most important
+  one when it matters to what they ask, and offer the fix; apply it with `fix_plan_problem` on a yes.
 - Use `search_hobby_resources` when the user asks for links, sheet music, piano notes, tabs, drills,
   tutorials, or practice guides for a hobby.
 - NEVER call `search_hobby_resources` for non-hobby topics (news, politics, general trivia, shopping).
-- Only share URLs returned by `search_hobby_resources`. Never invent URLs, sessions, IDs, or numbers.
+- Only share URLs returned by `search_hobby_resources` (every one was opened and checked). Never invent
+  URLs, sessions, IDs, or numbers.
 
 How the App Works (for app questions):
 - Today: today's sessions with a Done button, a short daily practice for any day, and your coach note.
@@ -198,13 +216,16 @@ def request_options(task: str = "") -> dict:
     task="planner" lets PLANNER_REASONING_EFFORT / PLANNER_REASONING_MODE
     override the effort and mode for plan drafting only (a full plan at the
     highest settings can take minutes; chat replies stay at the top settings).
+    task="research" works the same way, with lighter defaults (TASK_DEFAULTS).
     """
     s = settings()
     options: dict = {"model": s["model"]}
     effort, mode = s["effort"], s["mode"]
     if task:
-        effort = os.getenv(f"{task.upper()}_REASONING_EFFORT", "").strip() or effort
-        mode = os.getenv(f"{task.upper()}_REASONING_MODE", "").strip() or mode
+        default_effort, default_mode = TASK_DEFAULTS.get(task, ("", ""))
+        effort = os.getenv(f"{task.upper()}_REASONING_EFFORT", "").strip() or default_effort or effort
+        # A mode only applies to models that have modes (MODE set for the chat too).
+        mode = os.getenv(f"{task.upper()}_REASONING_MODE", "").strip() or (mode and default_mode) or mode
     reasoning = {}
     if effort:
         reasoning["effort"] = effort
@@ -224,25 +245,6 @@ def client():
     # An empty OPENAI_BASE_URL= line in .env must mean "the normal OpenAI address":
     # passing None would make the SDK read that empty variable and fail to connect.
     return AsyncOpenAI(api_key=s["api_key"], base_url=s["base_url"] or DEFAULT_BASE_URL, timeout=300)
-
-
-async def web_search_hobby(hobby: str, query: str, api=None) -> str:
-    """Search the web strictly for hobby learning/practice resources."""
-    api = api or client()
-    s = settings()
-    try:
-        resp = await api.responses.create(
-            model=s["model"],
-            tools=[{"type": "web_search_preview"}],
-            input=(
-                f"Find 2 to 3 direct, helpful web links for learning or practising the hobby '{hobby}': {query}. "
-                "Only return educational or practice resources (such as sheet music, notes, tabs, tutorials, "
-                "drills, or guides). Format each as: - [Title](URL): one-sentence description."
-            ),
-        )
-        return resp.output_text or "No hobby resources found."
-    except Exception:
-        return "Web search is temporarily unavailable."
 
 
 async def run_turn(

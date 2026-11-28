@@ -7,9 +7,8 @@ import reflex as rx
 from project5.components.icons import hobby_icon, icon
 from project5.components.layout import layout
 from project5.components.ui import avatar, button, empty_state, error_text, section, t
-from project5.state import AppState
 from project5.models import ChatMessage, ChatRoom, Member
-from project5.state import CommunityState
+from project5.state import AppState, CommunityState
 
 
 def room_chip(room: ChatRoom):
@@ -88,8 +87,8 @@ def person(m: Member):
         avatar(m.initials),
         rx.el.div(
             rx.el.p(m.name, style={"font-weight": "500"}),
-            rx.el.p(AppState.texts[m.level], " · ", m.city, " · ", rx.el.span(m.points, class_name="mono"), " ", t("pts"),
-                    class_name="small secondary"),
+            rx.el.p(AppState.texts[m.level], " · ", m.city, " · ", rx.el.span(m.points, class_name="mono"), " ",
+                    t("pts"), class_name="small secondary"),
             class_name="grow",
         ),
         rx.cond(

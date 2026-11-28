@@ -5,8 +5,7 @@ import datetime as dt
 from project5 import rules, seed
 from project5.agents import habits, streak
 from project5.agents.adjust import fit_around_busy
-from project5.agents.calendar import busy_from_ics, clashes, free_part, plan_ics, read_feed, subscribe_links, \
-    write_feed
+from project5.agents.calendar import busy_from_ics, clashes, free_part, plan_ics, read_feed, subscribe_links, write_feed
 from project5.agents.planner import open_slots
 
 SAT = dt.date(2026, 11, 21)  # a Saturday
@@ -200,28 +199,3 @@ def test_calendar_fetch_refuses_private_addresses():
     assert not looks_like_ical_url("http://example.org/cal.ics")
     assert looks_like_ical_url("webcal://calendar.google.com/calendar/ical/x/basic.ics")
 
-
-# ---------- shared profiles ----------
-
-def test_shared_leaderboard_counts_freezes_and_history(tmp_path, monkeypatch):
-    monkeypatch.setenv("DATA_DIR", str(tmp_path))
-    from project5.state import app
-
-    monkeypatch.setattr(app, "_STORE_READY", False)
-    monkeypatch.setattr(app, "_ACCOUNTS", {})
-    monkeypatch.setattr(app, "_MEMBERS", {})
-    app._ensure_store(SAT)
-    me = app._ACCOUNTS["u0"]
-    assert me.history_days and app._MEMBERS["u0"].streak > 60
-    rules.save(rules.Rules(practice_points=100))
-    app._sync_member(me, SAT)
-    assert app._MEMBERS["u0"].points > 100 * len(me.practice_days)
-
-
-def test_chat_store_is_shared_with_the_community_page(monkeypatch):
-    from project5.state import app, community
-
-    monkeypatch.setattr(app, "_STORE_READY", False)
-    app._ensure_store(SAT)
-    assert community._MESSAGES is app._MESSAGES and len(app._MESSAGES) > 0
-    assert community._ROOMS is app._ROOMS and len(app._ROOMS) > 0

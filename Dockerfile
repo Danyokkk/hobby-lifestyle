@@ -24,7 +24,7 @@ USER app
 # Build the pages once now, so the container starts quickly.
 RUN reflex export --frontend-only --no-zip
 
-# Admin rules and the live calendar feeds live here (mount a volume to keep them).
+# Accounts (hobby.db), admin rules and the live calendar feeds live here (mount a volume to keep them).
 VOLUME ["/data"]
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s \

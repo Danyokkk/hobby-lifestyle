@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import reflex as rx
 
-from project5.components.icons import icon
 from project5.components.calendar_card import calendar_section, habits_section
+from project5.components.icons import icon
 from project5.components.layout import layout
 from project5.components.ui import (
     button,
@@ -209,6 +209,39 @@ def privacy_section():
     )
 
 
+def account_section():
+    return section(
+        t("Account"),
+        rx.el.div(
+            rx.el.div(
+                icon("EnvelopeSimple", 20),
+                rx.el.p(rx.cond(AppState.is_demo, t("Demo account, removed after 7 days"), AppState.account_email),
+                        class_name="small grow"),
+                button(t("Sign out"), icon_name="SignOut", size="sm", on_click=AppState.sign_out),
+                class_name="list-row",
+            ),
+            rx.el.div(
+                icon("Trash", 20),
+                rx.el.div(rx.el.p(t("Delete account"), style={"font-weight": "500"}),
+                          rx.el.p(t("Removes your plan, progress and messages for good."),
+                                  class_name="small secondary"),
+                          class_name="grow"),
+                rx.cond(
+                    ProfileState.confirm_delete,
+                    rx.el.div(
+                        button(t("Cancel"), size="sm", on_click=ProfileState.set_confirm_delete(False)),
+                        button(t("Delete for good"), size="sm", variant="danger", on_click=AppState.delete_account),
+                        class_name="row", style={"gap": "8px"},
+                    ),
+                    button(t("Delete"), size="sm", on_click=ProfileState.set_confirm_delete(True)),
+                ),
+                class_name="list-row",
+            ),
+            class_name="list",
+        ),
+    )
+
+
 def language_section():
     return section(
         t("Language"),
@@ -236,7 +269,6 @@ def profile_page() -> rx.Component:
                 style={"gap": "16px"},
             ),
             rx.el.div(
-                button("Switch profile", icon_name="UserCircle", size="sm", on_click=AppState.open_switcher),
                 link("/onboarding", t("Run setup"), class_name="btn btn-sm"),
                 class_name="row",
                 style={"gap": "8px"},
@@ -251,6 +283,7 @@ def profile_page() -> rx.Component:
                 fitness_section(),
                 length_section(),
                 privacy_section(),
+                account_section(),
                 section(
                     t("Subscription"),
                     link(

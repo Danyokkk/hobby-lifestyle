@@ -2,7 +2,7 @@
 // open without a network. Live data still comes from the server over the
 // websocket, which the service worker never touches.
 
-const CACHE = "hobby-lifestyle-v4";
+const CACHE = "hobby-lifestyle-v5";
 const SHELL = ["/", "/styles.css", "/pwa.js", "/motion.js", "/streak.js", "/vendor/gsap.min.js", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -24,15 +24,20 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   // Only same-origin GETs; never the backend routes (events, uploads, health).
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  if (/^\/(_event|_upload|_health|ping|calendar\/)/.test(url.pathname)) return;
+  // Sign-in addresses carry one-time codes: never cached.
+  if (/^\/(_event|_upload|_health|ping|calendar\/|auth\/)/.test(url.pathname)) return;
+  if (url.pathname.startsWith("/login") && url.search) return;
 
-  if (request.mode === "navigate") {
-    // Pages: network first so updates show at once, cache when offline.
+  // Pages and our own unversioned files (styles.css, scripts): network first, so a new
+  // version shows at once; the cached copy is only for when there is no network.
+  if (request.mode === "navigate" || SHELL.includes(url.pathname)) {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put(request, copy));
+          if (response.ok) {
+            const copy = response.clone();
+            caches.open(CACHE).then((cache) => cache.put(request, copy));
+          }
           return response;
         })
         .catch(() => caches.match(request).then((hit) => hit || caches.match("/")))
@@ -40,7 +45,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Scripts, styles, fonts, icons: cache first, then refresh in the background.
+  // Reflex's bundles have a hash in their name, so a cached copy is never out of date.
   event.respondWith(
     caches.match(request).then((hit) => {
       const network = fetch(request)

@@ -93,3 +93,32 @@ def test_placeholders_match():
     for en, ru in RU.items():
         assert sorted(part.split("}")[0] for part in en.split("{")[1:]) == \
             sorted(part.split("}")[0] for part in ru.split("{")[1:]), en
+
+
+def strings(node) -> set[str]:
+    return {n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)}
+
+
+def account_and_helper_texts() -> set[str]:
+    """Texts shown through _t(variable): sign-up problems, plan health issues, research reasons."""
+    found = set()
+    for node in ast.walk(ast.parse((ROOT / "auth.py").read_text())):
+        if isinstance(node, ast.FunctionDef) and node.name.endswith("_problem"):
+            found |= {s for r in ast.walk(node) if isinstance(r, ast.Return) for s in strings(r) if s}
+    for node in ast.walk(ast.parse((ROOT / "state" / "auth.py").read_text())):
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "problem":
+            found |= strings(node.value)
+    for node in ast.walk(ast.parse((ROOT / "agents" / "health.py").read_text())):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "Issue":
+            found |= {node.args[2].value, node.args[4].value}
+    for node in ast.walk(ast.parse((ROOT / "agents" / "web_research.py").read_text())):
+        if isinstance(node, ast.keyword) and node.arg == "reason":
+            found |= {s for s in strings(node.value) if s}
+    return found
+
+
+def test_account_health_and_research_texts_have_russian():
+    texts = account_and_helper_texts()
+    assert len(texts) >= 25
+    missing = sorted(k for k in texts if k not in RU)
+    assert not missing, "Add to UI_RU in project5/i18n.py:\n" + "\n".join(missing)

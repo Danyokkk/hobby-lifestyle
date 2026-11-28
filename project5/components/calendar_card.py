@@ -120,7 +120,7 @@ def habits_section():
             class_name="list",
         ),
         rx.el.p(t("Learned from what you finish, skip and move, and from what you tell the assistant. "
-                  "Kept in this browser only."), class_name="tiny muted"),
+                  "Saved with your account; clear it any time."), class_name="tiny muted"),
         rx.el.button(t("Clear what it learned"), type="button", class_name="text-btn tiny",
                      on_click=AppState.forget_habits),
     )

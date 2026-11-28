@@ -1,6 +1,8 @@
 """The helpers that build a plan, and the entry points the app calls.
 
-    Researcher  -> finds guides and a learning path   (researcher.py)
+    Researcher  -> a learning path (researcher.py); with an API key it also
+                   searches the web for guides, and a link checker opens
+                   every link before it is used (web_research.py)
     Planner     -> writes the sessions:
                    with an API key, the AI planner drafts them and the
                    Checker verifies them in code (ai_planner.py);
@@ -16,10 +18,9 @@ the same flow without the model, for tests and offline use.
 from __future__ import annotations
 
 import datetime as dt
-
 from collections.abc import Awaitable, Callable
 
-from project5.agents import ai_planner, llm
+from project5.agents import ai_planner, llm, web_research
 from project5.agents.connector import suggest_people
 from project5.agents.planner import build_plan, sorted_slots
 from project5.agents.researcher import research
@@ -136,11 +137,13 @@ async def plan_goal(
     on_status: Callable[[str], Awaitable[None]] | None = None,
     use_ai: bool | None = None,
     api=None,
+    web: bool | None = None,
 ) -> PlanResult:
     """Researcher -> AI Planner + Checker (or the rule-based planner) -> Connector.
 
     on_step gets each finished step for the live trace; on_status gets a short
-    "working on it" line while the model thinks.
+    "working on it" line while the model thinks. web=False skips the web
+    search (it defaults to on whenever the model is used).
     """
     steps: list[AgentStep] = []
 
@@ -159,10 +162,26 @@ async def plan_goal(
         return PlanResult(ok=False, plan=None, steps=steps, error=problem)
 
     found = research(goal)
+    use_ai = llm.enabled() if use_ai is None else use_ai
+    if use_ai if web is None else web:
+        await status(tr("The Researcher is searching the web for guides...", lang))
+        web = await web_research.find(goal, lang, api=api)
+        if web.resources:
+            found.resources = web.resources
+            if web.cached:
+                await step("Researcher", tr("Used {count} checked links found for this goal earlier.", lang)
+                           .format(count=len(web.resources)))
+            else:
+                await step("Researcher", tr("Searched the web and proposed {count} guides, videos and drills.", lang)
+                           .format(count=web.proposed))
+                await step("Checker", tr("Opened every link: kept {kept} that work, dropped {dropped}.", lang)
+                           .format(kept=len(web.resources), dropped=max(0, web.proposed - len(web.resources))))
+        else:
+            await step("Researcher", tr("Web search gave nothing usable ({reason}), so the built-in list is used.",
+                                        lang).format(reason=tr(web.reason, lang)), ok=False)
     first = researcher_step(found, goal, lang)
     await step(first.role, first.summary)
 
-    use_ai = llm.enabled() if use_ai is None else use_ai
     outcome = None
     if use_ai:
         model = llm.settings()["model"]

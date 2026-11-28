@@ -95,8 +95,9 @@ def scores_page() -> rx.Component:
                 rx.el.div(
                     metric(t("Total points"), ScoresState.points),
                     rx.el.button(
-                        metric(t("Daily streak"), rx.el.span(icon("Fire", 22, "fill", class_name="fire lit"),
-                                                              ScoresState.streak, class_name="row", style={"gap": "6px"}),
+                        metric(t("Daily streak"),
+                               rx.el.span(icon("Fire", 22, "fill", class_name="fire lit"), ScoresState.streak,
+                                          class_name="row", style={"gap": "6px"}),
                                ScoresState.streak_label),
                         type="button", class_name="metric-btn", on_click=AppState.open_streak,
                         custom_attrs={"aria-label": t("Daily streak: tap to see your streak calendar")},

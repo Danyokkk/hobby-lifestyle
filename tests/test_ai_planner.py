@@ -78,7 +78,7 @@ def run(model, hobby="Guitar", **kwargs):
         events.append(step)
 
     result = asyncio.run(plan_goal(profile, g, seed.members(), TODAY, on_step=on_step, use_ai=True, api=model,
-                                   **kwargs))
+                                   web=False, **kwargs))
     return result, events
 
 
