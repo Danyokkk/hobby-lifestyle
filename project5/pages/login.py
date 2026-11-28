@@ -8,9 +8,9 @@ from project5.components.icons import icon
 from project5.components.ui import button, error_text, field, segmented, t
 from project5.state import AuthState
 
-# The policy pages live on GitHub Pages; Google's consent screen links to the same ones.
-PRIVACY_URL = "https://danyokkk.github.io/hobby-lifestyle/privacy.html"
-TERMS_URL = "https://danyokkk.github.io/hobby-lifestyle/terms.html"
+# The policy pages are served by the app itself (assets/, built by scripts/build_site.py).
+PRIVACY_URL = "/privacy.html"
+TERMS_URL = "/terms.html"
 
 FEATURES = (
     ("CalendarDots", "A weekly plan that fits only your free time"),

@@ -267,6 +267,11 @@ Without `DATABASE_URL` the app uses a SQLite file in `DATA_DIR` (local runs and 
 The image builds the pages once; `scripts/serve.py` starts the server without building them
 again (about 2 seconds and 150 MB in a test with a 512 MB limit), which suits the free plan.
 
+The app also serves its own public pages without a sign-in: `/about.html` (home page),
+`/privacy.html` and `/terms.html`, the addresses Google's consent screen needs on the app's
+own verified domain. They are built from `site/` by `python scripts/build_site.py` into
+`assets/`; a test fails when you edit `site/` and forget to rebuild.
+
 ## Security
 
 - Passwords are hashed with scrypt and a random salt. The sign-in cookie holds a random token;
