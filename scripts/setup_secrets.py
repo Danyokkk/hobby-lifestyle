@@ -72,6 +72,70 @@ def clean_database_url(value: str) -> tuple[str, str]:
     return f"{scheme}://{user}:{password}@{host}", ""
 
 
+REGIONS = ("eu-central-1", "eu-west-1", "eu-west-2", "eu-west-3", "eu-central-2", "eu-north-1",
+           "us-east-1", "us-east-2", "us-west-1", "us-west-2", "ca-central-1", "sa-east-1",
+           "ap-south-1", "ap-southeast-1", "ap-southeast-2", "ap-northeast-1", "ap-northeast-2")
+
+
+def direct_parts(value: str) -> tuple[str, str, str, str] | None:
+    """(user, password, project ref, database) of a Supabase Direct address, else None."""
+    url = value.strip().removeprefix("DATABASE_URL=").strip().strip("'\"").strip()
+    if not url.startswith(("postgres://", "postgresql://")) or "@" not in url:
+        return None
+    userinfo, host = url.split("://", 1)[1].rsplit("@", 1)
+    hostname = host.split("/", 1)[0].split(":", 1)[0]
+    if not (hostname.startswith("db.") and hostname.endswith(".supabase.co")) or ":" not in userinfo:
+        return None
+    user, password = userinfo.split(":", 1)
+    if unquote(password) == password:
+        password = quote(password, safe="")
+    database = host.split("/", 1)[1].split("?", 1)[0] if "/" in host else "postgres"
+    return user, password, hostname[3:-len(".supabase.co")], database or "postgres"
+
+
+def find_pooler(direct: str) -> str:
+    """Asks every Supabase region at once which one hosts this project's Session pooler.
+    Returns the working address, or "" if none accepts the login."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    import psycopg
+
+    parts = direct_parts(direct)
+    if not parts:
+        return ""
+    user, password, ref, database = parts
+    candidates = [(region, f"postgresql://{user}.{ref}:{password}@{cluster}-{region}.pooler.supabase.com"
+                           f":5432/{database}") for region in REGIONS for cluster in ("aws-0", "aws-1")]
+
+    def attempt(url: str) -> str:
+        try:
+            with psycopg.connect(url, connect_timeout=8, prepare_threshold=None) as conn:
+                conn.execute("SELECT 1")
+            return "ok"
+        except Exception as error:  # noqa: BLE001  (wrong region: the project is not there)
+            return "password" if "password authentication failed" in str(error).lower() else "no"
+
+    print("  Looking for your project's Session pooler (up to 20 seconds)...")
+    wrong_password = False
+    with ThreadPoolExecutor(max_workers=len(candidates)) as pool:
+        jobs = {pool.submit(attempt, url): (region, url) for region, url in candidates}
+        for job in as_completed(jobs):
+            result = job.result()
+            if result == "ok":
+                region, url = jobs[job]
+                print(f"  Found it: Session pooler in {region}. Saved that address instead.")
+                for other in jobs:
+                    other.cancel()
+                return url
+            wrong_password = wrong_password or result == "password"
+    if wrong_password:
+        print("  Found the project, but the password is wrong. Reset it in Supabase -> Project Settings ->")
+        print("  Database, then run this again.")
+    else:
+        print("  Could not find it automatically. Copy the Session pooler URI by hand. " + WHERE)
+    return ""
+
+
 def ask(key: str, prompt: str, have: dict[str, str], hidden: bool = True, check=None) -> str | None:
     state = "set" if have.get(key) else "not set"
     print(f"\n{prompt}\n  {key} is {state}. Paste a new value, or press Enter to keep it.")
@@ -98,6 +162,11 @@ def ask_database(have: dict[str, str]) -> str | None:
         value = getpass.getpass("  DATABASE_URL (hidden): ").strip()
         if not value:
             return None
+        if direct_parts(value):
+            pooler = find_pooler(value)
+            if pooler:
+                return pooler
+            continue
         url, problem = clean_database_url(value)
         if not problem:
             print("  Looks right. Saved.")
@@ -157,7 +226,12 @@ def main() -> int:
 
     print("Hobby Lifestyle: secrets setup. Typing is hidden; nothing is printed back.")
 
-    value = ask_database(have)
+    value = None
+    if direct_parts(have.get("DATABASE_URL", "")):
+        print("\nThe saved DATABASE_URL is Supabase's Direct address, which Render cannot reach (IPv6 only).")
+        value = find_pooler(have["DATABASE_URL"])
+    if not value:
+        value = ask_database(have)
     if value:
         new["DATABASE_URL"] = value
     elif have.get("DATABASE_URL"):
