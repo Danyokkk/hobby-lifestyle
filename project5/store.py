@@ -107,9 +107,35 @@ def _path():
 
 
 def database_url() -> str:
-    """DATABASE_URL, when it points at Postgres; "" means the local SQLite file."""
+    """DATABASE_URL, when it points at Postgres; "" means the local SQLite file.
+
+    Forgives the usual paste slips: quotes around it, or the whole "DATABASE_URL=..." line."""
     url = os.getenv("DATABASE_URL", "").strip()
+    if url.startswith("DATABASE_URL="):
+        url = url.removeprefix("DATABASE_URL=").strip()
+    url = url.strip("'\"").strip()
     return url if url.startswith(("postgres://", "postgresql://")) else ""
+
+
+_announced = False
+
+
+def _announce(postgres: bool) -> None:
+    """Says once, in the server log, which database is in use (never the address itself)."""
+    global _announced
+    if _announced:
+        return
+    _announced = True
+    if postgres:
+        print("Database: Postgres (DATABASE_URL).", flush=True)
+    elif os.getenv("DATABASE_URL", "").strip():
+        log.warning("DATABASE_URL is set but is not a postgres:// or postgresql:// address, so the app is "
+                    "using a local SQLite file instead. In Supabase: Connect -> Session pooler -> URI.")
+    elif os.getenv("RENDER"):
+        log.warning("DATABASE_URL is not set: accounts are kept in a local file that is wiped on every "
+                    "restart and deploy. Add DATABASE_URL under Render -> Environment.")
+    else:
+        print(f"Database: SQLite file {_path()}.", flush=True)
 
 
 # ---------- Postgres ----------
@@ -187,6 +213,7 @@ def reset_pool() -> None:
 def connect() -> Iterator[sqlite3.Connection]:
     """A short-lived connection; commits on success, rolls back on error."""
     url = database_url()
+    _announce(bool(url))
     if url:
         with _postgres_pool(url).connection() as conn:  # commits, or rolls back on an exception
             yield _Postgres(conn)

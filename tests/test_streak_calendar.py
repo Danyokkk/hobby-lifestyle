@@ -205,3 +205,12 @@ def test_calendar_fetch_refuses_private_addresses():
     assert not looks_like_ical_url("http://example.org/cal.ics")
     assert looks_like_ical_url("webcal://calendar.google.com/calendar/ical/x/basic.ics")
 
+
+
+def test_database_url_forgives_paste_slips(monkeypatch):
+    address = "postgresql://user:pw@host:5432/postgres"
+    for pasted in (address, f'"{address}"', f"DATABASE_URL={address}", f"  '{address}' "):
+        monkeypatch.setenv("DATABASE_URL", pasted)
+        assert store.database_url() == address
+    monkeypatch.setenv("DATABASE_URL", "https://supabase.com/dashboard/project/abc")
+    assert store.database_url() == ""
