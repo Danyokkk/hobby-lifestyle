@@ -74,7 +74,8 @@ def week_view():
 # ---------- month ----------
 
 def month_cell(cell: MonthCell):
-    classes = rx.cond(cell.is_today, "cell today", rx.cond(cell.in_month, "cell", "cell out"))
+    classes = rx.cond(cell.is_today, "cell today",
+                      rx.cond(cell.in_month, rx.cond(cell.planned > 0, "cell has", "cell"), "cell out"))
     return rx.el.button(
         rx.el.span(cell.number),
         rx.el.span(
@@ -106,6 +107,7 @@ def month_view():
             rx.foreach(PlanState.month_cells, month_cell),
             class_name="month card",
         ),
+        rx.el.p(PlanState.month_note, class_name="small", style={"font-weight": "500"}),
         rx.el.div(
             rx.el.span(rx.el.span(class_name="dot filled"), t("Done"), class_name="row tiny secondary",
                        style={"gap": "6px"}),

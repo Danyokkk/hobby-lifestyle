@@ -155,6 +155,20 @@ class PlanState(AppState):
         return f"{MONTHS_LONG[self.lang][first.month - 1]} {first.year}"
 
     @rx.var
+    def month_note(self) -> str:
+        """What the shown month holds, so an empty-looking month is explained (the plan may start later)."""
+        today = parse_day(self.today_iso)
+        first = dt.date.fromisoformat(self.shown_month) if self.shown_month else today.replace(day=1)
+        live = [s.date for s in self.sessions if s.status != "skipped"]
+        here = sum(1 for d in live if d[:7] == first.isoformat()[:7])
+        if here:
+            return self._t("Sessions this month: {count}").format(count=here)
+        if not live:
+            return self._t("No sessions yet. Build a plan with New goal.")
+        return self._t("No sessions this month. Your plan runs {first} to {last}: use the arrows.").format(
+            first=day_label(min(live), today, self.lang), last=day_label(max(live), today, self.lang))
+
+    @rx.var
     def month_cells(self) -> list[MonthCell]:
         today = parse_day(self.today_iso)
         first = dt.date.fromisoformat(self.shown_month) if self.shown_month else today.replace(day=1)

@@ -3882,3 +3882,24 @@ button.tab {
   flex-wrap: wrap;
   gap: 8px;
 }
+
+
+/* Month view: compact rows (not tall squares on a wide screen) and days with sessions stand out. */
+.month {
+  grid-auto-rows: minmax(52px, 68px);
+}
+
+.month .cell {
+  aspect-ratio: auto;
+  height: 100%;
+}
+
+.cell.has {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+
+.cell.has .dot {
+  width: 8px;
+  height: 8px;
+}
