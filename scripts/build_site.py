@@ -1,9 +1,9 @@
 """Builds the public pages (home, privacy policy, terms) into assets/.
 
 The live app serves everything in assets/ from its own address, so after this runs
-https://hobby-lifestyle.onrender.com/about.html, /privacy.html and /terms.html open
-without signing in. Google's OAuth consent screen wants exactly that: a home page and
-policy pages on the same verified domain as the app.
+https://hobby-lifestyle.onrender.com/about, /privacy and /terms open without signing in.
+Google's OAuth consent screen wants exactly that: a home page and policy pages on the
+same verified domain as the app.
 
 The sources are in site/ (the same files GitHub Pages publishes). The output is
 committed, so the Docker image needs nothing extra; a test fails when it is out of date.
@@ -22,7 +22,19 @@ ROOT = Path(__file__).resolve().parent.parent
 APP_URL = "https://hobby-lifestyle.onrender.com"
 REPO_URL = "https://github.com/Danyokkk/hobby-lifestyle"
 
-PAGES = ("index.html:about.html", "privacy.html:privacy.html", "terms.html:terms.html", "doc.css:doc.css")
+# source in site/ : file in assets/. A folder with an index.html is what makes /about work.
+PAGES = ("index.html:about/index.html", "privacy.html:privacy/index.html", "terms.html:terms/index.html",
+         "doc.css:doc.css")
+# The pages in site/ link to each other with relative paths (right for GitHub Pages);
+# here every link becomes absolute, so it works with or without a trailing slash.
+LINKS = (
+    ('href="about.html"', 'href="/about"'),
+    ('href="privacy.html"', 'href="/privacy"'),
+    ('href="terms.html"', 'href="/terms"'),
+    ('href="doc.css"', 'href="/doc.css"'),
+    ('href="img/', 'href="/img/'),
+    ('src="img/', 'src="/img/'),
+)
 # Pictures the pages show: app screenshots and the icons.
 IMAGES = (
     "docs/screenshots/login-dark.jpg",
@@ -44,6 +56,11 @@ def build(out: Path, app_url: str = APP_URL, repo_url: str = REPO_URL) -> list[P
         text = (ROOT / "site" / source).read_text(encoding="utf-8")
         text = (text.replace("__APP_URL__", app_url.rstrip("/")).replace("__APP_LABEL__", "Open the app")
                     .replace("__REPO_URL__", repo_url))
+        for old, new in LINKS:
+            text = text.replace(old, new)
+        # Link previews need a full address for the picture.
+        text = text.replace('content="img/', f'content="{app_url.rstrip("/")}/img/')
+        (out / target).parent.mkdir(parents=True, exist_ok=True)
         (out / target).write_text(text, encoding="utf-8")
         written.append(out / target)
     for name in IMAGES:

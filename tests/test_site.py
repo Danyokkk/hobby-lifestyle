@@ -15,7 +15,8 @@ def test_public_pages_are_up_to_date():
 
 
 def test_public_pages_have_no_placeholders_and_link_the_policy():
-    about = (ROOT / "assets" / "about.html").read_text(encoding="utf-8")
-    for name in ("about.html", "privacy.html", "terms.html"):
-        assert "__" not in (ROOT / "assets" / name).read_text(encoding="utf-8"), name
-    assert 'href="privacy.html"' in about and 'href="terms.html"' in about
+    about = (ROOT / "assets" / "about" / "index.html").read_text(encoding="utf-8")
+    for name in ("about", "privacy", "terms"):
+        assert "__" not in (ROOT / "assets" / name / "index.html").read_text(encoding="utf-8"), name
+    assert 'href="/privacy"' in about and 'href="/terms"' in about
+    assert 'src="img/' not in about and 'href="doc.css"' not in about

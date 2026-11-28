@@ -9,8 +9,8 @@ from project5.components.ui import button, error_text, field, segmented, t
 from project5.state import AuthState
 
 # The policy pages are served by the app itself (assets/, built by scripts/build_site.py).
-PRIVACY_URL = "/privacy.html"
-TERMS_URL = "/terms.html"
+PRIVACY_URL = "/privacy"
+TERMS_URL = "/terms"
 
 FEATURES = (
     ("CalendarDots", "A weekly plan that fits only your free time"),
