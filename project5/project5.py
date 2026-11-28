@@ -46,6 +46,9 @@ HEAD = [
     rx.el.meta(name="mobile-web-app-capable", content="yes"),
     rx.el.meta(name="apple-mobile-web-app-status-bar-style", content="default"),
     rx.el.meta(name="apple-mobile-web-app-title", content="Hobby Lifestyle"),
+    # Proves to Google (Search Console) that we own hobby-lifestyle.onrender.com,
+    # which Google's OAuth consent screen requires. The value is public by design.
+    rx.el.meta(name="google-site-verification", content="f-4xbI1Twlu0-K6h5-Yoz4TFlY8iJZBcADPmuNUUkIo"),
     rx.el.link(rel="manifest", href="/manifest.json"),
     rx.el.link(rel="icon", href="/favicon.ico", sizes="32x32"),
     rx.el.link(rel="apple-touch-icon", href="/apple-touch-icon.png"),
