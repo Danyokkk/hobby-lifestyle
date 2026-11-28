@@ -202,20 +202,50 @@ def test_database(url: str) -> bool:
         store.reset_pool()
 
 
-def copy_for_render(values: dict[str, str]) -> None:
+def copy_for_render(values: dict[str, str], keys: tuple[str, ...] = ("DATABASE_URL", "APP_SECRET")) -> None:
     if not shutil.which("pbcopy"):
         return
-    answer = input("\nCopy DATABASE_URL and APP_SECRET for Render, one at a time (never shown)? [Y/n] ")
+    names = " and ".join(k for k in keys if values.get(k))
+    if not names:
+        return
+    answer = input(f"\nCopy {names} for Render, one at a time (never shown)? [Y/n] ")
     if answer.strip().lower().startswith("n"):
         return
     print("Render -> hobby-lifestyle -> Environment -> Edit.")
-    for key in ("DATABASE_URL", "APP_SECRET"):
+    for key in keys:
         if not values.get(key):
             continue
         subprocess.run(["pbcopy"], input=values[key].encode(), check=True)
         input(f"  {key} is on the clipboard. Paste it into Render's {key} value, then press Enter here. ")
     subprocess.run(["pbcopy"], input=b"", check=True)  # do not leave a secret on the clipboard
     print("Clipboard cleared. In Render press 'Save, rebuild and deploy'.")
+
+
+def google() -> int:
+    """python scripts/setup_secrets.py --google: the Google keys, then copy them for Render."""
+    have = current()
+    print("Google sign-in for the live app.")
+    print("In the Google Cloud console -> Clients -> your Web client, under 'Authorised redirect URIs' add:")
+    print("  https://hobby-lifestyle.onrender.com/auth/google/callback")
+    print("and Save. Then copy the Client ID and Client secret from the same page.")
+    new: dict[str, str] = {}
+    for key, prompt, check in (
+        ("GOOGLE_CLIENT_ID", "Client ID (ends in .apps.googleusercontent.com).",
+         lambda v: v.endswith(".apps.googleusercontent.com")),
+        ("GOOGLE_CLIENT_SECRET", "Client secret.", lambda v: len(v) > 10),
+    ):
+        value = ask(key, prompt, have, check=check)
+        if value:
+            new[key] = value
+    if new:
+        check_model.save(new)
+        print(f"\nSaved {len(new)} value(s) to .env.")
+    final = {**have, **new}
+    if not (final.get("GOOGLE_CLIENT_ID") and final.get("GOOGLE_CLIENT_SECRET")):
+        print("Both the Client ID and the Client secret are needed. Run this again when you have them.")
+        return 1
+    copy_for_render(final, ("GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"))
+    return 0
 
 
 def main() -> int:
@@ -279,4 +309,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(google() if "--google" in sys.argv[1:] else main())
