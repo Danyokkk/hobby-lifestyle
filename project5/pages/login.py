@@ -8,6 +8,10 @@ from project5.components.icons import icon
 from project5.components.ui import button, error_text, field, language_switch, segmented, t
 from project5.state import AuthState
 
+# The policy pages live on GitHub Pages; Google's consent screen links to the same ones.
+PRIVACY_URL = "https://danyokkk.github.io/hobby-lifestyle/privacy.html"
+TERMS_URL = "https://danyokkk.github.io/hobby-lifestyle/terms.html"
+
 FEATURES = (
     ("CalendarDots", "A weekly plan that fits only your free time"),
     ("Fire", "A daily streak with weekly streak freezes"),
@@ -16,16 +20,19 @@ FEATURES = (
 
 
 def google_button():
+    # A normal link: Google sign-in leaves the app and comes back to /login.
     return rx.cond(
         AuthState.google_on,
-        rx.fragment(
-            rx.el.div(rx.el.span(t("or")), class_name="auth-or"),
-            # A normal link: Google sign-in leaves the app and comes back to /login.
-            rx.el.a(icon("GoogleLogo", 18, "bold"), t("Continue with Google"), href=AuthState.google_href,
-                    class_name="btn btn-block"),
-            rx.el.p(t("Google sign-in also connects Google Calendar, so your sessions sync both ways."),
-                    class_name="tiny muted", style={"text-align": "center"}),
-        ),
+        rx.el.a(icon("GoogleLogo", 18, "bold"), "Google", href=AuthState.google_href,
+                class_name="btn btn-block", title=t("Continue with Google")),
+    )
+
+
+def google_note():
+    return rx.cond(
+        AuthState.google_on,
+        rx.el.p(t("Google sign-in also connects Google Calendar, so your sessions sync both ways."),
+                class_name="tiny muted auth-note"),
     )
 
 
@@ -50,8 +57,7 @@ def login_form():
                size="block", type="submit"),
         on_submit=AuthState.submit,
         reset_on_submit=False,
-        class_name="stack",
-        style={"gap": "14px"},
+        class_name="stack auth-form",
         key=AuthState.mode,
     )
 
@@ -72,13 +78,27 @@ def login_page() -> rx.Component:
             segmented([("login", t("Log in")), ("signup", t("Sign up"))], AuthState.mode, AuthState.set_mode,
                       t("Log in or sign up")),
             login_form(),
-            google_button(),
             rx.el.div(rx.el.span(t("or")), class_name="auth-or"),
-            button(t("Try the demo"), icon_name="Play", size="block", on_click=AuthState.try_demo),
-            rx.el.p(t("The demo is a private copy with sample progress. Nothing to sign up for."),
-                    class_name="tiny muted", style={"text-align": "center"}),
-            language_switch(),
-            class_name="auth-card stack-lg",
+            rx.el.div(
+                google_button(),
+                rx.el.span(
+                    button(t("Try the demo"), icon_name="Play", size="block", on_click=AuthState.try_demo),
+                    title=t("The demo is a private copy with sample progress. Nothing to sign up for."),
+                    class_name="auth-demo",
+                ),
+                class_name="auth-alt",
+            ),
+            google_note(),
+            rx.el.div(
+                rx.el.div(language_switch(), class_name="auth-lang"),
+                rx.el.nav(
+                    rx.el.a(t("Privacy"), href=PRIVACY_URL, target="_blank", rel="noopener"),
+                    rx.el.a(t("Terms"), href=TERMS_URL, target="_blank", rel="noopener"),
+                    class_name="auth-legal tiny muted",
+                ),
+                class_name="auth-foot",
+            ),
+            class_name="auth-card",
         ),
         class_name="auth-page",
     )

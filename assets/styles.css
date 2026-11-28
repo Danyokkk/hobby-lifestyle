@@ -2494,14 +2494,25 @@ details p {
   box-shadow: none;
 }
 
+/* The sign-in screen is one fixed screen: it fits the window and never scrolls.
+   Only a window shorter than the card (a phone turned sideways) falls back to scrolling. */
 .auth-page {
-  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   align-content: center;
   justify-items: center;
-  gap: 28px;
-  padding: max(32px, env(safe-area-inset-top)) 16px max(32px, env(safe-area-inset-bottom));
+  gap: 16px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+
+@media (max-height: 470px) {
+  .auth-page {
+    height: auto;
+    min-height: 100dvh;
+    overflow: visible;
+  }
 }
 
 .auth-intro {
@@ -2510,11 +2521,11 @@ details p {
 }
 
 .auth-intro .brand {
-  padding: 0 0 18px;
+  padding: 0 0 12px;
 }
 
 .auth-intro h1 {
-  font-size: clamp(28px, 4vw, 40px);
+  font-size: clamp(24px, 4vw, 40px);
   line-height: 1.08;
   letter-spacing: -0.025em;
   margin: 0 0 18px;
@@ -2540,11 +2551,20 @@ details p {
   flex: none;
 }
 
+/* On a phone the card is what matters: the list of features would push it off screen */
+@media (max-width: 899px) {
+  .auth-features { display: none; }
+  .auth-intro h1 { margin-bottom: 0; }
+}
+
 .auth-card {
   width: 100%;
-  max-width: 420px;
-  padding: 24px;
-  border-radius: 24px;
+  max-width: 380px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+  border-radius: 22px;
   background: var(--glass-thick, var(--surface));
   border: 1px solid var(--glass-edge, var(--border));
   box-shadow: var(--shadow);
@@ -2558,6 +2578,102 @@ details p {
 
 .auth-card .segmented button {
   flex: 1;
+  height: 32px;
+}
+
+/* Tighter fields: label above, a slimmer box */
+.auth-form {
+  gap: 10px;
+}
+
+.auth-form .field {
+  gap: 4px;
+}
+
+.auth-form .label {
+  font-size: 13px;
+}
+
+.auth-form .input,
+.auth-card .btn {
+  height: 40px;
+}
+
+/* Google and the demo sit side by side under one "or" */
+.auth-alt {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 8px;
+}
+
+.auth-alt .btn {
+  padding: 0 14px;
+  white-space: nowrap;
+}
+
+.auth-alt:has(.auth-demo:only-child) {
+  grid-template-columns: 1fr;
+}
+
+.auth-demo {
+  display: block;
+}
+
+.auth-demo .btn {
+  display: flex;
+  width: 100%;
+}
+
+.auth-card .auth-note {
+  margin: 0;
+  text-align: center;
+  line-height: 1.35;
+}
+
+.auth-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.auth-lang {
+  flex: none;
+  width: 184px;
+}
+
+.auth-lang .segmented button {
+  height: 26px;
+  font-size: 13px;
+  padding: 0 6px;
+}
+
+.auth-lang .lang-option {
+  gap: 6px;
+}
+
+.auth-legal {
+  display: flex;
+  gap: 12px;
+}
+
+.auth-legal a {
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+/* Small phones: a little less padding and type so the whole card stays on screen */
+@media (max-width: 400px) {
+  .auth-page { gap: 12px; padding-top: max(12px, env(safe-area-inset-top)); padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .auth-intro h1 { font-size: 20px; }
+  .auth-intro .brand { padding-bottom: 8px; }
+  .auth-card { padding: 14px; gap: 10px; }
+  .auth-card .auth-note { font-size: 11px; }
+  .auth-lang { width: 148px; }
+  .auth-lang .segmented button { padding: 0 4px; }
+  .auth-lang .lang-option { gap: 4px; }
+  .auth-legal { gap: 10px; }
 }
 
 .auth-or {
@@ -2585,7 +2701,7 @@ a.btn-block {
 
 @media (min-width: 900px) {
   .auth-page {
-    grid-template-columns: minmax(0, 420px) minmax(0, 420px);
+    grid-template-columns: minmax(0, 420px) minmax(0, 380px);
     justify-content: center;
     align-items: center;
     gap: 72px;

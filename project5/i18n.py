@@ -654,6 +654,7 @@ UI_RU: dict[str, str] = {
     "This account uses Google sign-in.": "Этот аккаунт входит через Google.",
     "Too many tries. Wait 15 minutes and try again.": "Слишком много попыток. Подождите 15 минут и попробуйте снова.",
     "Try the demo": "Попробовать демо",
+    "Terms": "Условия",
     "Your account and everything in it was deleted.": "Аккаунт и всё, что в нём было, удалены.",
     "or": "или",
     "Enter a valid email address.": "Введите правильный адрес почты.",
