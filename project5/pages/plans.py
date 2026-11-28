@@ -20,7 +20,7 @@ PLANS = [
             "Move, skip and reschedule sessions",
             "Session reminders",
             "Points, streaks and the leaderboard for your hobby",
-            "Read and post in one hobby chatroom",
+            "Connect: friends, invites and a shared practice week",
         ],
     },
     {
@@ -33,7 +33,7 @@ PLANS = [
             "Hobby Assistant with voice",
             "Researcher picks fresh guides each week",
             "Connector matches you with practice partners",
-            "All chatrooms and all leaderboards",
+            "Two-way Google Calendar sync",
         ],
     },
 ]

@@ -1,4 +1,4 @@
-"""Accounts: passwords, sign-in sessions, saved progress, chat, Google sign-in."""
+"""Accounts: passwords, sign-in sessions, saved progress, Google sign-in."""
 
 import asyncio
 import datetime as dt
@@ -108,34 +108,35 @@ def test_demo_can_become_a_real_account():
     assert kept.id == demo.id and not kept.is_demo and kept.data["goal"]["hobby"] == "Guitar"
 
 
-def test_chat_is_saved_and_deleted_with_the_account():
-    from project5.state.community import seed_chat
-
-    seed_chat()
-    seed_chat()  # only once
-    sample = len(store.room_messages("guitar-beginner"))
-    assert sample > 0
-    user = store.create_user("Ann", "ann@example.org")
-    store.add_message("guitar-beginner", user.id, "Ann", "Hello")
-    newest = store.room_messages("guitar-beginner")[0]
-    assert newest["text"] == "Hello" and newest["author_id"] == user.id
-    store.delete_user(user.id)
-    assert len(store.room_messages("guitar-beginner")) == sample
+def test_deleting_an_account_removes_its_google_link_and_friends():
+    ann = store.create_user("Ann", "ann@example.org")
+    bob = store.create_user("Bob", "bob@example.org")
+    store.save_google(ann.id, "ann@gmail.com", "refresh-token")
+    store.make_friends(ann.id, bob.id)
+    store.delete_user(ann.id)
+    assert store.google_link(ann.id) is None
+    assert store.friend_rows(bob.id) == []
 
 
-def test_google_sign_in_reads_the_profile(monkeypatch):
+def test_google_sign_in_asks_for_the_calendar_and_reads_the_profile(monkeypatch):
     monkeypatch.setenv("GOOGLE_CLIENT_ID", "client")
     monkeypatch.setenv("GOOGLE_CLIENT_SECRET", "secret")
     assert auth.google_enabled()
-    start = auth.google_start("https://hobby.example.org")
-    state = start.split("state=")[1].split("&")[0]
+    state = store.new_oauth_state("login")
+    start = auth.google_start("https://hobby.example.org", state)
     assert "redirect_uri=https%3A%2F%2Fhobby.example.org%2Fauth%2Fgoogle%2Fcallback" in start
-    assert auth.take_state(state) and not auth.take_state(state)  # one use only
+    assert "calendar.app.created" in start and "calendar.freebusy" in start and "access_type=offline" in start
+    assert store.take_oauth_state(state) == ("login", "")
+    assert store.take_oauth_state(state) is None  # one use only
+
+    calendar_only = auth.google_start("https://hobby.example.org", "s", calendar_only=True, login_hint="a@b.co")
+    assert "profile" not in calendar_only.split("scope=")[1].split("&")[0] and "prompt=consent" in calendar_only
 
     def google(request: httpx.Request) -> httpx.Response:
         if request.url.path == "/token":
             assert b"client_secret=secret" in request.content
-            return httpx.Response(200, json={"access_token": "t"})
+            return httpx.Response(200, json={"access_token": "t", "refresh_token": "r",
+                                             "scope": "openid email " + " ".join(auth.CALENDAR_SCOPES)})
         assert request.headers["Authorization"] == "Bearer t"
         return httpx.Response(200, json={"sub": "123", "email": "ann@example.org", "email_verified": True})
 
@@ -143,7 +144,19 @@ def test_google_sign_in_reads_the_profile(monkeypatch):
         async with httpx.AsyncClient(transport=httpx.MockTransport(google)) as http:
             return await auth.google_profile("code", "https://hobby.example.org", http)
 
-    assert asyncio.run(run())["sub"] == "123"
+    info = asyncio.run(run())
+    assert info["sub"] == "123"
+    assert auth.calendar_granted(info["_tokens"]["scope"]) and info["_tokens"]["refresh_token"] == "r"
+    assert not auth.calendar_granted("openid email")  # the user unticked the calendar boxes
+
+
+def test_refresh_tokens_are_stored_encrypted():
+    user = store.create_user("Ann", "ann@example.org")
+    store.save_google(user.id, "ann@gmail.com", "1//refresh-token")
+    with store.connect() as db:
+        raw = db.execute("SELECT refresh_token FROM google WHERE user_id = ?", (user.id,)).fetchone()[0]
+    assert "refresh-token" not in raw
+    assert store.google_link(user.id).refresh_token == "1//refresh-token"
 
 
 def test_google_is_off_without_settings(monkeypatch):

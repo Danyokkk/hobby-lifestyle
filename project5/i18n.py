@@ -284,7 +284,7 @@ UI_RU: dict[str, str] = {
     "Say hi and share what you are practising this week.":
         "Поздоровайтесь и расскажите, что практикуете на этой неделе.",
     "Message the room": "Сообщение в чат", "Characters left": "Осталось символов",
-    "Requested": "Запрос отправлен", "Connect": "Связаться", "Nobody yet": "Пока никого",
+    "Requested": "Запрос отправлен", "Connect": "Люди", "Nobody yet": "Пока никого",
     "We will suggest people as they join.": "Мы предложим людей, когда они присоединятся.",
     "Others see your name, level and points, never your timetable.":
         "Другие видят имя, уровень и очки, но не ваше расписание.",
@@ -707,4 +707,134 @@ UI_RU: dict[str, str] = {
     "Add a catch-up session": "Добавить занятие, чтобы догнать",
 }
 
-RU: dict[str, str] = {**CONTENT_RU, **UI_RU}
+# Google Calendar sync, Connect, the guard, installing the app, the profile card.
+SYNC_RU: dict[str, str] = {
+    "A streak freeze saved your streak": "Заморозка сохранила вашу серию",
+    "Accept": "Принять",
+    "Access removed": "Доступ отозван",
+    "Add Hobby Lifestyle to your Home Screen": "Добавьте Hobby Lifestyle на экран «Домой»",
+    "Add a friend and you see each other's practice times, so you can keep each other going or practise together.":
+        "Добавьте друга: вы будете видеть время занятий друг друга, чтобы поддерживать друг друга или заниматься "
+        "вместе.",
+    "Add friend": "Добавить в друзья",
+    "Add more hobbies in your profile to find more people.": "Добавьте хобби в профиле, чтобы найти больше людей.",
+    "Add to Home Screen": "На экран «Домой»",
+    "Add to Home screen": "Добавить на главный экран",
+    "Avatar colour": "Цвет аватара",
+    "Calendar": "Календарь",
+    "Changes from Google Calendar": "Изменения из Google Календаря",
+    "Choose": "Выберите",
+    "Connect Google Calendar": "Подключить Google Календарь",
+    "Connect calendar": "Подключить календарь",
+    "Connect again": "Подключить снова",
+    "Connect matches you with people by these. Your plan is for the first one.":
+        "По ним «Люди» подбирают вам единомышленников. План составлен для первого.",
+    "Connect: friends, invites and a shared practice week": "«Люди»: друзья, приглашения и общая неделя занятий",
+    "Day streak": "Дней подряд",
+    "Decline": "Отклонить",
+    "Find people who share your hobbies, add them as friends and see when you both practise.":
+        "Находите людей с теми же хобби, добавляйте в друзья и смотрите, когда вы оба занимаетесь.",
+    "Friend": "Друг",
+    "Friend requests": "Заявки в друзья",
+    "Friends": "Друзья",
+    "Friends can see my practice times": "Друзья видят время моих занятий",
+    "Google Calendar access was removed. Connect it again.": "Доступ к Google Календарю отозван. Подключите его снова.",
+    "Google Calendar connected. Your sessions are on their way there.":
+        "Google Календарь подключён. Занятия уже переносятся туда.",
+    "Google Calendar did not connect. Please try again.": "Google Календарь не подключился. Попробуйте ещё раз.",
+    "Google Calendar is disconnected and the Hobby Lifestyle calendar was removed.":
+        "Google Календарь отключён, календарь Hobby Lifestyle удалён.",
+    "Google is not set up on this server yet.": "Вход через Google на этом сервере пока не настроен.",
+    "Google sign-in also connects Google Calendar, so your sessions sync both ways.":
+        "Вход через Google сразу подключает Google Календарь: занятия синхронизируются в обе стороны.",
+    "I can only help with your hobbies, your plan and this app. What are you practising this week?":
+        "Я помогаю только с хобби, вашим планом и этим приложением. Чем вы занимаетесь на этой неделе?",
+    "Install app": "Установить приложение",
+    "Install the app": "Установить приложение",
+    "Invite a friend": "Пригласить друга",
+    "Invite link copied. Send it to a friend.": "Ссылка скопирована. Отправьте её другу.",
+    "It opens full screen like an app, works offline and is one tap away.":
+        "Открывается на весь экран, как приложение, работает без сети и всегда под рукой.",
+    "Keep your progress first (Account), then add friends.":
+        "Сначала сохраните прогресс (Аккаунт), потом добавляйте друзей.",
+    "Keep your progress first (Account), then connect Google Calendar.":
+        "Сначала сохраните прогресс (Аккаунт), потом подключайте Google Календарь.",
+    "Keep your progress first (Account), then invite friends.":
+        "Сначала сохраните прогресс (Аккаунт), потом приглашайте друзей.",
+    "Menu": "Меню",
+    "Move or delete a session there and the plan follows.": "Перенесите или удалите занятие там, и план изменится.",
+    "Name, hobbies, level, points and streak. Also suggests you in Connect.":
+        "Имя, хобби, уровень, очки и серия. А ещё вас будут предлагать в разделе «Люди».",
+    "New here? Run setup: four quick steps and the planner knows when you are free.":
+        "Вы здесь впервые? Пройдите настройку: четыре коротких шага, и планировщик узнает, когда вы свободны.",
+    "Not now": "Не сейчас",
+    "On iOS 26 Share is in the ⋯ menu next to the address.": "В iOS 26 «Поделиться» находится в меню ⋯ рядом с адресом.",
+    "Only its own calendar, plus when you are busy (not what). Disconnect any time.":
+        "Только свой отдельный календарь и то, когда вы заняты (но не чем). Отключить можно в любой момент.",
+    "Open Connect": "Открыть «Люди»",
+    "Other calendar apps": "Другие календари",
+    "Others see your name, hobbies, level and points, never your timetable.":
+        "Другие видят ваше имя, хобби, уровень и очки, но не ваше расписание.",
+    "Plan shows your week. Tap a session to move or skip it. Connect Google Calendar once and your sessions "
+    "stay in sync both ways.":
+        "В «Плане» ваша неделя. Нажмите на занятие, чтобы перенести или пропустить его. Подключите Google Календарь "
+        "один раз, и занятия будут синхронизироваться в обе стороны.",
+    "Points": "Очки",
+    "Practise with me on Hobby Lifestyle": "Занимайся со мной в Hobby Lifestyle",
+    "Practise with people like you": "Занимайтесь вместе с единомышленниками",
+    "Ranked by the hobbies you share, then by level.": "Сначала по общим хобби, потом по уровню.",
+    "Read only. Apple Calendar or Outlook fetch your plan by themselves: sessions, reminders and a streak check-in "
+    "on rest days.":
+        "Только чтение. Apple Календарь или Outlook сами забирают ваш план: занятия, напоминания и отметку серии "
+        "в дни отдыха.",
+    "Ready": "Доступна",
+    "Remove friend": "Удалить из друзей",
+    "Removes your plan, progress, friends and the Google Calendar link for good.":
+        "Навсегда удаляет план, прогресс, друзей и связь с Google Календарём.",
+    "Rest day": "День отдыха",
+    "Same time": "В одно время",
+    "Sample profile": "Пример профиля",
+    "Send your link. When they open it and sign in, you are friends right away and see each other's practice week.":
+        "Отправьте ссылку. Когда друг откроет её и войдёт, вы сразу станете друзьями и увидите недели занятий "
+        "друг друга.",
+    "Session titles and times only. Never your free time or notes.":
+        "Только названия и время занятий. Свободное время и заметки не видны.",
+    "Share": "Поделиться",
+    "Share invite link": "Поделиться приглашением",
+    "Sorry, I cannot help with that. Ask me about your hobby or your plan.":
+        "Извините, с этим я не помогу. Спросите меня о вашем хобби или плане.",
+    "Subscribe in another calendar app": "Подписка в другом календаре",
+    "Synced at {time}": "Синхронизировано в {time}",
+    "Tap": "Нажмите",
+    "That person cannot be added.": "Этого человека нельзя добавить.",
+    "The calendar feed stopped updating. Remove it from your calendar app.":
+        "Календарь больше не обновляется. Удалите его из своего приложения календаря.",
+    "The goal text did not pass the safety check, so the built-in planner made the plan.":
+        "Текст цели не прошёл проверку безопасности, поэтому план составил встроенный планировщик.",
+    "This week with friends": "Эта неделя с друзьями",
+    "Two-way Google Calendar sync": "Двусторонняя синхронизация с Google Календарём",
+    "Two-way sync with the Hobby Lifestyle calendar in": "Двусторонняя синхронизация с календарём Hobby Lifestyle в",
+    "Use initials instead of the photo": "Показывать инициалы вместо фото",
+    "Used this week": "Уже использована на этой неделе",
+    "Waiting for an answer": "Ждёт ответа",
+    "Wants to practise with you": "Хочет заниматься с вами",
+    "Will retry in a minute": "Повтор через минуту",
+    "You": "Вы",
+    "You and {name} are friends now.": "Теперь вы с {name} друзья.",
+    "You both do": "Вы оба занимаетесь:",
+    "Your hobbies": "Ваши хобби",
+    "Your matches": "Подходящие люди",
+    "Your sessions go into a Hobby Lifestyle calendar in your Google account and stay in sync both ways. "
+    "Sessions also move out of the way when you are busy.":
+        "Занятия попадут в календарь Hobby Lifestyle в вашем аккаунте Google и будут синхронизироваться в обе "
+        "стороны. А если вы заняты, занятия сами сдвинутся.",
+    "Your shared week shows up here": "Здесь появится ваша общая неделя",
+    "added: {count}": "добавлено: {count}",
+    "at the top right": "вверху справа",
+    "in the toolbar": "на панели внизу",
+    "moved: {count}": "перенесено: {count}",
+    "next to the address": "рядом с адресом",
+    "removed: {count}": "удалено: {count}",
+}
+
+RU: dict[str, str] = {**CONTENT_RU, **UI_RU, **SYNC_RU}

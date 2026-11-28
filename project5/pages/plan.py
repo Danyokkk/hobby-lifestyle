@@ -228,7 +228,7 @@ def helpers():
                     PlanState.suggested_people,
                     lambda m: rx.el.p(m.name, " · ", m.city, class_name="small secondary"),
                 ),
-                link("/community", t("Open community"), class_name="btn btn-sm", style={"align-self": "flex-start"}),
+                link("/connect", t("Open Connect"), class_name="btn btn-sm", style={"align-self": "flex-start"}),
             ),
             class_name="list",
         ),

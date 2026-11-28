@@ -5,9 +5,8 @@ from __future__ import annotations
 import reflex as rx
 
 from project5.components.icons import icon
-from project5.components.ui import button, error_text, field, segmented, t
-from project5.i18n import LANGS
-from project5.state import AppState, AuthState
+from project5.components.ui import button, error_text, field, language_switch, segmented, t
+from project5.state import AuthState
 
 FEATURES = (
     ("CalendarDots", "A weekly plan that fits only your free time"),
@@ -22,8 +21,10 @@ def google_button():
         rx.fragment(
             rx.el.div(rx.el.span(t("or")), class_name="auth-or"),
             # A normal link: Google sign-in leaves the app and comes back to /login.
-            rx.el.a(icon("GoogleLogo", 18, "bold"), t("Continue with Google"), href="/auth/google",
+            rx.el.a(icon("GoogleLogo", 18, "bold"), t("Continue with Google"), href=AuthState.google_href,
                     class_name="btn btn-block"),
+            rx.el.p(t("Google sign-in also connects Google Calendar, so your sessions sync both ways."),
+                    class_name="tiny muted", style={"text-align": "center"}),
         ),
     )
 
@@ -76,7 +77,7 @@ def login_page() -> rx.Component:
             button(t("Try the demo"), icon_name="Play", size="block", on_click=AuthState.try_demo),
             rx.el.p(t("The demo is a private copy with sample progress. Nothing to sign up for."),
                     class_name="tiny muted", style={"text-align": "center"}),
-            segmented(list(LANGS), AppState.lang, AppState.set_lang, "Language"),
+            language_switch(),
             class_name="auth-card stack-lg",
         ),
         class_name="auth-page",

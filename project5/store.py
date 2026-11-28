@@ -1,10 +1,12 @@
-"""The database: accounts, sign-in sessions, saved progress, chat and research.
+"""The database: accounts, sign-in sessions, saved progress, Google Calendar
+links, friends and the research cache.
 
 One SQLite file, DATA_DIR/hobby.db (DATA_DIR defaults to ./data, /data in
 Docker), through Python's own sqlite3 module, so there is no database server
 to run. Each user's whole progress (profile, goal, plan, streak days, habits,
 calendar links) is one JSON document; the few fields the leaderboard needs
-are kept beside it as columns.
+are kept beside it as columns. Google refresh tokens are encrypted
+(project5/secret.py).
 """
 
 from __future__ import annotations
@@ -18,7 +20,8 @@ import sqlite3
 import time
 from collections.abc import Iterator
 
-from project5.models import ChatMessage, FreeSlot, Goal, Member, Milestone, Profile, Resource, Session
+from project5 import secret
+from project5.models import FreeSlot, Goal, Member, Milestone, Profile, Resource, Session
 from project5.rules import data_dir
 
 SESSION_DAYS = 30  # how long "stay signed in" lasts
@@ -48,15 +51,34 @@ CREATE TABLE IF NOT EXISTS handoffs (
     user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     expires REAL NOT NULL
 );
-CREATE TABLE IF NOT EXISTS messages (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    room_id TEXT NOT NULL,
-    author_id TEXT NOT NULL,
-    author TEXT NOT NULL,
-    text TEXT NOT NULL,
+CREATE TABLE IF NOT EXISTS oauth_states (
+    state_hash TEXT PRIMARY KEY,
+    purpose TEXT NOT NULL,
+    user_id TEXT NOT NULL DEFAULT '',
+    expires REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS google (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    email TEXT NOT NULL DEFAULT '',
+    refresh_token TEXT NOT NULL,
+    calendar_id TEXT NOT NULL DEFAULT '',
+    sync_token TEXT NOT NULL DEFAULT '',
+    pushed TEXT NOT NULL DEFAULT '{}',
+    connected REAL NOT NULL
+);
+CREATE TABLE IF NOT EXISTS friends (
+    a TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    b TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    status TEXT NOT NULL,
+    created REAL NOT NULL,
+    PRIMARY KEY (a, b)
+);
+CREATE TABLE IF NOT EXISTS invites (
+    code TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
     created REAL NOT NULL
 );
-CREATE INDEX IF NOT EXISTS messages_room ON messages(room_id, id);
+DROP TABLE IF EXISTS messages;
 CREATE TABLE IF NOT EXISTS research (
     key TEXT PRIMARY KEY,
     data TEXT NOT NULL,
@@ -172,9 +194,8 @@ def save_progress(user_id: str, data: dict, board: Member) -> None:
 
 
 def delete_user(user_id: str) -> None:
-    """Removes the account, its sessions and its chat messages."""
+    """Removes the account with its sessions, Google link, friends and invites."""
     with connect() as db:
-        db.execute("DELETE FROM messages WHERE author_id = ?", (user_id,))
         db.execute("DELETE FROM users WHERE id = ?", (user_id,))
 
 
@@ -183,7 +204,6 @@ def remove_old_demos() -> int:
     with connect() as db:
         old = [r["id"] for r in db.execute("SELECT id FROM users WHERE is_demo = 1 AND created < ?", (cutoff,))]
         for uid in old:
-            db.execute("DELETE FROM messages WHERE author_id = ?", (uid,))
             db.execute("DELETE FROM users WHERE id = ?", (uid,))
     return len(old)
 
@@ -250,31 +270,189 @@ def take_handoff(code: str) -> str:
     return row["user_id"] if row else ""
 
 
-# ---------- chat ----------
+# ---------- OAuth states (Google sign-in and calendar connect) ----------
 
-def seed_messages(messages: list[ChatMessage]) -> None:
-    """The sample conversations, written once into an empty database."""
+def new_oauth_state(purpose: str, user_id: str = "", seconds: int = 600) -> str:
+    """A one-time value sent to Google and checked when the user comes back.
+
+    Kept in the database (not in memory) so it works with several server workers."""
+    state = secrets.token_urlsafe(24)
     with connect() as db:
-        if db.execute("SELECT value FROM meta WHERE key = 'chat_seeded'").fetchone():
+        db.execute("DELETE FROM oauth_states WHERE expires < ?", (time.time(),))
+        db.execute("INSERT INTO oauth_states VALUES (?, ?, ?, ?)",
+                   (_hash(state), purpose, user_id, time.time() + seconds))
+    return state
+
+
+def take_oauth_state(state: str) -> tuple[str, str] | None:
+    """(purpose, user_id) for a state from new_oauth_state, once; None if unknown or expired."""
+    if not state:
+        return None
+    with connect() as db:
+        row = db.execute("SELECT purpose, user_id FROM oauth_states WHERE state_hash = ? AND expires > ?",
+                         (_hash(state), time.time())).fetchone()
+        db.execute("DELETE FROM oauth_states WHERE state_hash = ?", (_hash(state),))
+    return (row["purpose"], row["user_id"]) if row else None
+
+
+# ---------- Google Calendar link ----------
+
+@dataclasses.dataclass
+class GoogleLink:
+    user_id: str
+    email: str
+    refresh_token: str  # decrypted
+    calendar_id: str
+    sync_token: str
+    pushed: dict  # session id -> {"event": event id, "hash": content hash, "date": iso}
+
+
+def save_google(user_id: str, email: str, refresh_token: str) -> None:
+    """Connects (or reconnects) Google Calendar; keeps the calendar it already made."""
+    sealed = secret.seal(refresh_token)
+    with connect() as db:
+        db.execute(
+            "INSERT INTO google (user_id, email, refresh_token, connected) VALUES (?, ?, ?, ?) "
+            "ON CONFLICT(user_id) DO UPDATE SET email = excluded.email, refresh_token = excluded.refresh_token, "
+            "connected = excluded.connected",
+            (user_id, email, sealed, time.time()))
+
+
+def google_link(user_id: str) -> GoogleLink | None:
+    with connect() as db:
+        row = db.execute("SELECT * FROM google WHERE user_id = ?", (user_id,)).fetchone()
+    if row is None:
+        return None
+    token = secret.unseal(row["refresh_token"])
+    if not token:  # the encryption key changed: the link has to be made again
+        return None
+    try:
+        pushed = json.loads(row["pushed"])
+    except ValueError:
+        pushed = {}
+    return GoogleLink(row["user_id"], row["email"], token, row["calendar_id"], row["sync_token"],
+                      pushed if isinstance(pushed, dict) else {})
+
+
+def update_google(user_id: str, *, calendar_id: str | None = None, sync_token: str | None = None,
+                  pushed: dict | None = None) -> None:
+    sets, values = [], []
+    for column, value in (("calendar_id", calendar_id), ("sync_token", sync_token)):
+        if value is not None:
+            sets.append(f"{column} = ?")
+            values.append(value)
+    if pushed is not None:
+        sets.append("pushed = ?")
+        values.append(json.dumps(pushed))
+    if sets:
+        with connect() as db:
+            db.execute(f"UPDATE google SET {', '.join(sets)} WHERE user_id = ?", (*values, user_id))
+
+
+def remove_google(user_id: str) -> None:
+    with connect() as db:
+        db.execute("DELETE FROM google WHERE user_id = ?", (user_id,))
+
+
+def set_data_field(user_id: str, key: str, value) -> None:
+    """Changes one top-level field of a user's saved progress (e.g. the Google photo)."""
+    with connect() as db:
+        row = db.execute("SELECT data FROM users WHERE id = ?", (user_id,)).fetchone()
+        if row is None:
             return
-        now = time.time()
-        for n, m in enumerate(messages):
-            db.execute("INSERT INTO messages (room_id, author_id, author, text, created) VALUES (?, ?, ?, ?, ?)",
-                       (m.room_id, m.author_id, m.author, m.text, now - (len(messages) - n) * 3600))
-        db.execute("INSERT INTO meta VALUES ('chat_seeded', '1')")
+        try:
+            data = json.loads(row["data"])
+        except ValueError:
+            data = {}
+        data[key] = value
+        db.execute("UPDATE users SET data = ? WHERE id = ?", (json.dumps(data), user_id))
 
 
-def add_message(room_id: str, author_id: str, author: str, text: str) -> None:
+# ---------- friends and invites ----------
+
+def friend_rows(user_id: str) -> list[dict]:
+    """Every friendship and request this user is part of: {"other", "status", "incoming"}."""
     with connect() as db:
-        db.execute("INSERT INTO messages (room_id, author_id, author, text, created) VALUES (?, ?, ?, ?, ?)",
-                   (room_id, author_id, author, text, time.time()))
+        rows = db.execute("SELECT a, b, status FROM friends WHERE a = ? OR b = ?", (user_id, user_id)).fetchall()
+    return [{"other": r["b"] if r["a"] == user_id else r["a"], "status": r["status"],
+             "incoming": r["b"] == user_id} for r in rows]
 
 
-def room_messages(room_id: str, limit: int = 100) -> list[dict]:
-    """Newest first."""
+def request_friend(user_id: str, other: str) -> str:
+    """Sends a request; if the other person already asked, it becomes a friendship.
+
+    Returns the new status: "pending", "accepted", or "" when not possible."""
+    if not other or other == user_id:
+        return ""
     with connect() as db:
-        rows = db.execute("SELECT * FROM messages WHERE room_id = ? ORDER BY id DESC LIMIT ?", (room_id, limit))
-        return [dict(r) for r in rows]
+        if db.execute("SELECT 1 FROM users WHERE id = ? AND is_demo = 0", (other,)).fetchone() is None:
+            return ""
+        theirs = db.execute("SELECT status FROM friends WHERE a = ? AND b = ?", (other, user_id)).fetchone()
+        if theirs is not None:
+            db.execute("UPDATE friends SET status = 'accepted' WHERE a = ? AND b = ?", (other, user_id))
+            return "accepted"
+        db.execute("INSERT OR IGNORE INTO friends VALUES (?, ?, 'pending', ?)", (user_id, other, time.time()))
+        row = db.execute("SELECT status FROM friends WHERE a = ? AND b = ?", (user_id, other)).fetchone()
+    return row["status"]
+
+
+def accept_friend(user_id: str, other: str) -> bool:
+    with connect() as db:
+        cursor = db.execute("UPDATE friends SET status = 'accepted' WHERE a = ? AND b = ?", (other, user_id))
+    return cursor.rowcount > 0
+
+
+def remove_friend(user_id: str, other: str) -> None:
+    """Unfriends, declines a request or takes back one you sent."""
+    with connect() as db:
+        db.execute("DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)", (user_id, other, other, user_id))
+
+
+def make_friends(user_id: str, other: str) -> bool:
+    """Both people agreed (an invite link): straight to friends."""
+    if not other or other == user_id:
+        return False
+    with connect() as db:
+        db.execute("DELETE FROM friends WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)", (user_id, other, other, user_id))
+        db.execute("INSERT INTO friends VALUES (?, ?, 'accepted', ?)", (other, user_id, time.time()))
+    return True
+
+
+def invite_code(user_id: str) -> str:
+    """This user's invite code (made once, reused); anyone who opens the link becomes a friend."""
+    with connect() as db:
+        row = db.execute("SELECT code FROM invites WHERE user_id = ?", (user_id,)).fetchone()
+        if row is not None:
+            return row["code"]
+        code = secrets.token_urlsafe(9)
+        db.execute("INSERT INTO invites VALUES (?, ?, ?)", (code, user_id, time.time()))
+    return code
+
+
+def invite_owner(code: str) -> User | None:
+    with connect() as db:
+        row = db.execute("SELECT users.* FROM invites JOIN users ON users.id = invites.user_id "
+                         "WHERE invites.code = ? AND users.is_demo = 0", (code,)).fetchone()
+    return _user(row)
+
+
+def users_by_ids(ids: list[str]) -> list[User]:
+    if not ids:
+        return []
+    marks = ",".join("?" * len(ids))
+    with connect() as db:
+        return [u for u in (_user(r) for r in db.execute(f"SELECT * FROM users WHERE id IN ({marks})", ids)) if u]
+
+
+def board_row_of(user_id: str) -> Member | None:
+    """One person's public row (name, hobbies, level, points), as on the leaderboard."""
+    known = {f.name for f in dataclasses.fields(Member)}
+    with connect() as db:
+        row = db.execute("SELECT board FROM users WHERE id = ?", (user_id,)).fetchone()
+    try:
+        return Member(**{k: v for k, v in json.loads(row["board"]).items() if k in known}) if row else None
+    except (ValueError, TypeError):
+        return None
 
 
 # ---------- research cache ----------

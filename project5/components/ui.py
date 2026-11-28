@@ -132,6 +132,35 @@ def segmented(options: list[tuple[str, str]], current, on_select, label: str):
     )
 
 
+def flag(country: str) -> rx.Component:
+    """A small flag drawn in SVG (emoji flags do not show on Windows)."""
+    svg = rx.el.svg
+    if country == "ru":
+        shapes = [svg.rect(width="24", height="6", y="0", fill="#fff"),
+                  svg.rect(width="24", height="6", y="6", fill="#0039a6"),
+                  svg.rect(width="24", height="6", y="12", fill="#d52b1e")]
+    else:  # the United Kingdom
+        shapes = [svg.rect(width="24", height="18", fill="#012169"),
+                  svg.path(d="M0 0L24 18M24 0L0 18", stroke="#fff", stroke_width="3.6"),
+                  svg.path(d="M0 0L24 18M24 0L0 18", stroke="#c8102e", stroke_width="1.4"),
+                  svg.path(d="M12 0V18M0 9H24", stroke="#fff", stroke_width="6"),
+                  svg.path(d="M12 0V18M0 9H24", stroke="#c8102e", stroke_width="3.4")]
+    return rx.el.span(
+        svg(*shapes, view_box="0 0 24 18", width=20, height=15, preserve_aspect_ratio="none",
+            custom_attrs={"aria-hidden": "true", "focusable": "false"}),
+        class_name="flag",
+    )
+
+
+def language_switch():
+    """English / Русский with their flags."""
+    from project5.i18n import LANGS
+    from project5.state.app import AppState
+
+    return segmented([(code, rx.el.span(flag(code), name, class_name="lang-option")) for code, name in LANGS],
+                     AppState.lang, AppState.set_lang, "Language")
+
+
 def progress(percent, label: str):
     return rx.el.div(
         rx.el.div(style={"width": f"{percent}%"}),
@@ -160,8 +189,22 @@ def empty_state(icon_name: str, title: str, text: str, action=None):
     return rx.el.div(*children, class_name="empty")
 
 
-def avatar(initials, me=False):
-    return rx.el.span(initials, class_name=rx.cond(me, "avatar me", "avatar"))
+def avatar(initials, me=False, photo="", color="", size: str = ""):
+    """A round avatar: the Google photo when there is one, else initials on a colour.
+
+    `me`, `photo` and `color` may be plain values or state Vars."""
+    sized = f" avatar-{size}" if size else ""
+    me_class = rx.cond(me, " me", "") if isinstance(me, rx.Var) else (" me" if me else "")
+    color_class = rx.cond(color != "", f" c-{color}", "") if isinstance(color, rx.Var) else \
+        (f" c-{color}" if color else "")
+    initials_view = rx.el.span(initials, class_name=f"avatar{sized}{me_class}{color_class}",
+                               custom_attrs={"aria-hidden": "true"})
+    if isinstance(photo, rx.Var):
+        return rx.cond(photo != "", rx.el.img(src=photo, alt="", class_name=f"avatar photo{sized}",
+                                              referrer_policy="no-referrer", loading="lazy"), initials_view)
+    if photo:
+        return rx.el.img(src=photo, alt="", class_name=f"avatar photo{sized}", referrer_policy="no-referrer")
+    return initials_view
 
 
 def sheet(is_open, on_close, title, *children, label: str = ""):

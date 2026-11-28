@@ -1,6 +1,6 @@
 """AppState: the one place that owns the user's data.
 
-Feature states (Today, Plan, Community, ...) inherit from AppState, so they
+Feature states (Today, Plan, Connect, ...) inherit from AppState, so they
 can read and change this data directly. Each browser is signed into one
 account (a session cookie checked on the server); every change is saved to
 the database right away (project5/store.py), so progress survives restarts
@@ -13,14 +13,18 @@ from __future__ import annotations
 import copy
 import dataclasses
 import datetime as dt
+import json
 import logging
 import os
 import secrets
+import time
 
+import httpx
 import reflex as rx
 
+from project5 import auth, seed, store
 from project5 import rules as scoring
-from project5 import seed, store
+from project5.agents import google_calendar as gcal
 from project5.agents import habits, health, streak
 from project5.agents.adjust import fit_around_busy
 from project5.agents.calendar import (
@@ -34,12 +38,13 @@ from project5.agents.calendar import (
 )
 from project5.agents.planner import to_minutes
 from project5.i18n import DAYS_LONG, DAYS_SHORT, MONTHS_LONG, MONTHS_SHORT, RU, first_lower, plural, tr
-from project5.models import DAYS, ChatMessage, ChatRoom, Goal, Member, Milestone, Profile, Resource, Session
+from project5.models import DAYS, Goal, Member, Milestone, Profile, Resource, Session
 from project5.rules import Rules
 
 log = logging.getLogger(__name__)
 
 CALENDAR_SYNC_MINUTES = 15  # read the user's own calendar again after this long
+GOOGLE_PULL_SECONDS = 45  # look for changes made in Google Calendar this often while the app is open
 
 DEFAULT_HOBBY_TARGETS = {
     "Guitar": "Play 5 songs on guitar",
@@ -180,9 +185,21 @@ SECURE_COOKIE = os.getenv("PUBLIC_URL", "").strip().startswith("https://")
 
 
 def board_row(user_id: str, profile: Profile, goal: Goal, points: int, streak_days: int) -> Member:
-    """This user's public row on the leaderboard (never their plan or timetable)."""
+    """This user's public row on the leaderboard and in Connect (never their plan or timetable)."""
+    hobbies = [goal.hobby, *[h for h in profile.hobbies if h != goal.hobby]]
     return Member(user_id, profile.name, (profile.name[:2] or "ME").upper(), goal.hobby, goal.level, points,
-                  streak_days, profile.city, profile.show_on_leaderboard)
+                  streak_days, profile.city, profile.show_on_leaderboard, hobbies, profile.avatar_url,
+                  profile.avatar_color)
+
+
+def backend_url() -> str:
+    """Where the server's own routes (Google sign-in) are reached."""
+    return auth.public_url(rx.config.get_config().api_url)
+
+
+def frontend_url() -> str:
+    """Where people open the app (pages, invite links)."""
+    return auth.public_url(rx.config.get_config().deploy_url or "")
 
 
 class AppState(rx.State):
@@ -190,6 +207,7 @@ class AppState(rx.State):
     ready: bool = False
     today_iso: str = ""
     tz_offset: int = 0  # the browser's minutes behind UTC (JS getTimezoneOffset)
+    tz_name: str = ""  # the browser's time zone, e.g. "Europe/Kyiv" (Google Calendar events use it)
     origin: str = ""  # the address the browser opened, for the calendar feed link
     client_synced: bool = False
 
@@ -205,13 +223,14 @@ class AppState(rx.State):
     # Kept in the browser, so the choice survives a reload.
     lang: str = rx.LocalStorage("en", name="hl_lang", sync=True)
     tutorial_seen: str = rx.LocalStorage("", name="hl_tutorial_seen")
+    # A friend's invite link opened before signing in waits here until the sign-in is done.
+    invite: str = rx.LocalStorage("", name="hl_invite")
 
     # Saved with the account: what the assistant learned and both calendar links.
     habits_json: str = ""
     feed_token: str = ""
     feed_on: str = ""  # "1" once the Hobby Lifestyle calendar is added
     ical_url: str = ""  # the user's own calendar (secret iCal address)
-    requested: list[str] = []  # people you sent a connect request to
     tutorial_step: int = 0
     tutorial_open: bool = False
 
@@ -228,8 +247,6 @@ class AppState(rx.State):
     history_days: list[str] = []  # active days from earlier goals (keeps the streak across goals)
 
     members: list[Member] = []
-    rooms: list[ChatRoom] = []
-    messages: list[ChatMessage] = []
 
     earlier_points: int = 0
     goals_completed: int = 0
@@ -248,6 +265,17 @@ class AppState(rx.State):
     calendar_syncing: bool = False
     _quiet_sync: bool = False  # automatic syncs on page load fail without a pop-up
 
+    # Google Calendar (agents/google_calendar.py): two-way sync with the app's own calendar.
+    google_on: bool = False  # GOOGLE_CLIENT_ID / SECRET are set on the server
+    gcal_on: bool = False  # this account is connected
+    gcal_email: str = ""
+    gcal_state: str = ""  # "" | "syncing" | "ok" | "error" | "reconnect"
+    gcal_synced_at: float = 0.0
+    _gcal_dirty: bool = True  # the plan changed since the last push
+    _gcal_pulled: float = 0.0
+    _gcal_busy_at: float = 0.0
+    _avatar_seen: str = ""  # the last Google photo taken over (so "use initials" sticks)
+
     # ---------- loading ----------
 
     @rx.event
@@ -255,6 +283,9 @@ class AppState(rx.State):
         """Runs on every page: checks the sign-in, loads the account once, refreshes shared data."""
         self.rules = scoring.load()  # the admin may have changed them
         user = store.session_user(self.session_token)
+        params = self.router.page.params
+        if params.get("invite"):
+            self.invite = str(params["invite"])[:32]  # used once the visitor is signed in
         if user is None:  # signed out here or on another device, or the session expired
             if self.ready or self.session_token:
                 self._clear()
@@ -263,14 +294,22 @@ class AppState(rx.State):
             self._open_account(user, dt.date.today())
         else:
             self._refresh_shared()
+        notes = []
+        if self.invite:
+            notes.append(self._take_invite())
+        if params.get("calendar") == "connected" and self.gcal_on:
+            notes.append(rx.toast.success(self._t("Google Calendar connected. Your sessions are on their way there.")))
+        elif params.get("calendar") == "error":
+            notes.append(rx.toast.error(self._t("Google Calendar did not connect. Please try again.")))
         path = self.router.page.path
         if not self.goal.target and path not in SETUP_ROUTES:
             return rx.redirect("/onboarding" if not self.profile.free_slots else "/goal")
         # Ask the browser for its own date, time zone and address.
-        return rx.call_script(
-            "[new Date().toLocaleDateString('sv'), new Date().getTimezoneOffset(), window.location.origin]",
+        return [*[n for n in notes if n is not None], rx.call_script(
+            "[new Date().toLocaleDateString('sv'), new Date().getTimezoneOffset(), window.location.origin, "
+            "Intl.DateTimeFormat().resolvedOptions().timeZone || '']",
             callback=AppState.client_info,
-        )
+        )]
 
     @rx.event
     def client_info(self, info: list | None):
@@ -280,6 +319,9 @@ class AppState(rx.State):
         except (TypeError, ValueError, IndexError):
             return None
         self.tz_offset, self.origin = offset, origin
+        zone = str(info[3]) if len(info) > 3 else ""
+        if zone and gcal.zone(zone).key == zone:
+            self.tz_name = zone
         if not self.client_synced:
             self.client_synced = True
             self.today_iso = local.isoformat()  # a day starts at the user's own midnight
@@ -288,6 +330,8 @@ class AppState(rx.State):
         if not self.feed_token:
             self.feed_token = secrets.token_urlsafe(18)
         self._save()
+        if self.gcal_on:
+            return AppState.sync_google
         if self.ical_url and dt.datetime.now().timestamp() - self.calendar_synced_at > CALENDAR_SYNC_MINUTES * 60:
             self._quiet_sync = True
             return AppState.sync_calendar
@@ -324,7 +368,16 @@ class AppState(rx.State):
         self.feed_token = str(data.get("feed_token", ""))
         self.feed_on = str(data.get("feed_on", ""))
         self.ical_url = str(data.get("ical_url", ""))
-        self.requested = list(data.get("requested", []))
+        self.tz_name = str(data.get("tz", ""))
+        if data.get("avatar_url") and data.get("avatar_url") != data.get("avatar_seen"):
+            self.profile.avatar_url = str(data["avatar_url"])  # a new Google photo, set at sign-in
+        self._avatar_seen = str(data.get("avatar_url", ""))
+        if not self.profile.setup_done and self.profile.free_slots and self.goal.target and not user.is_demo:
+            self.profile.setup_done = True  # accounts from before this flag existed
+        self.google_on = auth.google_enabled()
+        link = store.google_link(user.id)
+        self.gcal_on, self.gcal_email = link is not None, link.email if link else ""
+        self.gcal_state, self._gcal_dirty, self._gcal_pulled, self._gcal_busy_at = "", True, 0.0, 0.0
         self.ready = True
         self._refresh_shared()
         if not self.tutorial_seen and self.goal.target:
@@ -339,22 +392,32 @@ class AppState(rx.State):
             "practice_days": self.practice_days, "history_days": self.history_days,
             "earlier_points": self.earlier_points, "goals_completed": self.goals_completed,
             "subscription": self.subscription, "habits": self.habits_json, "feed_token": self.feed_token,
-            "feed_on": self.feed_on, "ical_url": self.ical_url, "requested": self.requested,
+            "feed_on": self.feed_on, "ical_url": self.ical_url, "tz": self.tz_name,
+            "avatar_url": self._avatar_seen, "avatar_seen": self._avatar_seen,
         }
 
     def _save(self):
         """Saves the account and rewrites the live calendar; called after every change."""
         if not self._user_id:
             return
+        self._gcal_dirty = True  # Google Calendar catches up on the next tick
         self._publish_feed()
         row = board_row(self._user_id, self.profile, self.goal, self.points, self.streak) if self.goal.target \
             else Member(self._user_id, self.profile.name, "", "", "", 0, 0, "", False)
         store.save_progress(self._user_id, self._progress(), row)
 
     def _refresh_shared(self):
-        """The leaderboard and rooms: sample people plus everyone who signed up."""
+        """The leaderboard: sample people plus everyone who signed up."""
         self.members = [*seed.members(), *store.board_members(exclude=self._user_id)]
-        self.rooms = [r for r in seed.rooms() if r.hobby == self.goal.hobby]
+
+    def _take_invite(self):
+        """Opened a friend's invite link: you two are friends now."""
+        code, self.invite = self.invite, ""
+        owner = store.invite_owner(code)
+        if owner is None or owner.id == self._user_id or self.is_demo:
+            return None
+        store.make_friends(self._user_id, owner.id)
+        return rx.toast.success(self._t("You and {name} are friends now.").format(name=owner.name))
 
     @rx.event
     def set_account_open(self, value: bool):
@@ -366,8 +429,9 @@ class AppState(rx.State):
         while type(root) is not AppState:
             root = root.parent_state
         lang, seen = root.lang, root.tutorial_seen
+        invite = root.invite
         root.reset()  # also clears the session cookie
-        root.lang, root.tutorial_seen = lang, seen
+        root.lang, root.tutorial_seen, root.invite = lang, seen, invite
 
     @rx.event
     def sign_out(self):
@@ -375,14 +439,18 @@ class AppState(rx.State):
         self._clear()
         return rx.redirect("/login")
 
-    @rx.event
-    def delete_account(self):
-        if self._user_id:
-            if self.feed_token:
-                remove_feed(self.feed_token)
-            store.delete_user(self._user_id)
-        self._clear()
-        return [rx.redirect("/login"), rx.toast(self._t("Your account and everything in it was deleted."))]
+    @rx.event(background=True)
+    async def delete_account(self):
+        async with self:
+            user_id, feed = self._user_id, self.feed_token
+        if user_id:
+            await self._drop_google(user_id)
+            if feed:
+                remove_feed(feed)
+            store.delete_user(user_id)
+        async with self:
+            self._clear()
+        yield [rx.redirect("/login"), rx.toast(self._t("Your account and everything in it was deleted."))]
 
     # ---------- language ----------
 
@@ -481,6 +549,20 @@ class AppState(rx.State):
     @rx.var
     def frozen_recently(self) -> bool:
         return self._streak().frozen_recently
+
+    @rx.var
+    def flame_state(self) -> str:
+        """How the streak flame looks: "lit" once today counts, "frozen" the day after a
+        freeze saved the streak, otherwise "out" (grey, waiting for today's first thing)."""
+        info = self._streak()
+        if info.today_done:
+            return "lit"
+        return "frozen" if info.frozen_recently else "out"
+
+    @rx.var
+    def freeze_note(self) -> str:
+        return self._t("Yesterday was covered by a streak freeze. {left} left this week, refilled on Monday.").format(
+            left=self.freezes_left)
 
     @rx.var
     def streak_label(self) -> str:
@@ -852,6 +934,12 @@ class AppState(rx.State):
             self._save()
 
     @rx.event
+    def set_share_calendar(self, value: bool):
+        """Friends see this person's practice times in Connect (titles and times only)."""
+        self.profile.share_calendar = value
+        self._save()
+
+    @rx.event
     def choose_subscription(self, name: str):
         self.subscription = name
         self._save()
@@ -906,20 +994,6 @@ class AppState(rx.State):
     def feed_links(self) -> dict[str, str]:
         return subscribe_links(self.feed_url) if self.feed_url else {"google": "", "webcal": ""}
 
-    @rx.var
-    def feed_is_local(self) -> bool:
-        """Google fetches the feed from its own servers, so it cannot reach localhost."""
-        url = self.feed_url
-        return "://localhost" in url or "://127.0.0.1" in url or "://192.168." in url or "://10." in url
-
-    @rx.event
-    def add_calendar(self):
-        if not self.feed_token:
-            self.feed_token = secrets.token_urlsafe(18)
-        self.feed_on = "1"
-        self._save()
-        return rx.redirect(self.feed_links["google"], is_external=True)
-
     @rx.event
     def add_calendar_apple(self):
         if not self.feed_token:
@@ -943,7 +1017,7 @@ class AppState(rx.State):
         self.feed_on = ""
         self.feed_token = secrets.token_urlsafe(18)
         self._save()
-        return rx.toast(self._t("The Hobby Lifestyle calendar stopped updating. Remove it in Google Calendar."))
+        return rx.toast(self._t("The calendar feed stopped updating. Remove it from your calendar app."))
 
     @rx.event
     def export_calendar(self):
@@ -1024,6 +1098,15 @@ class AppState(rx.State):
     @rx.event(background=True)
     async def sync_calendar(self):
         async with self:
+            if self.gcal_on:  # busy times come from Google: read them again now
+                self._gcal_busy_at = 0.0
+                go_google = True
+            else:
+                go_google = False
+        if go_google:
+            yield AppState.sync_google
+            return
+        async with self:
             if self.calendar_syncing or not self.ical_url:
                 return
             self.calendar_syncing = True
@@ -1057,3 +1140,155 @@ class AppState(rx.State):
                         self._t("Calendar synced. Your plan already fits around it."))
         if toast is not None:
             yield toast
+
+    # ---------- Google Calendar, both ways (agents/google_calendar.py) ----------
+
+    @rx.var
+    def gcal_synced_label(self) -> str:
+        if not self.gcal_synced_at:
+            return ""
+        when = dt.datetime.fromtimestamp(self.gcal_synced_at, dt.UTC).replace(tzinfo=None) \
+            - dt.timedelta(minutes=self.tz_offset)
+        return self._t("Synced at {time}").format(time=when.strftime("%H:%M"))
+
+    @rx.event
+    def connect_google(self):
+        """For email accounts (and to reconnect): the same Google consent page, calendar only."""
+        if not auth.google_enabled():
+            return rx.toast.error(self._t("Google is not set up on this server yet."))
+        if self.is_demo:
+            return rx.toast(self._t("Keep your progress first (Account), then connect Google Calendar."))
+        state = store.new_oauth_state("calendar", self._user_id)
+        url = auth.google_start(backend_url(), state, calendar_only=True, login_hint=self.gcal_email or
+                                self.account_email)
+        return rx.call_script(f"window.location.assign({json.dumps(url)})")
+
+    @rx.event
+    def calendar_tick(self):
+        """Every few seconds while the app is open (assets/pwa.js): push changes, now and then pull."""
+        if not self.gcal_on or self.gcal_state in ("syncing", "reconnect"):
+            return None
+        if self._gcal_dirty or time.time() - self._gcal_pulled > GOOGLE_PULL_SECONDS:
+            return AppState.sync_google
+        return None
+
+    def _shown_title(self, session: Session) -> str:
+        return to_view(session, parse_day(self.today_iso), self.lang, self.rules).title
+
+    def _wanted(self) -> dict[str, gcal.Wanted]:
+        """Every session from a week ago on, as the Google event it should be."""
+        today = parse_day(self.today_iso)
+        since = (today - dt.timedelta(days=gcal.PUSH_DAYS_BACK)).isoformat()
+        link = store.google_link(self._user_id)
+        pushed = link.pushed if link else {}
+        tz, done = self.tz_name or "UTC", self._t("Done")
+        out = {}
+        for s in self.sessions:
+            if s.status == "skipped" or s.date < since:
+                continue
+            view = to_view(s, today, self.lang, self.rules)
+            details = "\n".join(part for part in (view.detail, view.resource) if part)
+            event = pushed.get(s.id, {}).get("event") or gcal.event_id(self._user_id, s.id)
+            out[s.id] = gcal.Wanted(gcal.event_body(s, view.title, details, tz, done), s.date, event)
+        return out
+
+    def _week_of(self, date: str) -> int:
+        if not self.goal.start_date:
+            return 1
+        return max(1, (dt.date.fromisoformat(date) - dt.date.fromisoformat(self.goal.start_date)).days // 7 + 1)
+
+    @rx.event(background=True)
+    async def sync_google(self):
+        """One round: read what changed in Google, apply it, then send the plan's changes."""
+        async with self:
+            if not self.gcal_on or self.gcal_state == "syncing" or not self._user_id:
+                return
+            self.gcal_state = "syncing"
+            user_id, tz, today = self._user_id, self.tz_name or "UTC", parse_day(self.today_iso)
+            want_busy = time.time() - self._gcal_busy_at > CALENDAR_SYNC_MINUTES * 60
+        link = store.google_link(user_id)
+        notes, busy, error, toast = [], None, None, None
+        try:
+            if link is None:
+                raise gcal.Revoked("not connected")
+            async with httpx.AsyncClient(timeout=20) as http:
+                token = await gcal.access_token(user_id, link.refresh_token, http)
+                calendar_id, made = await gcal.ensure_calendar(http, token, link.calendar_id, tz)
+                pushed, sync_token = ({}, "") if made else (link.pushed, link.sync_token)
+                changes, sync_token = await gcal.pull(http, token, calendar_id, sync_token, tz)
+                if want_busy:
+                    busy = await gcal.busy(http, token, today, 28, tz)
+                async with self:
+                    notes, pushed = gcal.apply_changes(
+                        self.sessions, changes, pushed, shown_title=self._shown_title, done_label=self._t("Done"),
+                        week_of=self._week_of)
+                    if busy is not None:
+                        self.busy = {d: [[a, b] for a, b in v] for d, v in busy.items()}
+                        self._gcal_busy_at = time.time()
+                        moved = fit_around_busy(self.profile, self.sessions, busy, today, self._habit_events())
+                        notes += ["busy"] * len(moved)
+                    self.sessions = list(self.sessions)
+                    if notes:
+                        self._save()
+                    store.update_google(user_id, calendar_id=calendar_id, sync_token=sync_token, pushed=pushed)
+                    wanted, self._gcal_dirty = self._wanted(), False
+                    since = (today - dt.timedelta(days=gcal.PUSH_DAYS_BACK)).isoformat()
+                pushed, _ = await gcal.push(http, token, calendar_id, wanted, pushed, since)
+                store.update_google(user_id, pushed=pushed)
+        except gcal.Revoked:
+            error = "reconnect"
+        except (gcal.CalendarError, httpx.HTTPError, KeyError, ValueError) as exc:
+            log.warning("Google Calendar sync error: %r", exc)
+            error = "error"
+        async with self:
+            self._gcal_pulled = time.time()
+            if error:
+                self.gcal_state = error
+                if error == "reconnect":
+                    gcal.forget_token(user_id)
+                    toast = rx.toast.error(self._t("Google Calendar access was removed. Connect it again."))
+            else:
+                self.gcal_state, self.gcal_synced_at = "ok", time.time()
+                toast = self._sync_toast(notes)
+        if toast is not None:
+            yield toast
+
+    def _sync_toast(self, notes: list[str]):
+        counts = {kind: notes.count(kind) for kind in ("moved", "skipped", "added", "busy")}
+        parts = []
+        if counts["moved"]:
+            parts.append(self._t("moved: {count}").format(count=counts["moved"]))
+        if counts["skipped"]:
+            parts.append(self._t("removed: {count}").format(count=counts["skipped"]))
+        if counts["added"]:
+            parts.append(self._t("added: {count}").format(count=counts["added"]))
+        if parts:
+            return rx.toast(self._t("Changes from Google Calendar") + ": " + ", ".join(parts))
+        if counts["busy"]:
+            return rx.toast(self._t("Your calendar changed, so sessions moved to free times: {count}.").format(
+                count=counts["busy"]))
+        return None
+
+    async def _drop_google(self, user_id: str):
+        """Deletes the app's calendar in Google and gives the access back (best effort)."""
+        link = store.google_link(user_id)
+        store.remove_google(user_id)
+        gcal.forget_token(user_id)
+        if link is None:
+            return
+        try:
+            async with httpx.AsyncClient(timeout=15) as http:
+                token = await gcal.access_token(user_id, link.refresh_token, http)
+                await gcal.delete_calendar(http, token, link.calendar_id)
+        except (gcal.CalendarError, httpx.HTTPError) as exc:
+            log.info("Google Calendar cleanup skipped: %r", exc)
+        await auth.revoke(link.refresh_token)
+
+    @rx.event(background=True)
+    async def disconnect_google(self):
+        async with self:
+            user_id = self._user_id
+            self.gcal_on, self.gcal_state, self.gcal_email = False, "", ""
+        await self._drop_google(user_id)
+        async with self:
+            yield rx.toast(self._t("Google Calendar is disconnected and the Hobby Lifestyle calendar was removed."))

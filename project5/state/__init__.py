@@ -5,7 +5,7 @@ from project5.state.admin import AdminState
 from project5.state.app import AppState
 from project5.state.assistant import AssistantState
 from project5.state.auth import AuthState
-from project5.state.community import CommunityState
+from project5.state.connect import ConnectState
 from project5.state.goal import GoalState
 from project5.state.plan import PlanState
 from project5.state.profile import ProfileState
@@ -16,7 +16,7 @@ __all__ = [
     "AppState",
     "AssistantState",
     "AuthState",
-    "CommunityState",
+    "ConnectState",
     "GoalState",
     "PlanState",
     "ProfileState",

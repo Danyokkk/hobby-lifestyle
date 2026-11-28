@@ -2640,3 +2640,820 @@ a.btn-block {
   .profile-pill .pill-name { display: none; }
   .profile-pill { padding: 0 3px !important; }
 }
+
+/* =====================================================================
+   Release polish: avatars, logo, flags, flame, freeze, profile card,
+   Connect, Google Calendar card, "Add to Home Screen"
+   Motion follows one rule: things enter fast and settle softly
+   (--spring for pop, --ease for slides); nothing loops unless it is
+   alive (a lit flame), and prefers-reduced-motion stops all of it.
+   ===================================================================== */
+
+:root {
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --flame-1: #ff5a1f;
+  --flame-2: #ff9a1f;
+  --flame-3: #ffd65a;
+  --c-ember: #e2622c;
+  --c-ocean: #2f7fd8;
+  --c-forest: #2e9a62;
+  --c-grape: #7b5bd6;
+  --c-rose: #d64b7d;
+  --c-sand: #b98a3e;
+}
+
+/* ---------- avatars ---------- */
+
+.avatar.photo {
+  object-fit: cover;
+  background: var(--surface-2);
+}
+
+.avatar[class*=" c-"] {
+  color: #fff;
+}
+
+.avatar.c-ember { background: var(--c-ember); }
+.avatar.c-ocean { background: var(--c-ocean); }
+.avatar.c-forest { background: var(--c-forest); }
+.avatar.c-grape { background: var(--c-grape); }
+.avatar.c-rose { background: var(--c-rose); }
+.avatar.c-sand { background: var(--c-sand); }
+
+.avatar-xs { width: 22px; height: 22px; font-size: 9px; }
+.avatar-sm { width: 30px; height: 30px; font-size: 11px; }
+.avatar-md { width: 44px; height: 44px; font-size: 15px; }
+.avatar-lg { width: 48px; height: 48px; font-size: 16px; }
+.avatar-xl { width: 76px; height: 76px; font-size: 26px; letter-spacing: -0.02em; }
+
+/* The signed-in person at the bottom of the sidebar */
+.side-user {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  margin-top: 4px;
+  padding-top: 10px;
+  padding-bottom: 10px;
+  border-top: 1px solid var(--glass-line, var(--border));
+  border-radius: 0 0 var(--r-control, 12px) var(--r-control, 12px);
+}
+
+.side-user-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.side-user-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* ---------- the logo: rings draw in, the dart lands ---------- */
+
+a.brand {
+  color: inherit;
+  text-decoration: none;
+}
+
+.brand-mark svg {
+  overflow: visible;
+}
+
+.brand-mark .ring,
+.brand-mark .dart {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.brand-mark .bull {
+  fill: var(--accent);
+}
+
+.brand-mark .r1 { stroke-dasharray: 57; animation: draw 700ms var(--ease) both; }
+.brand-mark .r2 { stroke-dasharray: 32; animation: draw 600ms var(--ease) 120ms both; }
+.brand-mark .bull { transform-origin: 12px 12px; animation: bull 420ms var(--spring) 520ms both; }
+.brand-mark .dart { stroke-dasharray: 18; animation: dart 460ms cubic-bezier(0.2, 0.9, 0.2, 1) 640ms both; }
+
+.brand:hover .brand-mark .dart {
+  animation: dart 460ms cubic-bezier(0.2, 0.9, 0.2, 1) both;
+}
+
+@keyframes draw {
+  from { stroke-dashoffset: 57; opacity: 0.2; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes bull {
+  from { transform: scale(0); }
+  to { transform: scale(1); }
+}
+
+@keyframes dart {
+  0% { transform: translate(7px, -7px); opacity: 0; }
+  70% { transform: translate(-1px, 1px); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+
+/* ---------- language flags ---------- */
+
+.lang-option {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.flag {
+  display: inline-flex;
+  overflow: hidden;
+  border-radius: 3px;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.12);
+  flex-shrink: 0;
+}
+
+/* ---------- the flame ---------- */
+
+.flame {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  line-height: 0;
+}
+
+.flame svg path {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+  transition: fill 400ms var(--ease);
+}
+
+/* Out: today is still open. Grey and still, no glow. */
+.flame-outer { fill: #a1a1aa; }
+.flame-mid { fill: #c4c4cc; }
+.flame-core { fill: #e4e4e7; }
+
+@media (prefers-color-scheme: dark) {
+  .flame-outer { fill: #71717a; }
+  .flame-mid { fill: #8f8f99; }
+  .flame-core { fill: #b4b4bd; }
+}
+
+/* Lit: three tongues that flicker out of step, like a real flame */
+.flame.is-lit .flame-outer { fill: var(--flame-1); animation: lick-a 1.6s ease-in-out infinite; }
+.flame.is-lit .flame-mid { fill: var(--flame-2); animation: lick-b 1.25s ease-in-out infinite; }
+.flame.is-lit .flame-core { fill: var(--flame-3); animation: lick-c 0.95s ease-in-out infinite; }
+
+/* Frozen: a streak freeze saved yesterday */
+.flame.is-frozen .flame-outer { fill: #5aa9f5; }
+.flame.is-frozen .flame-mid { fill: #9fd0ff; }
+.flame.is-frozen .flame-core { fill: #e8f4ff; }
+
+@keyframes lick-a {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  30% { transform: scale(0.97, 1.04) skewX(-2deg); }
+  60% { transform: scale(1.02, 0.97) skewX(2deg); }
+}
+
+@keyframes lick-b {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  40% { transform: scale(1.04, 0.95) skewX(3deg); }
+  70% { transform: scale(0.96, 1.06) skewX(-3deg); }
+}
+
+@keyframes lick-c {
+  0%, 100% { transform: scale(1, 1); }
+  50% { transform: scale(0.9, 1.1); }
+}
+
+/* The small flame in the top bar */
+.streak-pill .flame svg {
+  width: 18px;
+  height: 22px;
+}
+
+.streak-risk .streak-pill .flame:not(.is-lit) .flame-outer { fill: var(--ice); }
+
+/* The big flame in the streak pop-up */
+.streak-hero {
+  position: relative;
+  isolation: isolate;
+}
+
+.hero-glow {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  opacity: 0;
+  transition: opacity 400ms var(--ease);
+}
+
+.streak-hero.is-lit .hero-glow {
+  opacity: 1;
+  background: radial-gradient(closest-side, rgba(255, 122, 40, 0.35), transparent);
+  animation: glow 2.4s ease-in-out infinite;
+}
+
+.streak-hero.is-frozen .hero-glow {
+  opacity: 1;
+  background: radial-gradient(closest-side, rgba(90, 169, 245, 0.3), transparent);
+}
+
+.hero-fire {
+  filter: none;
+  animation: hero-in 520ms var(--spring) both;
+}
+
+.streak-hero.is-lit .hero-fire {
+  filter: drop-shadow(0 10px 22px rgba(255, 90, 31, 0.35));
+}
+
+.streak-hero.is-out .hero-label {
+  color: var(--text-2);
+}
+
+.streak-hero.is-frozen .hero-label {
+  color: var(--ice);
+}
+
+.hero-count {
+  animation: count-in 480ms var(--spring) 120ms both;
+}
+
+@keyframes hero-in {
+  from { transform: scale(0.6) translateY(10px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes count-in {
+  from { transform: translateY(12px) scale(0.9); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@keyframes glow {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+/* Embers float up from a lit flame; frost crystals ring a frozen one */
+.ember,
+.frost {
+  position: absolute;
+  display: none;
+  pointer-events: none;
+}
+
+.flame.is-lit .ember {
+  display: block;
+  bottom: 30%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--flame-2);
+  animation: ember 2.2s ease-out infinite;
+}
+
+.ember.e1 { left: 30%; animation-delay: 0.2s; }
+.ember.e2 { left: 58%; animation-delay: 0.9s; }
+.ember.e3 { left: 44%; animation-delay: 1.5s; width: 4px; height: 4px; }
+.ember.e4 { left: 66%; animation-delay: 1.9s; width: 3px; height: 3px; }
+
+@keyframes ember {
+  0% { transform: translate(0, 0) scale(1); opacity: 0; }
+  15% { opacity: 1; }
+  100% { transform: translate(-6px, -70px) scale(0.3); opacity: 0; }
+}
+
+.flame.is-frozen .frost {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: #cfe8ff;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%);
+  animation: frost-in 700ms var(--spring) both;
+}
+
+.frost.f1 { top: 8%; left: 6%; animation-delay: 0.15s; }
+.frost.f2 { top: 2%; right: 12%; animation-delay: 0.3s; width: 10px; height: 10px; }
+.frost.f3 { top: 46%; left: -6%; animation-delay: 0.45s; }
+.frost.f4 { top: 52%; right: -4%; animation-delay: 0.6s; width: 11px; height: 11px; }
+.frost.f5 { bottom: 4%; left: 12%; animation-delay: 0.75s; width: 6px; height: 6px; }
+.frost.f6 { bottom: 10%; right: 8%; animation-delay: 0.9s; width: 7px; height: 7px; }
+
+@keyframes frost-in {
+  from { transform: scale(0) rotate(-90deg); opacity: 0; }
+  to { transform: scale(1) rotate(0); opacity: 1; }
+}
+
+/* "A streak freeze saved your streak": the snowflake spins in and the card frosts over */
+.freeze-used {
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--r-card);
+  background: linear-gradient(135deg, var(--ice-soft), transparent 70%), var(--glass, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--ice) 35%, transparent);
+  animation: frost-card 600ms var(--ease) 200ms both;
+}
+
+.freeze-badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--ice);
+  color: #fff;
+  animation: freeze-spin 900ms var(--spring) 350ms both;
+}
+
+@keyframes frost-card {
+  from { opacity: 0; transform: translateY(8px); filter: blur(3px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+
+@keyframes freeze-spin {
+  from { transform: rotate(-180deg) scale(0.2); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+.ice.used {
+  opacity: 0.45;
+  filter: grayscale(0.6);
+}
+
+/* The week row pops in day by day */
+.streak-sheet .wk-dot {
+  animation: dot-in 380ms var(--spring) both;
+  animation-delay: calc(240ms + var(--i, 0) * 45ms);
+}
+
+@keyframes dot-in {
+  from { transform: scale(0.4); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+/* ---------- the celebration: burst, sparks, flame, number ---------- */
+
+.sparks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.spark {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--flame-2);
+  opacity: 0;
+  animation: spark 700ms cubic-bezier(0.1, 0.8, 0.3, 1) 260ms both;
+}
+
+.spark.s1 { --dx: 0px; --dy: -110px; }
+.spark.s2 { --dx: 78px; --dy: -78px; background: var(--flame-3); }
+.spark.s3 { --dx: 110px; --dy: 0px; }
+.spark.s4 { --dx: 78px; --dy: 78px; background: var(--flame-1); }
+.spark.s5 { --dx: 0px; --dy: 110px; background: var(--flame-3); }
+.spark.s6 { --dx: -78px; --dy: 78px; }
+.spark.s7 { --dx: -110px; --dy: 0px; background: var(--flame-1); }
+.spark.s8 { --dx: -78px; --dy: -78px; background: var(--flame-3); }
+
+@keyframes spark {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.2); opacity: 0; }
+}
+
+.celebrate-card > .streak-card .wk-dot {
+  animation: dot-in 380ms var(--spring) both;
+  animation-delay: calc(1050ms + var(--i, 0) * 50ms);
+}
+
+/* ---------- "Run setup" glows until it has been done once ---------- */
+
+.setup-glow {
+  position: relative;
+  animation: setup-glow 2.4s ease-in-out infinite;
+}
+
+@keyframes setup-glow {
+  0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
+  50% { box-shadow: 0 0 0 8px color-mix(in srgb, var(--accent) 0%, transparent), 0 0 24px -2px var(--accent); }
+}
+
+.setup-hint {
+  color: var(--accent);
+}
+
+/* ---------- profile card ---------- */
+
+.profile-hero {
+  gap: 18px;
+}
+
+.profile-hero-top {
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.profile-id {
+  gap: 16px;
+  align-items: center;
+  min-width: 0;
+}
+
+.profile-id h1 {
+  margin: 0;
+}
+
+.swatches {
+  gap: 6px;
+}
+
+.swatch {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 2px solid transparent;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 160ms var(--spring);
+}
+
+.swatch.c-ember { background: var(--c-ember); }
+.swatch.c-ocean { background: var(--c-ocean); }
+.swatch.c-forest { background: var(--c-forest); }
+.swatch.c-grape { background: var(--c-grape); }
+.swatch.c-rose { background: var(--c-rose); }
+.swatch.c-sand { background: var(--c-sand); }
+
+.swatch[aria-pressed="true"] {
+  box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text);
+}
+
+.swatch:active {
+  transform: scale(0.88);
+}
+
+.hero-stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.hero-stat {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--fill, var(--surface-2));
+}
+
+.hero-stat-icon {
+  color: var(--text-2);
+}
+
+.hero-stat-icon.is-fire {
+  color: var(--accent);
+}
+
+.hero-stat-num {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 560px) {
+  .hero-stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .profile-hero-top {
+    flex-direction: column;
+  }
+}
+
+/* ---------- Connect ---------- */
+
+.match-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+}
+
+.person-card {
+  gap: 10px;
+}
+
+.chip-mini {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 9px;
+  border-radius: var(--r-pill);
+  background: var(--fill, var(--surface-2));
+  color: var(--text-2);
+  font-size: 12px;
+}
+
+.chip-mini.match {
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.shared-week {
+  display: grid;
+  gap: 2px;
+  padding: 6px 14px;
+}
+
+.shared-day {
+  display: grid;
+  grid-template-columns: 84px 1fr;
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--glass-line, var(--border));
+}
+
+.shared-day:last-child {
+  border-bottom: 0;
+}
+
+.shared-day-label {
+  font-size: 13px;
+  color: var(--text-2);
+  padding-top: 2px;
+}
+
+.shared-day-label.today {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.shared-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.shared-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+}
+
+@media (max-width: 480px) {
+  .shared-day {
+    grid-template-columns: 1fr;
+    gap: 6px;
+  }
+}
+
+/* ---------- Google Calendar card ---------- */
+
+.tag-warn {
+  color: #b45309;
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .tag-warn {
+    color: #fbbf24;
+  }
+}
+
+.spin-icon svg {
+  animation: spin 1s linear infinite;
+}
+
+.calendar-more > summary {
+  padding: 4px 0;
+}
+
+/* ---------- "Add to Home Screen" (components/install.py, assets/pwa.js) ---------- */
+
+.install,
+.install .only-ios,
+.install .only-ios-other,
+.install .only-android,
+.install .only-android-native {
+  display: none;
+}
+
+html[data-install] .install {
+  display: block;
+}
+
+html[data-install="ios"] .install .only-ios,
+html[data-install="ios-other"] .install .only-ios-other,
+html[data-install="android"] .install .only-android,
+html[data-install="android-native"] .install .only-android-native {
+  display: revert;
+}
+
+html[data-install="ios"] .install .install-pointer.only-ios {
+  display: inline-flex;
+}
+
+.install-card {
+  position: fixed;
+  z-index: 45;
+  inset: auto 12px calc(84px + env(safe-area-inset-bottom)) 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 20px 16px;
+  border-radius: 28px;
+  background: var(--surface-solid);
+  box-shadow: var(--shadow);
+  text-align: center;
+  animation: rise 420ms var(--ease) both;
+}
+
+.install .overlay {
+  z-index: 44;
+}
+
+.install-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+}
+
+.install-phone {
+  position: relative;
+  width: 148px;
+  height: 120px;
+  padding: 26px 16px 0;
+  border: 6px solid var(--border);
+  border-bottom: 0;
+  border-radius: 30px 30px 0 0;
+  overflow: hidden;
+}
+
+.install-notch {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  width: 44px;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--border);
+  transform: translateX(-50%);
+}
+
+.install-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.install-tile {
+  aspect-ratio: 1;
+  border-radius: 8px;
+  background: var(--fill, var(--surface-2));
+}
+
+.install-tile.app {
+  z-index: 1;
+  overflow: hidden;
+  background: none;
+  transform: scale(1.5);
+  box-shadow: 0 8px 18px -6px rgba(0, 0, 0, 0.35);
+  border-radius: 9px;
+  animation: app-drop 700ms var(--spring) 300ms both;
+}
+
+.install-tile.app img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+@keyframes app-drop {
+  from { transform: translateY(-40px) scale(0.6); opacity: 0; }
+  to { transform: scale(1.5); opacity: 1; }
+}
+
+.install-card h2 {
+  font-size: 19px;
+  margin: 0;
+}
+
+.install-steps {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.install-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 15px;
+}
+
+.install-n {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--fill, var(--surface-2));
+  font-weight: 600;
+  font-size: 13px;
+}
+
+.install-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ice);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+/* The bubble pointing at Safari's Share button */
+.install-pointer {
+  position: fixed;
+  z-index: 46;
+  left: 50%;
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  align-items: center;
+  gap: 6px;
+  padding: 10px 16px;
+  border-radius: var(--r-pill);
+  background: var(--ice);
+  color: #fff;
+  font-weight: 600;
+  transform: translateX(-50%);
+  animation: bob 1.6s ease-in-out 900ms infinite;
+}
+
+.install-pointer::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  border: 8px solid transparent;
+  border-top-color: var(--ice);
+  border-bottom: 0;
+  transform: translateX(-50%);
+}
+
+@keyframes bob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, 6px); }
+}
+
+@media (min-width: 720px) {
+  .install-card {
+    inset: auto auto 50% 50%;
+    width: 400px;
+    transform: translate(-50%, 50%);
+    animation: pop 260ms var(--ease) both;
+  }
+}
+
+/* ---------- reduced motion: everything above holds still ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .flame svg path,
+  .hero-glow,
+  .ember,
+  .setup-glow,
+  .install-pointer,
+  .brand-mark * {
+    animation: none !important;
+  }
+
+  .ember {
+    display: none !important;
+  }
+}

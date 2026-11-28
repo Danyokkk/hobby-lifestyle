@@ -112,13 +112,17 @@ can apply them with the `fix_plan_problem(kind)` tool.
 | `start_session(user_id) -> token`, `session_user(token)`, `end_session(token)` | sign-in sessions; only the token's SHA-256 is stored |
 | `new_handoff(user_id) -> code`, `take_handoff(code) -> user_id` | one-time codes that finish Google sign-in |
 | `board_members(exclude)` | leaderboard rows of real accounts |
-| `add_message`, `room_messages` | chat |
+| `new_oauth_state(purpose, user_id) -> state`, `take_oauth_state(state)` | one-time OAuth states (`login` or `calendar`) |
+| `save_google`, `google_link`, `update_google`, `remove_google` | the Google link: encrypted refresh token, calendar id, sync token, pushed events |
+| `request_friend`, `accept_friend`, `remove_friend`, `make_friends`, `friend_rows` | friends |
+| `invite_code(user_id)`, `invite_owner(code)` | invite links |
 | `cached_research`, `save_research` | the web research cache |
 | `delete_user`, `claim_demo`, `remove_old_demos` | account lifecycle |
 
 `auth.py` holds the rules around it: `hash_password` / `check_password` (scrypt),
 `email_problem`, `password_problem`, `name_problem`, the wrong-password limit, and the Google
-OAuth helpers (`google_start(base)`, `take_state(state)`, `google_profile(code, base)`).
+OAuth helpers (`google_start(base, state, calendar_only, consent)`, `google_profile(code, base)`,
+`calendar_granted(scope)`, `refresh_access(refresh_token)`, `revoke(token)`).
 
 HTTP routes besides the pages: `GET /auth/google` (to Google), `GET /auth/google/callback`
 (back from Google, then `/login?code=<one-time code>`), `GET /calendar/<token>.ics`.
@@ -155,17 +159,29 @@ screens do not change.
   `read_feed(token)`, `subscribe_links(url)`, `fetch_busy(url, start, days) -> {iso: [(start, end)]}`.
 - `agents/adjust.py::fit_around_busy(profile, sessions, busy, today, events) -> [Change]`.
 - HTTP: `GET /calendar/<token>.ics` serves the live calendar (`text/calendar`), 404 for unknown tokens.
+- `agents/google_calendar.py`: `access_token(user_id, refresh_token, http)`,
+  `ensure_calendar(http, token, calendar_id, tz) -> (id, made)`, `event_body(session, ...)`,
+  `push(http, token, calendar_id, wanted, pushed, since) -> (pushed, changed)`,
+  `pull(http, token, calendar_id, sync_token, tz) -> (changes, next_token)`,
+  `apply_changes(sessions, changes, pushed, ...) -> (notes, pushed)`, `busy(http, token, start, days, tz)`.
+  Raises `Revoked` when the user removed the app's access.
+- `agents/guard.py::allowed(text, kind="input" | "output") -> bool` (raises if the model cannot
+  be reached; callers treat that as "no").
 
 ## Privacy rules the code keeps
 
 - A browser is signed in to one account through a random token in a cookie; the server finds the
   account by the token's hash. Each account sees only its own plan.
-- Leaderboards and chat are shared between real accounts. Demo accounts never appear on the
-  leaderboard and are removed after 7 days, with their messages.
-- Deleting an account removes its progress, sessions, messages and live calendar.
+- Leaderboards are shared between real accounts. Demo accounts never appear on the
+  leaderboard, cannot be added as friends, and are removed after 7 days.
+- Friends see each other's sessions for the week only while both keep **Share my week with
+  friends** on.
+- Deleting an account removes its progress, sessions, friends, invites and live calendar,
+  deletes the app's calendar in Google and revokes the Google token.
 - The live calendar is only reachable with its random token; "Stop updating" switches to a new
   token so the old address stops working.
-- The user's own calendar is read only. What the assistant learned is saved with the account and
+- Google access is limited to the app's own calendar and busy times. The user's other
+  calendars are never read beyond free/busy, and never written. What the assistant learned is saved with the account and
   can be cleared on Profile.
 - `Member` holds only public fields (name, initials, hobby, level, points, streak, city).
 - `Profile.show_on_leaderboard = False` removes you from every leaderboard.

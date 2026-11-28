@@ -16,6 +16,7 @@ LEVELS: tuple[str, ...] = ("Beginner", "Intermediate", "Advanced")
 FITNESS_LEVELS: tuple[str, ...] = ("Light", "Moderate", "Active")
 HOBBIES: tuple[str, ...] = ("Guitar", "Running", "Drawing", "Chess")
 SESSION_LENGTHS: tuple[int, ...] = (20, 30, 45, 60)
+AVATAR_COLORS: tuple[str, ...] = ("ember", "ocean", "forest", "grape", "rose", "sand")
 
 
 @dataclasses.dataclass
@@ -37,8 +38,13 @@ class Profile:
     session_minutes: int  # preferred session length
     skills: list[str]  # things they already know, e.g. "Open chords"
     free_slots: list[FreeSlot]
-    show_on_leaderboard: bool = True
+    show_on_leaderboard: bool = True  # also: suggested to others in Connect
     city: str = "Kyiv"
+    hobbies: list[str] = dataclasses.field(default_factory=list)  # other hobbies they are into (Connect matches)
+    avatar_url: str = ""  # the Google profile photo, if they signed in with Google
+    avatar_color: str = ""  # one of AVATAR_COLORS, for the initials avatar
+    share_calendar: bool = True  # friends see their practice times (titles and times, never details)
+    setup_done: bool = False  # finished the setup steps once ("Run setup" glows until then)
 
 
 @dataclasses.dataclass
@@ -132,8 +138,8 @@ class PlanResult:
 
 @dataclasses.dataclass
 class Member:
-    """Another person in the community. Only public fields live here:
-    never their timetable or plan."""
+    """Another person on the leaderboard or in Connect. Only public fields
+    live here: never their timetable or plan."""
 
     id: str
     name: str
@@ -144,23 +150,6 @@ class Member:
     streak: int
     city: str
     show_on_leaderboard: bool = True
-
-
-@dataclasses.dataclass
-class ChatMessage:
-    id: str
-    room_id: str
-    author: str
-    initials: str
-    text: str
-    time: str  # "HH:MM" or "Mon 18:40"
-    mine: bool = False
-    author_id: str = ""
-
-
-@dataclasses.dataclass
-class ChatRoom:
-    id: str
-    hobby: str
-    level: str
-    members: int
+    hobbies: list[str] = dataclasses.field(default_factory=list)
+    avatar: str = ""  # photo address, or ""
+    color: str = ""  # initials avatar colour

@@ -16,8 +16,16 @@ from starlette.routing import Route
 
 from project5 import auth, pages, store
 from project5.agents.calendar import read_feed
-from project5.state import AdminState, AppState, AuthState, GoalState, PlanState, ProfileState, ScoresState
-from project5.state.community import seed_chat
+from project5.state import (
+    AdminState,
+    AppState,
+    AuthState,
+    ConnectState,
+    GoalState,
+    PlanState,
+    ProfileState,
+    ScoresState,
+)
 
 log = logging.getLogger(__name__)
 
@@ -64,29 +72,51 @@ async def calendar_feed(request: Request) -> Response:
                              "Content-Disposition": 'inline; filename="hobby-lifestyle.ics"'})
 
 
-def _base() -> str:
-    """Where this server is reached (PUBLIC_URL, else Reflex's API address)."""
+def _backend() -> str:
+    """Where this server's routes are reached (PUBLIC_URL, else Reflex's API address)."""
     return auth.public_url(rx.config.get_config().api_url)
 
 
+def _frontend() -> str:
+    """Where the pages are (PUBLIC_URL, else Reflex's frontend address)."""
+    return auth.public_url(rx.config.get_config().deploy_url or "")
+
+
 async def google_login(request: Request) -> Response:
-    """Step 1 of Google sign-in: off to Google's account picker."""
+    """Step 1 of Google sign-in: off to Google's consent page (profile and calendar)."""
     if not auth.google_enabled():
         return PlainTextResponse("Google sign-in is not set up", status_code=404)
-    return RedirectResponse(auth.google_start(_base()))
+    return RedirectResponse(auth.google_start(_backend(), store.new_oauth_state("login")))
 
 
 async def google_callback(request: Request) -> Response:
-    """Step 2: Google sends the user back with a code; swap it for their profile."""
-    base, params = _base(), request.query_params
-    if not auth.google_enabled() or "code" not in params or not auth.take_state(params.get("state", "")):
-        return RedirectResponse(f"{base}/login?error=google")
+    """Step 2: Google sends the user back with a code.
+
+    "login": find or make the account, keep the calendar access, sign in.
+    "calendar": an email account connecting Google Calendar."""
+    front, params = _frontend(), request.query_params
+    taken = store.take_oauth_state(params.get("state", "")) if auth.google_enabled() else None
+    if taken is None or "code" not in params:
+        return RedirectResponse(f"{front}/login?error=google")
+    purpose, user_id = taken
     try:
-        info = await auth.google_profile(params["code"], base)
+        info = await auth.google_profile(params["code"], _backend())
     except Exception as error:  # network, revoked consent, wrong client secret
         log.warning("Google sign-in error: %s", type(error).__name__)
-        return RedirectResponse(f"{base}/login?error=google")
-    sub, email = str(info.get("sub", "")), auth.clean_email(str(info.get("email", "")))
+        return RedirectResponse(f"{front}/profile?calendar=error" if purpose == "calendar" else
+                                f"{front}/login?error=google")
+    tokens = info.pop("_tokens", {})
+    email = auth.clean_email(str(info.get("email", "")))
+    calendar = auth.calendar_granted(str(tokens.get("scope", "")))
+    refresh = str(tokens.get("refresh_token", ""))
+
+    if purpose == "calendar":
+        if store.user_by_id(user_id) is None or not calendar or not refresh:
+            return RedirectResponse(f"{front}/profile?calendar=error")
+        store.save_google(user_id, email, refresh)
+        return RedirectResponse(f"{front}/profile?calendar=connected")
+
+    sub = str(info.get("sub", ""))
     verified = bool(info.get("email_verified")) and bool(email)
     user = store.user_by_google(sub)
     if user is None and verified:
@@ -96,8 +126,17 @@ async def google_callback(request: Request) -> Response:
     if user is None:
         name = str(info.get("given_name") or info.get("name") or "Friend")[:28]
         user = store.create_user(name, email if verified else "", google_sub=sub)
+    if str(info.get("picture", "")).startswith("https://"):
+        store.set_data_field(user.id, "avatar_url", str(info["picture"]))
+    if calendar and refresh:
+        store.save_google(user.id, email, refresh)
+    elif calendar and store.google_link(user.id) is None and purpose == "login":
+        # Calendar allowed, but Google sent no refresh token (it does so only on first consent):
+        # ask once more with the consent page, which always sends one.
+        again = store.new_oauth_state("login-again")
+        return RedirectResponse(auth.google_start(_backend(), again, consent=True, login_hint=email))
     # The browser gets a one-time code, never the session itself, in the address.
-    return RedirectResponse(f"{base}/login?code={store.new_handoff(user.id)}")
+    return RedirectResponse(f"{front}/login?code={store.new_handoff(user.id)}")
 
 
 api = Starlette(routes=[
@@ -120,7 +159,8 @@ ROUTES = [
     ("/", pages.today_page, "Today · Hobby Lifestyle, your hobby planner", []),
     ("/plan", pages.plan_page, "Training plan and weekly practice schedule · Hobby Lifestyle", []),
     ("/goal", pages.goal_page, "Skill goal planner: learn a new hobby · Hobby Lifestyle", [GoalState.start_form]),
-    ("/community", pages.community_page, "Hobby chatrooms · Hobby Lifestyle", []),
+    ("/connect", pages.connect_page, "Connect: friends with the same hobbies · Hobby Lifestyle",
+     [ConnectState.start_page]),
     ("/scores", pages.scores_page, "Hobby tracker: scores and leaderboards · Hobby Lifestyle",
      [ScoresState.start_page]),
     ("/profile", pages.profile_page, "Profile and free time · Hobby Lifestyle", []),
@@ -142,6 +182,7 @@ for route, page, title, extra in ROUTES:
         on_load=[AppState.load, PlanState.close_session, *extra],  # a page change closes the session sheet
     )
 
-# An empty database gets the sample conversations; old demo accounts go.
-seed_chat()
+# The old /community address goes to Connect.
+app.add_page(lambda: rx.fragment(), route="/community", on_load=rx.redirect("/connect"))
+# Demo accounts older than a week are removed when the server starts.
 store.remove_old_demos()

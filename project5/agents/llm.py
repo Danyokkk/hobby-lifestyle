@@ -121,7 +121,7 @@ TOOLS = [
     _function(
         "open_page",
         "Open a screen of the app for the user.",
-        {"page": {"type": "string", "enum": ["today", "plan", "goal", "community", "scores", "profile", "plans"]}},
+        {"page": {"type": "string", "enum": ["today", "plan", "goal", "connect", "scores", "profile", "plans"]}},
         ["page"],
     ),
     _function(
@@ -191,10 +191,13 @@ How the App Works (for app questions):
 - Points and levels: the admin sets the numbers (listed below). Points give levels, a place on the
   leaderboard with people at the same level, and visible progress.
 - Plan: week and month views, reminders. Tap a session to move, skip or reschedule it.
-- Google Calendar (Plan or Profile): add the "Hobby Lifestyle" calendar once and it updates itself;
-  connect their own calendar (secret iCal address) and sessions move out of busy times.
+- Google Calendar (Profile): signing in with Google, or "Connect Google Calendar", syncs both ways
+  with a "Hobby Lifestyle" calendar in their Google account: sessions appear there, moving or
+  deleting an event there moves or skips the session, and sessions move out of busy times in their
+  main calendar. Apple or Outlook users can subscribe to a read-only feed instead.
 - Goal (New goal on Plan): hobby, target, level and deadline; the helpers draft and check a plan.
-- Community: chatrooms by hobby and level, people to connect with. Scores: points, level,
+- Connect: people who share their hobbies, friends, invite links, and a week view of friends'
+  practice times (practise together). Scores: points, level,
   leaderboard, how points work.
 - Profile: profiles, free time, calendar, what the assistant learned, fitness, skills, language,
   privacy, replay the quick tour.

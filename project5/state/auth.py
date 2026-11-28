@@ -7,18 +7,19 @@ import datetime as dt
 import reflex as rx
 
 from project5 import auth, seed, store
-from project5.state.app import AppState
+from project5.state.app import AppState, backend_url
 
 
 class AuthState(AppState):
     mode: str = "login"  # "login" | "signup"
     auth_error: str = ""
-    google_on: bool = False
+    google_href: str = "/auth/google"  # the server route that starts Google sign-in
 
     @rx.event
     def start_login(self):
         """/login: finish a Google sign-in, or go home when already signed in."""
         self.google_on = auth.google_enabled()
+        self.google_href = f"{backend_url()}/auth/google"
         self.auth_error = ""
         params = self.router.page.params
         if params.get("code"):

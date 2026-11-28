@@ -10,7 +10,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     DATA_DIR=/data
 
 # bun builds the web pages (React) that Reflex generates from the Python code.
-COPY --from=oven/bun:1 /usr/local/bin/bun /usr/local/bin/bun
+# Pinned to the version Reflex 0.10 installs itself.
+COPY --from=oven/bun:1.4.2 /usr/local/bin/bun /usr/local/bin/bun
 
 # The app runs as a normal user, never as root.
 RUN useradd --create-home --uid 1000 app && mkdir -p /data /app && chown app:app /data /app

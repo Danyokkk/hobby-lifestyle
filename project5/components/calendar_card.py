@@ -1,9 +1,10 @@
-"""Google Calendar, both ways, with no sign-in:
+"""Calendars on Profile.
 
-- out: the "Hobby Lifestyle" calendar, added once by URL, that the app keeps
-  up to date (sessions, reminders, streak check-ins);
-- in: the user's own calendar (its secret iCal address), so sessions move
-  out of busy times on their own.
+- Google Calendar, both ways (agents/google_calendar.py): one button, or
+  nothing at all after Google sign-in. Sessions live in a "Hobby Lifestyle"
+  calendar in the user's account and changes there come back to the app.
+- Other calendar apps: a read-only feed to subscribe to (Apple, Outlook), and
+  any calendar's secret iCal address for busy times.
 """
 
 from __future__ import annotations
@@ -15,14 +16,72 @@ from project5.components.ui import button, section, t
 from project5.state import AppState
 
 
+def google_card():
+    status = rx.match(
+        AppState.gcal_state,
+        ("syncing", rx.el.span(icon("ArrowsClockwise", 14), t("Syncing..."), class_name="tag row spin-icon",
+                               style={"gap": "4px"})),
+        ("error", rx.el.span(icon("WarningCircle", 14), t("Will retry in a minute"), class_name="tag tag-warn row",
+                             style={"gap": "4px"})),
+        ("reconnect", rx.el.span(icon("WarningCircle", 14), t("Access removed"), class_name="tag tag-warn row",
+                                 style={"gap": "4px"})),
+        rx.el.span(icon("CheckCircle", 14, "fill"), rx.cond(AppState.gcal_synced_label != "",
+                                                             AppState.gcal_synced_label, t("On")),
+                   class_name="tag tag-good row", style={"gap": "4px"}),
+    )
+    return rx.el.div(
+        rx.el.div(
+            rx.el.span(icon("GoogleLogo", 20, "bold"), class_name="role-icon"),
+            rx.el.div(
+                rx.el.p(t("Google Calendar"), style={"font-weight": "600"}),
+                rx.cond(
+                    AppState.gcal_on,
+                    rx.el.p(t("Two-way sync with the Hobby Lifestyle calendar in"), " ", rx.el.strong(
+                        AppState.gcal_email), ". ", t("Move or delete a session there and the plan follows."),
+                        class_name="small secondary"),
+                    rx.el.p(t("Your sessions go into a Hobby Lifestyle calendar in your Google account and stay in "
+                              "sync both ways. Sessions also move out of the way when you are busy."),
+                            class_name="small secondary"),
+                ),
+                class_name="grow",
+            ),
+            rx.cond(AppState.gcal_on, status),
+            class_name="row", style={"align-items": "flex-start", "gap": "12px"},
+        ),
+        rx.cond(
+            AppState.gcal_on,
+            rx.el.div(
+                rx.cond(
+                    AppState.gcal_state == "reconnect",
+                    button(t("Connect again"), icon_name="GoogleLogo", variant="primary", size="sm",
+                           on_click=AppState.connect_google),
+                    button(t("Sync now"), icon_name="ArrowsClockwise", size="sm", on_click=AppState.sync_google,
+                           disabled=AppState.gcal_state == "syncing"),
+                ),
+                button(t("Disconnect"), variant="ghost", size="sm", on_click=AppState.disconnect_google),
+                class_name="row wrap", style={"gap": "8px"},
+            ),
+            rx.el.div(
+                button(t("Connect Google Calendar"), icon_name="GoogleLogo", variant="primary", size="sm",
+                       on_click=AppState.connect_google),
+                rx.el.p(icon("Lock", 14), t("Only its own calendar, plus when you are busy (not what). "
+                                            "Disconnect any time."), class_name="row tiny muted",
+                        style={"gap": "6px", "align-items": "flex-start"}),
+                class_name="stack", style={"gap": "8px"},
+            ),
+        ),
+        class_name="card stack calendar-google",
+    )
+
+
 def feed_card():
     on = AppState.feed_on == "1"
     return rx.el.div(
         rx.el.div(
             rx.el.span(icon("CalendarCheck", 20), class_name="role-icon"),
             rx.el.div(
-                rx.el.p(t("Hobby Lifestyle calendar"), style={"font-weight": "600"}),
-                rx.el.p(t("Add it once. Every change to your plan shows up there by itself: sessions, reminders "
+                rx.el.p(t("Subscribe in another calendar app"), style={"font-weight": "600"}),
+                rx.el.p(t("Read only. Apple Calendar or Outlook fetch your plan by themselves: sessions, reminders "
                           "and a streak check-in on rest days."), class_name="small secondary"),
                 class_name="grow",
             ),
@@ -31,19 +90,9 @@ def feed_card():
             class_name="row", style={"align-items": "flex-start", "gap": "12px"},
         ),
         rx.el.div(
-            button(t("Add to Google Calendar"), icon_name="GoogleLogo", variant="primary", size="sm",
-                   on_click=AppState.add_calendar),
             button(t("Apple or Outlook"), icon_name="AppleLogo", size="sm", on_click=AppState.add_calendar_apple),
             button(t("Copy address"), icon_name="Copy", size="sm", variant="ghost", on_click=AppState.copy_feed),
             class_name="row wrap", style={"gap": "8px"},
-        ),
-        rx.cond(
-            AppState.feed_is_local,
-            rx.el.p(icon("Info", 14), t("Google reads this calendar over the internet, so it starts updating once "
-                                        "the app runs at a public address. Apple Calendar on this computer works now."),
-                    class_name="row tiny muted", style={"gap": "6px", "align-items": "flex-start"}),
-            rx.el.p(icon("Info", 14), t("Google refreshes subscribed calendars every few hours."),
-                    class_name="row tiny muted", style={"gap": "6px"}),
         ),
         rx.cond(on, rx.el.button(t("Stop updating this calendar"), type="button", class_name="text-btn tiny",
                                  on_click=AppState.stop_calendar)),
@@ -81,7 +130,7 @@ def busy_card():
                 rx.el.input(name="ical", type="url", class_name="input", placeholder="https://calendar.google.com/…/basic.ics",
                             auto_complete="off", required=True,
                             custom_attrs={"aria-label": t("Secret address in iCal format")}),
-                button(t("Connect"), variant="primary", size="sm", type="submit"),
+                button(t("Connect calendar"), variant="primary", size="sm", type="submit"),
                 rx.el.details(
                     rx.el.summary(t("Where do I find it?"), class_name="tiny"),
                     rx.el.p(t("Google Calendar on a computer: Settings, pick your calendar, Integrate calendar, "
@@ -98,11 +147,20 @@ def busy_card():
 
 def calendar_section():
     return section(
-        t("Google Calendar"),
-        feed_card(),
-        busy_card(),
-        rx.el.button(icon("DownloadSimple", 14), t("Or download the plan once (.ics)"), type="button",
-                     class_name="text-btn tiny row", style={"gap": "6px"}, on_click=AppState.export_calendar),
+        t("Calendar"),
+        rx.cond(AppState.google_on | AppState.gcal_on, google_card()),
+        rx.el.details(
+            rx.el.summary(t("Other calendar apps"), class_name="small"),
+            rx.el.div(
+                feed_card(),
+                rx.cond(~AppState.gcal_on, busy_card()),
+                rx.el.button(icon("DownloadSimple", 14), t("Or download the plan once (.ics)"), type="button",
+                             class_name="text-btn tiny row", style={"gap": "6px"}, on_click=AppState.export_calendar),
+                class_name="stack", style={"margin-top": "12px"},
+            ),
+            class_name="calendar-more",
+            open=~(AppState.google_on | AppState.gcal_on),
+        ),
     )
 
 

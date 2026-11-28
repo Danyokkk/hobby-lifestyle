@@ -20,7 +20,7 @@ from __future__ import annotations
 import datetime as dt
 from collections.abc import Awaitable, Callable
 
-from project5.agents import ai_planner, llm, web_research
+from project5.agents import ai_planner, guard, llm, web_research
 from project5.agents.connector import suggest_people
 from project5.agents.planner import build_plan, sorted_slots
 from project5.agents.researcher import research
@@ -163,6 +163,16 @@ async def plan_goal(
 
     found = research(goal)
     use_ai = llm.enabled() if use_ai is None else use_ai
+    if use_ai and api is None:
+        # The goal is free text that the web search and the AI planner read: the guard checks it first.
+        try:
+            passed = await guard.allowed(f"Hobby: {goal.hobby}. Goal: {goal.target}. Level: {goal.level}.")
+        except Exception:  # noqa: BLE001  (no answer from the guard: do not send the text on)
+            passed = False
+        if not passed:
+            use_ai, web = False, False
+            await step("Checker", tr("The goal text did not pass the safety check, so the built-in planner "
+                                     "made the plan.", lang), ok=False)
     if use_ai if web is None else web:
         await status(tr("The Researcher is searching the web for guides...", lang))
         web = await web_research.find(goal, lang, api=api)

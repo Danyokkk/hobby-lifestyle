@@ -1,5 +1,9 @@
 """The streak, Duolingo style: the pill at the top, the pop-up calendar it
-opens, and the full-screen "fire up" when today's first thing is done."""
+opens, and the full-screen "fire up" when today's first thing is done.
+
+The flame is drawn here (three layers that flicker in CSS while lit). It is
+grey until something is done today, and icy blue the day after a streak
+freeze saved the streak. Styles: the "Flame" part of assets/styles.css."""
 
 from __future__ import annotations
 
@@ -13,14 +17,31 @@ from project5.state.app import DayCell
 WEEK_LETTERS = {"en": ("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"), "ru": ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")}
 
 
-def fire_class(extra: str = ""):
-    """lit once today is done; at risk (freezing) is added in the browser near midnight."""
-    return rx.cond(AppState.today_done, f"fire lit {extra}", f"fire {extra}")
+# Three tongues of fire, back to front (viewBox 0 0 64 80), and an ember line.
+FLAME_PATHS = (
+    ("outer", "M32 2C35 15 49 23 52 41C55 59 45 76 32 78C19 76 9 64 11 46C12 36 19 29 22 19C25 26 27 31 30 33C31"
+              " 23 30 12 32 2Z"),
+    ("mid", "M32 24C36 35 45 42 45 55C45 67 39 75 32 75C25 75 19 68 19 58C19 50 25 45 28 39C30 43 31 46 32 48C34"
+            " 40 32 31 32 24Z"),
+    ("core", "M32 46C35 53 39 57 39 64C39 70 36 74 32 74C28 74 25 70 25 65C25 59 30 55 32 46Z"),
+)
+
+
+def flame(size: int, extra: str = "", embers: bool = False):
+    """The streak flame. Its look follows AppState.flame_state: lit, out (grey) or frozen."""
+    parts = [rx.el.svg.path(d=d, class_name=f"flame-{name}") for name, d in FLAME_PATHS]
+    children = [rx.el.svg(*parts, view_box="0 0 64 80", width=size, height=round(size * 1.25),
+                          custom_attrs={"aria-hidden": "true", "focusable": "false"})]
+    if embers:
+        children += [rx.el.span(class_name=f"ember e{n}") for n in range(1, 5)]
+        children += [rx.el.span(class_name=f"frost f{n}") for n in range(1, 7)]
+    return rx.el.span(*children, class_name=f"flame is-{AppState.flame_state} {extra}".strip(),
+                      style={"--flame-size": f"{size}px"})
 
 
 def streak_pill():
     return rx.el.button(
-        rx.el.span(icon("Fire", 20, "fill"), class_name=fire_class()),
+        flame(18, "fire"),
         rx.el.span(AppState.streak, class_name="mono streak-count"),
         rx.el.span(rx.el.span(class_name="countdown", custom_attrs={"data-countdown": "short"}),
                    class_name="risk-only small"),
@@ -46,10 +67,10 @@ def day_dot(cell: DayCell, size: int = 16):
 
 
 def week_row():
-    def cell(c: DayCell):
+    def cell(c: DayCell, n):
         return rx.el.div(
             rx.el.span(c.label, class_name=rx.cond(c.is_today, "wk-label today", "wk-label")),
-            rx.el.span(day_dot(c), class_name="wk-dot is-" + c.status),
+            rx.el.span(day_dot(c), class_name="wk-dot is-" + c.status, style={"--i": n}),
             class_name="wk-cell",
         )
 
@@ -82,7 +103,8 @@ def freezes_card():
             ),
             rx.el.div(
                 rx.foreach(AppState.freeze_slots, lambda on: rx.el.span(
-                    icon("Snowflake", 22, "fill"), class_name=rx.cond(on, "ice on", "ice"))),
+                    icon("Snowflake", 22, "fill"), class_name=rx.cond(on, "ice on", "ice used"),
+                    custom_attrs={"title": rx.cond(on, t("Ready"), t("Used this week"))})),
                 class_name="row", style={"gap": "6px"},
             ),
             class_name="row", style={"gap": "12px", "align-items": "center"},
@@ -149,10 +171,23 @@ def streak_sheet():
         t("Daily streak"),
         rx.el.div(
             rx.el.div(
-                rx.el.span(icon("Fire", 88, "fill"), class_name=fire_class("hero-fire")),
-                rx.el.p(AppState.streak, class_name="hero-count"),
+                rx.el.span(class_name="hero-glow"),
+                flame(96, "hero-fire", embers=True),
+                rx.el.p(AppState.streak, class_name="hero-count mono", custom_attrs={"data-count-up": "1"}),
                 rx.el.p(AppState.streak_hero_label, class_name="hero-label"),
-                class_name="streak-hero",
+                class_name=f"streak-hero is-{AppState.flame_state}",
+            ),
+            rx.cond(
+                AppState.frozen_recently,
+                rx.el.div(
+                    rx.el.span(icon("Snowflake", 22, "fill"), class_name="freeze-badge"),
+                    rx.el.div(
+                        rx.el.p(t("A streak freeze saved your streak"), style={"font-weight": "600"}),
+                        rx.el.p(AppState.freeze_note, class_name="small secondary"),
+                        class_name="grow",
+                    ),
+                    class_name="freeze-used row",
+                ),
             ),
             countdown_note(),
             rx.el.div(week_row(), class_name="streak-card"),
@@ -175,7 +210,13 @@ def celebration():
             rx.el.div(
                 rx.el.div(
                     rx.el.span(class_name="burst"),
-                    rx.el.span(icon("Fire", 132, "fill"), class_name="fire lit ignite"),
+                    rx.el.span(*[rx.el.span(class_name=f"spark s{n}") for n in range(1, 9)], class_name="sparks"),
+                    rx.el.span(
+                        rx.el.svg(*[rx.el.svg.path(d=d, class_name=f"flame-{name}") for name, d in FLAME_PATHS],
+                                  view_box="0 0 64 80", width=132, height=165,
+                                  custom_attrs={"aria-hidden": "true", "focusable": "false"}),
+                        class_name="flame is-lit ignite",
+                    ),
                     class_name="ignite-wrap",
                 ),
                 rx.el.div(

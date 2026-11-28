@@ -9,7 +9,7 @@ import reflex as rx
 
 from project5.agents import make_plan
 from project5.agents.planner import monday_of, to_minutes
-from project5.models import DAYS, HOBBIES, LEVELS, FreeSlot, Goal
+from project5.models import AVATAR_COLORS, DAYS, HOBBIES, LEVELS, FreeSlot, Goal
 from project5.state.app import DEFAULT_HOBBY_TARGETS, AppState, parse_day
 
 ONBOARDING_STEPS = ("Free time", "Fitness", "Skills", "Session length")
@@ -198,6 +198,31 @@ class ProfileState(AppState):
     def is_last_step(self) -> bool:
         return self.step == len(ONBOARDING_STEPS) - 1
 
+    @rx.var
+    def other_hobbies(self) -> list[str]:
+        """Hobbies besides the current goal's, for Connect matches."""
+        return [h for h in HOBBIES if h != self.goal.hobby]
+
+    @rx.event
+    def toggle_hobby(self, hobby: str):
+        if hobby not in HOBBIES or hobby == self.goal.hobby:
+            return
+        current = [h for h in self.profile.hobbies if h != hobby]
+        self.profile.hobbies = current if hobby in self.profile.hobbies else [*current, hobby]
+        self._save()
+
+    @rx.event
+    def set_avatar_color(self, color: str):
+        if color in AVATAR_COLORS:
+            self.profile.avatar_color = color
+            self._save()
+
+    @rx.event
+    def use_initials(self):
+        """Stop showing the Google photo (the initials avatar instead)."""
+        self.profile.avatar_url = ""
+        self._save()
+
     @rx.event
     def start_onboarding(self):
         self.step = 0
@@ -210,6 +235,7 @@ class ProfileState(AppState):
         if self.step < len(ONBOARDING_STEPS) - 1:
             self.step += 1
             return None
+        self.profile.setup_done = True
         self._save()
         return [rx.redirect("/goal"), rx.toast.success(self._t("Profile saved. Now set a goal."))]
 

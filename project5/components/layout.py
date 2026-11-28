@@ -6,16 +6,26 @@ from __future__ import annotations
 import reflex as rx
 
 from project5.components.icons import icon
+from project5.components.install import install_sheet
 from project5.components.session import session_sheet
 from project5.components.streak import celebration, streak_pill, streak_sheet
-from project5.components.ui import avatar, button, error_text, field, link, segmented, sheet, skeleton_page, t
-from project5.i18n import LANGS
+from project5.components.ui import (
+    avatar,
+    button,
+    error_text,
+    field,
+    language_switch,
+    link,
+    sheet,
+    skeleton_page,
+    t,
+)
 from project5.state import AppState, AssistantState, AuthState
 
 TABS = (
     ("today", "Today", "/", "Sun"),
     ("plan", "Plan", "/plan", "CalendarDots"),
-    ("community", "Community", "/community", "ChatsCircle"),
+    ("connect", "Connect", "/connect", "UsersThree"),
     ("scores", "Scores", "/scores", "Trophy"),
     ("profile", "Profile", "/profile", "UserCircle"),
 )
@@ -25,10 +35,29 @@ def _current(key: str, active: str) -> dict:
     return {"aria-current": "page"} if key == active else {}
 
 
+def brand():
+    """The logo: a target that draws itself in (assets/motion.js) and an arrow landing in it."""
+    return rx.el.a(
+        rx.el.span(
+            rx.el.svg(
+                rx.el.svg.circle(cx="12", cy="12", r="9", class_name="ring r1"),
+                rx.el.svg.circle(cx="12", cy="12", r="5", class_name="ring r2"),
+                rx.el.svg.circle(cx="12", cy="12", r="1.6", class_name="bull"),
+                rx.el.svg.path(d="M12 12 L20 4 M17 4 H20 V7", class_name="dart"),
+                view_box="0 0 24 24", width=20, height=20,
+                custom_attrs={"aria-hidden": "true", "focusable": "false"},
+            ),
+            class_name="brand-mark",
+        ),
+        "Hobby Lifestyle",
+        href="/",
+        class_name="brand",
+    )
+
+
 def sidebar(active: str):
     return rx.el.nav(
-        rx.el.div(rx.el.span(icon("Target", 18, "bold"), class_name="brand-mark"), "Hobby Lifestyle",
-                  class_name="brand"),
+        brand(),
         *[
             link(href, icon(icon_name, 22, "fill" if key == active else "regular"), t(label),
                  class_name="side-link", custom_attrs=_current(key, active))
@@ -43,12 +72,18 @@ def sidebar(active: str):
             style={"border": "0", "background": "transparent", "cursor": "pointer", "width": "100%"},
         ),
         rx.el.button(
-            icon("UserCircle", 22),
-            rx.el.span(AppState.profile.name),
-            class_name="side-link",
+            avatar(AppState.initials, me=True, photo=AppState.profile.avatar_url, color=AppState.profile.avatar_color,
+                   size="sm"),
+            rx.el.span(
+                rx.el.span(AppState.profile.name, class_name="side-user-name"),
+                rx.el.span(t("Lv"), " ", AppState.level, " · ", AppState.goal_hobby, class_name="tiny muted"),
+                class_name="side-user-text",
+            ),
+            icon("CaretUpDown", 16),
+            class_name="side-link side-user",
             type="button",
             on_click=AppState.set_account_open(True),
-            style={"border": "0", "background": "transparent", "cursor": "pointer", "width": "100%"},
+            custom_attrs={"aria-label": t("Account"), "aria-haspopup": "dialog"},
         ),
         class_name="sidebar",
         custom_attrs={"aria-label": "Main"},
@@ -72,7 +107,7 @@ def tabbar(active: str):
 def profile_pill():
     """Opens the account sheet (who is signed in, sign out)."""
     return rx.el.button(
-        avatar(AppState.initials, me=True),
+        avatar(AppState.initials, me=True, photo=AppState.profile.avatar_url, color=AppState.profile.avatar_color),
         rx.el.span(AppState.profile.name, class_name="small pill-name", style={"fontWeight": "500"}),
         rx.el.span(icon("CaretDown", 14), class_name="pill-name"),
         type="button",
@@ -120,7 +155,8 @@ def account_sheet():
         t("Account"),
         rx.el.div(
             rx.el.div(
-                avatar(AppState.initials, me=True),
+                avatar(AppState.initials, me=True, photo=AppState.profile.avatar_url,
+                       color=AppState.profile.avatar_color, size="lg"),
                 rx.el.div(
                     rx.el.p(AppState.profile.name, style={"font-weight": "600"}),
                     rx.el.p(rx.cond(AppState.is_demo, t("Demo account, removed after 7 days"), AppState.account_email),
@@ -151,8 +187,8 @@ TUTORIAL = (
      "Finish at least one thing every day: a session or the daily practice. Tap the fire to see your streak calendar. "
      "Two streak freezes each week cover a missed day."),
     ("CalendarDots", "Your plan",
-     "Plan shows your week. Tap a session to move or skip it. Add the Hobby Lifestyle calendar to Google Calendar "
-     "once and it keeps itself up to date."),
+     "Plan shows your week. Tap a session to move or skip it. Connect Google Calendar once and your sessions "
+     "stay in sync both ways."),
     ("Sparkle", "Your Hobby Assistant",
      "Ask for a tip, a pep talk or what to practise, or tell it to move a session. Type or use your voice."),
 )
@@ -166,7 +202,7 @@ def tutorial():
             rx.el.p(t(text), class_name="secondary"),
         ]
         if n == 0:
-            children.append(segmented(list(LANGS), AppState.lang, AppState.set_lang, "Language"))
+            children.append(language_switch())
         return (n, rx.el.div(*children, class_name="stack tutorial-step", style={"gap": "12px"}))
 
     dots = rx.el.div(
@@ -281,8 +317,12 @@ def layout(active: str, *content) -> rx.Component:
         celebration(),
         account_sheet(),
         tutorial(),
+        install_sheet(),
+        # Clicked every few seconds by assets/pwa.js: keeps Google Calendar in sync while the app is open.
+        rx.el.button(id="hl-tick", type="button", on_click=AppState.calendar_tick, tab_index=-1,
+                     class_name="sr-only", custom_attrs={"aria-hidden": "true"}),
         class_name="shell",
         # Read by assets/streak.js: the streak freezes over in the last hours before midnight.
         custom_attrs={"data-today-done": AppState.today_done.to_string(), "data-risk-hours": AppState.rules.risk_hours,
-                      "data-lang": AppState.lang},
+                      "data-lang": AppState.lang, "data-gcal": AppState.gcal_on.to_string()},
     )

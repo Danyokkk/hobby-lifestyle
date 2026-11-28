@@ -6,23 +6,25 @@ from __future__ import annotations
 import reflex as rx
 
 from project5.components.calendar_card import calendar_section, habits_section
-from project5.components.icons import icon
+from project5.components.icons import hobby_icon, icon
 from project5.components.layout import layout
 from project5.components.ui import (
+    avatar,
     button,
     empty_state,
     error_text,
     field,
     icon_button,
+    language_switch,
     link,
+    progress,
     section,
     segmented,
     select,
     switch,
     t,
 )
-from project5.i18n import LANGS
-from project5.models import DAYS, FITNESS_LEVELS, HOBBIES, LEVELS, SESSION_LENGTHS, FreeSlot
+from project5.models import AVATAR_COLORS, DAYS, FITNESS_LEVELS, HOBBIES, LEVELS, SESSION_LENGTHS, FreeSlot
 from project5.state import AppState, ProfileState
 
 FITNESS_HELP = {
@@ -192,10 +194,21 @@ def privacy_section():
             rx.el.div(
                 icon("Trophy", 20),
                 rx.el.div(rx.el.p(t("Show me on leaderboards"), style={"font-weight": "500"}),
-                          rx.el.p(t("Name, level, points and streak."), class_name="small secondary"),
+                          rx.el.p(t("Name, hobbies, level, points and streak. Also suggests you in Connect."),
+                                 class_name="small secondary"),
                           class_name="grow"),
                 switch(ProfileState.profile.show_on_leaderboard, ProfileState.set_leaderboard,
                        t("Show me on leaderboards")),
+                class_name="list-row",
+            ),
+            rx.el.div(
+                icon("UsersThree", 20),
+                rx.el.div(rx.el.p(t("Friends can see my practice times"), style={"font-weight": "500"}),
+                          rx.el.p(t("Session titles and times only. Never your free time or notes."),
+                                  class_name="small secondary"),
+                          class_name="grow"),
+                switch(ProfileState.profile.share_calendar, AppState.set_share_calendar,
+                       t("Friends can see my practice times")),
                 class_name="list-row",
             ),
             rx.el.div(
@@ -223,7 +236,7 @@ def account_section():
             rx.el.div(
                 icon("Trash", 20),
                 rx.el.div(rx.el.p(t("Delete account"), style={"font-weight": "500"}),
-                          rx.el.p(t("Removes your plan, progress and messages for good."),
+                          rx.el.p(t("Removes your plan, progress, friends and the Google Calendar link for good."),
                                   class_name="small secondary"),
                           class_name="grow"),
                 rx.cond(
@@ -245,45 +258,109 @@ def account_section():
 def language_section():
     return section(
         t("Language"),
-        segmented(list(LANGS), AppState.lang, AppState.set_lang, "Language"),
+        language_switch(),
         button(t("Replay the quick tour"), icon_name="Play", size="sm", on_click=AppState.open_tutorial),
+    )
+
+
+def profile_hero():
+    """Who you are at a glance: avatar, name, hobby, and the numbers that matter."""
+    def stat(icon_name: str, value, label: str, extra: str = ""):
+        return rx.el.div(
+            rx.el.span(icon(icon_name, 18, "fill"), class_name=f"hero-stat-icon {extra}".strip()),
+            rx.el.span(value, class_name="mono hero-stat-num"),
+            rx.el.span(label, class_name="tiny secondary"),
+            class_name="hero-stat",
+        )
+
+    return rx.el.section(
+        rx.el.div(
+            rx.el.div(
+                avatar(ProfileState.initials, me=True, photo=ProfileState.profile.avatar_url,
+                       color=ProfileState.profile.avatar_color, size="xl"),
+                rx.el.div(
+                    rx.el.p(t("Profile"), class_name="eyebrow"),
+                    rx.el.h1(ProfileState.profile.name),
+                    rx.el.p(ProfileState.goal_hobby, " · ", ProfileState.goal_level, " · ", ProfileState.profile.city,
+                            class_name="small secondary"),
+                    rx.el.div(
+                        rx.cond(
+                            ProfileState.profile.avatar_url != "",
+                            rx.el.button(t("Use initials instead of the photo"), type="button",
+                                         class_name="text-btn tiny", on_click=ProfileState.use_initials),
+                            rx.el.div(
+                                *[rx.el.button(type="button", class_name=f"swatch c-{c}",
+                                               on_click=ProfileState.set_avatar_color(c),
+                                               custom_attrs={"aria-label": t("Avatar colour"),
+                                                             "aria-pressed": ProfileState.profile.avatar_color == c})
+                                  for c in AVATAR_COLORS],
+                                class_name="row swatches", role="group",
+                                custom_attrs={"aria-label": t("Avatar colour")},
+                            ),
+                        ),
+                    ),
+                    class_name="stack", style={"gap": "6px"},
+                ),
+                class_name="row profile-id",
+            ),
+            link("/onboarding", icon("MagicWand", 16), t("Run setup"),
+                 class_name=rx.cond(ProfileState.profile.setup_done, "btn btn-sm",
+                                    "btn btn-sm btn-primary setup-glow")),
+            class_name="between profile-hero-top",
+        ),
+        rx.cond(
+            ~ProfileState.profile.setup_done,
+            rx.el.p(icon("Sparkle", 14, "fill"), t("New here? Run setup: four quick steps and the planner knows "
+                                                     "when you are free."), class_name="row small setup-hint",
+                    style={"gap": "6px"}),
+        ),
+        rx.el.div(
+            stat("Fire", ProfileState.streak, t("Day streak"), "is-fire"),
+            stat("Star", ProfileState.points, t("Points")),
+            stat("CheckCircle", ProfileState.sessions_done_total, t("Sessions done")),
+            stat("Trophy", ProfileState.goals_completed, t("Goals reached")),
+            class_name="hero-stats",
+        ),
+        rx.el.div(
+            rx.el.div(rx.el.span(t("Level"), " ", ProfileState.level, class_name="small", style={"font-weight": "600"}),
+                      rx.el.span(ProfileState.points_to_next_level, " ", t("points to the next level"),
+                                 class_name="tiny muted"), class_name="between"),
+            progress(ProfileState.level_progress, "Level progress"),
+            class_name="stack", style={"gap": "6px"},
+        ),
+        class_name="card profile-hero stack",
+    )
+
+
+def hobbies_section():
+    return section(
+        t("Your hobbies"),
+        rx.el.p(t("Connect matches you with people by these. Your plan is for the first one."),
+                class_name="small secondary"),
+        rx.el.div(
+            rx.el.span(hobby_icon(ProfileState.goal.hobby, 16), ProfileState.goal_hobby, rx.el.span(t("Plan"),
+                       class_name="tiny muted"), class_name="chip", custom_attrs={"aria-pressed": "true"}),
+            rx.foreach(ProfileState.other_hobbies, lambda h: rx.el.button(
+                hobby_icon(h, 16), AppState.texts[h], type="button", class_name="chip",
+                on_click=ProfileState.toggle_hobby(h),
+                custom_attrs={"aria-pressed": ProfileState.profile.hobbies.contains(h)})),
+            class_name="row wrap", style={"gap": "8px"},
+        ),
     )
 
 
 def profile_page() -> rx.Component:
     return layout(
         "profile",
-        rx.el.header(
-            rx.el.div(
-                rx.el.span(ProfileState.initials, class_name="avatar me", style={"width": "56px", "height": "56px",
-                                                                                 "font-size": "18px"}),
-                rx.el.div(
-                    rx.el.p(t("Profile"), class_name="eyebrow"),
-                    rx.el.h1(ProfileState.profile.name),
-                    rx.el.p(
-                        ProfileState.goal_hobby, " · ", ProfileState.goal_level, " · ", ProfileState.profile.city,
-                        class_name="small secondary",
-                    ),
-                ),
-                class_name="row",
-                style={"gap": "16px"},
-            ),
-            rx.el.div(
-                link("/onboarding", t("Run setup"), class_name="btn btn-sm"),
-                class_name="row",
-                style={"gap": "8px"},
-            ),
-            class_name="page-head",
-        ),
+        profile_hero(),
         rx.el.div(
-            rx.el.div(identity_section(), free_time_section(), calendar_section(), habits_section(),
-                      skills_section(), class_name="stack-lg"),
+            rx.el.div(identity_section(), hobbies_section(), free_time_section(), calendar_section(),
+                      skills_section(), habits_section(), class_name="stack-lg"),
             rx.el.div(
                 language_section(),
                 fitness_section(),
                 length_section(),
                 privacy_section(),
-                account_section(),
                 section(
                     t("Subscription"),
                     link(
@@ -296,6 +373,7 @@ def profile_page() -> rx.Component:
                         class_name="card row",
                     ),
                 ),
+                account_section(),
                 link("/admin", icon("ShieldCheck", 16), t("Admin: scoring rules"), class_name="row small secondary",
                      style={"gap": "6px"}),
                 class_name="stack-lg",

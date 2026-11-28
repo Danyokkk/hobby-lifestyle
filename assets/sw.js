@@ -2,7 +2,7 @@
 // open without a network. Live data still comes from the server over the
 // websocket, which the service worker never touches.
 
-const CACHE = "hobby-lifestyle-v5";
+const CACHE = "hobby-lifestyle-v6";
 const SHELL = ["/", "/styles.css", "/pwa.js", "/motion.js", "/streak.js", "/vendor/gsap.min.js", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
@@ -24,9 +24,9 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(request.url);
   // Only same-origin GETs; never the backend routes (events, uploads, health).
   if (request.method !== "GET" || url.origin !== self.location.origin) return;
-  // Sign-in addresses carry one-time codes: never cached.
   if (/^\/(_event|_upload|_health|ping|calendar\/|auth\/)/.test(url.pathname)) return;
-  if (url.pathname.startsWith("/login") && url.search) return;
+  // Sign-in, invite and calendar-connect addresses carry one-time values: never cached.
+  if (url.search && /^\/(login|connect|profile)/.test(url.pathname)) return;
 
   // Pages and our own unversioned files (styles.css, scripts): network first, so a new
   // version shows at once; the cached copy is only for when there is no network.

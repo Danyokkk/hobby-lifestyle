@@ -1,8 +1,10 @@
 """AssistantState: the Hobby Assistant panel (typed or spoken).
 
-With an OpenAI key it talks to the model in agents/llm.py, streaming the
-answer and letting the model change the plan through tools. Without a key,
-or if the model fails, the offline planner (agents/assistant.py) answers.
+With an OpenAI key it talks to the model in agents/llm.py and lets the
+model change the plan through tools. A separate guard model
+(agents/guard.py) checks the question before the main model sees it and the
+answer before it is shown. Without a key, or if the model fails, the
+offline planner (agents/assistant.py) answers.
 """
 
 from __future__ import annotations
@@ -11,11 +13,10 @@ import copy
 import dataclasses
 import datetime as dt
 import logging
-import time
 
 import reflex as rx
 
-from project5.agents import habits, health, llm, web_research
+from project5.agents import guard, habits, health, llm, web_research
 from project5.agents.assistant import EXAMPLES, understand
 from project5.agents.planner import MIN_SESSION_MINUTES, open_slots, slot_minutes
 from project5.models import DAYS, Session
@@ -23,7 +24,7 @@ from project5.state.app import AppState, end_time, parse_day
 
 log = logging.getLogger(__name__)
 
-PAGES = {"today": "/", "plan": "/plan", "goal": "/goal", "community": "/community", "scores": "/scores",
+PAGES = {"today": "/", "plan": "/plan", "goal": "/goal", "connect": "/connect", "scores": "/scores",
          "profile": "/profile", "plans": "/plans"}
 
 CHAT_EXAMPLES = ("What should I practise today?", "Cheer me up", "Plan an extra session this week",
@@ -278,17 +279,33 @@ class AssistantState(AppState):
             self.lines = [*self.lines, Line("assistant", "")]
             context, lang, previous = self._context(), self.lang, self._response_id
 
+        # 1. The guard reads the question first; the main model never sees a blocked one.
+        try:
+            passed = await guard.allowed(text, "input")
+        except Exception as exc:  # network, key, quota: nothing reaches the main model
+            log.warning("Guard error: %r", exc)
+            passed = None
+        if not passed:
+            async with self:
+                self.thinking = False
+                self.lines = self.lines[:-1]
+                if passed is None:
+                    self.lines = [*self.lines, Line("note", self._t(
+                        "The assistant could not reach the AI service, so the offline planner answered."))]
+                    self._offline(text)
+                else:
+                    self.lines = [*self.lines, Line("assistant", self._t(
+                        "I can only help with your hobbies, your plan and this app. What are you practising "
+                        "this week?"))]
+            return
+
         answer = ""
-        shown_at = 0.0
         followups: list = []
 
         async def on_delta(delta: str):
-            nonlocal answer, shown_at
+            # Collected, not shown: the guard reads the whole answer before it appears.
+            nonlocal answer
             answer += delta
-            if time.monotonic() - shown_at > 0.05:  # update the screen ~20 times a second
-                shown_at = time.monotonic()
-                async with self:
-                    self._set_last(answer)
 
         async def call_tool(name: str, args: dict) -> str:
             if name == "search_hobby_resources":
@@ -310,6 +327,16 @@ class AssistantState(AppState):
                 error = exc
                 if not attempt or answer:
                     break
+        # 2. The guard reads the answer before it is shown.
+        if error is None and answer:
+            try:
+                shown = await guard.allowed(answer, "output")
+            except Exception as exc:
+                log.warning("Guard error: %r", exc)
+                shown = False
+            if not shown:
+                answer = self._t("Sorry, I cannot help with that. Ask me about your hobby or your plan.")
+                new_id = ""  # start the next turn without the blocked answer in the model's memory
         async with self:
             self.thinking = False
             if error is None:
@@ -317,13 +344,11 @@ class AssistantState(AppState):
                 self._set_last(answer or self._t("Done."))
             else:
                 log.warning("Hobby Assistant error: %r", error)
-                if not answer:
-                    self.lines = self.lines[:-1]
-                    self.lines = [*self.lines, Line("note", self._t(
-                        "The assistant could not reach the AI service, so the offline planner answered."))]
-                    self._offline(text)
-                else:
-                    self._set_last(answer)
+                # A half answer was never checked by the guard, so it is not shown.
+                self.lines = self.lines[:-1]
+                self.lines = [*self.lines, Line("note", self._t(
+                    "The assistant could not reach the AI service, so the offline planner answered."))]
+                self._offline(text)
         for event in followups:
             yield event
 
