@@ -24,7 +24,8 @@ def google_button():
     return rx.cond(
         AuthState.google_on,
         rx.el.a(rx.el.img(src="/google-g.png", alt="", width="18", height="18", class_name="google-g"),
-                t("Continue with Google"), href=AuthState.google_href, class_name="btn btn-block"),
+                t("Continue with Google"), href=AuthState.google_href, reload_document=True,
+                class_name="btn btn-block"),
     )
 
 

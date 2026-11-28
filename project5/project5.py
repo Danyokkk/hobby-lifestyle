@@ -145,6 +145,7 @@ async def google_callback(request: Request) -> Response:
 api = Starlette(routes=[
     Route("/calendar/{token}.ics", calendar_feed),
     Route("/auth/google", google_login),
+    Route("/auth/google/", google_login),
     Route("/auth/google/callback", google_callback),
 ])
 
