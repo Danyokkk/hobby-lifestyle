@@ -1,7 +1,8 @@
 """Calendars on Profile.
 
 - Google Calendar, both ways (agents/google_calendar.py): one button, or
-  nothing at all after Google sign-in. Sessions live in a "Hobby Lifestyle"
+  nothing at all after Google sign-in. Without Google keys on the server the
+  card says how to turn it on. Sessions live in a "Hobby Lifestyle"
   calendar in the user's account and changes there come back to the app.
 - Other calendar apps: a read-only feed to subscribe to (Apple, Outlook), and
   any calendar's secret iCal address for busy times.
@@ -61,13 +62,25 @@ def google_card():
                 button(t("Disconnect"), variant="ghost", size="sm", on_click=AppState.disconnect_google),
                 class_name="row wrap", style={"gap": "8px"},
             ),
-            rx.el.div(
-                button(t("Connect Google Calendar"), icon_name="GoogleLogo", variant="primary", size="sm",
-                       on_click=AppState.connect_google),
-                rx.el.p(icon("Lock", 14), t("Only its own calendar, plus when you are busy (not what). "
-                                            "Disconnect any time."), class_name="row tiny muted",
-                        style={"gap": "6px", "align-items": "flex-start"}),
-                class_name="stack", style={"gap": "8px"},
+            rx.cond(
+                AppState.google_on,
+                rx.el.div(
+                    button(t("Connect Google Calendar"), icon_name="GoogleLogo", variant="primary", size="sm",
+                           on_click=AppState.connect_google),
+                    rx.el.p(icon("Lock", 14), t("Only its own calendar, plus when you are busy (not what). "
+                                                "Disconnect any time."), class_name="row tiny muted",
+                            style={"gap": "6px", "align-items": "flex-start"}),
+                    class_name="stack", style={"gap": "8px"},
+                ),
+                rx.el.div(
+                    rx.el.p(icon("Info", 16), rx.el.span(
+                        t("Google is not set up on this server yet, so the one-click connect is off. Whoever runs "
+                          "the app turns it on once, in about 5 minutes:"), " ",
+                        rx.el.code("python scripts/set_google.py")), class_name="row small secondary",
+                        style={"gap": "8px", "align-items": "flex-start"}),
+                    rx.el.p(t("Until then, a calendar link works for busy times (below)."), class_name="tiny muted"),
+                    class_name="stack google-off", style={"gap": "6px"},
+                ),
             ),
         ),
         class_name="card stack calendar-google",
@@ -127,14 +140,28 @@ def busy_card():
                 class_name="stack",
             ),
             rx.el.form(
-                rx.el.input(name="ical", type="url", class_name="input", placeholder="https://calendar.google.com/…/basic.ics",
+                rx.el.ol(
+                    rx.el.li(
+                        rx.el.a(icon("ArrowSquareOut", 14), t("Open Google Calendar settings"),
+                                href="https://calendar.google.com/calendar/r/settings", target="_blank",
+                                rel="noopener noreferrer", class_name="btn btn-sm row", style={"gap": "6px"}),
+                        rx.el.span(t("on a computer (the phone app does not show it)"), class_name="tiny muted"),
+                    ),
+                    rx.el.li(t("On the left, under Settings for my calendars, click your calendar.")),
+                    rx.el.li(t("Click Integrate calendar and copy the Secret address in iCal format.")),
+                    rx.el.li(t("Paste it here:")),
+                    class_name="ical-steps small",
+                ),
+                rx.el.input(name="ical", type="text", class_name="input", placeholder="https://calendar.google.com/…/basic.ics",
                             auto_complete="off", required=True,
                             custom_attrs={"aria-label": t("Secret address in iCal format")}),
                 button(t("Connect calendar"), variant="primary", size="sm", type="submit"),
                 rx.el.details(
-                    rx.el.summary(t("Where do I find it?"), class_name="tiny"),
-                    rx.el.p(t("Google Calendar on a computer: Settings, pick your calendar, Integrate calendar, "
-                              "copy the Secret address in iCal format."), class_name="tiny secondary"),
+                    rx.el.summary(t("Outlook or Apple Calendar instead?"), class_name="tiny"),
+                    rx.el.p(t("Outlook.com: Settings, Calendar, Shared calendars, Publish a calendar, pick Can view "
+                              "all details, Publish, copy the ICS link."), class_name="tiny secondary"),
+                    rx.el.p(t("iCloud: in Calendar on icloud.com, tap the share icon next to a calendar, turn on "
+                              "Public Calendar, copy the link (webcal:// works too)."), class_name="tiny secondary"),
                 ),
                 on_submit=AppState.connect_calendar,
                 reset_on_submit=True,
@@ -148,18 +175,18 @@ def busy_card():
 def calendar_section():
     return section(
         t("Calendar"),
-        rx.cond(AppState.google_on | AppState.gcal_on, google_card()),
+        google_card(),
         rx.el.details(
             rx.el.summary(t("Other calendar apps"), class_name="small"),
             rx.el.div(
-                feed_card(),
                 rx.cond(~AppState.gcal_on, busy_card()),
+                feed_card(),
                 rx.el.button(icon("DownloadSimple", 14), t("Or download the plan once (.ics)"), type="button",
                              class_name="text-btn tiny row", style={"gap": "6px"}, on_click=AppState.export_calendar),
                 class_name="stack", style={"margin-top": "12px"},
             ),
             class_name="calendar-more",
-            open=~(AppState.google_on | AppState.gcal_on),
+            open=~AppState.google_on & ~AppState.gcal_on,
         ),
     )
 

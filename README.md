@@ -127,7 +127,7 @@ project5/
   components/        reusable UI
   pages/             one file per screen
 assets/              styles.css, motion.js (GSAP), streak.js, PWA files
-scripts/             set_key.py and check_model.py (AI settings), make_icons.py
+scripts/             set_key.py and check_model.py (AI settings), set_google.py (Google keys), make_icons.py
 tests/               pytest, no network needed
 docs/                code walkthrough, interfaces
 ```
@@ -176,6 +176,14 @@ the strongest settings your key and model accept. Restart the app afterwards.
 
 ### Google sign-in and Calendar
 
+The quickest way: run `python scripts/set_google.py`. It prints the steps below with the
+console links and your redirect addresses, asks for the client ID and secret (the secret is
+hidden), and writes them to `.env`. Restart the app, and Profile shows **Connect Google
+Calendar**. Until the keys are set, Profile says Google is not set up, and a calendar's secret
+iCal link (with step-by-step help) still moves sessions out of busy times.
+
+By hand:
+
 1. In the [Google Cloud console](https://console.cloud.google.com/), create a project and enable
    the **Google Calendar API** (APIs & Services → Library).
 2. **OAuth consent screen:** add the scopes `.../auth/calendar.app.created` (the app's own
@@ -185,6 +193,7 @@ the strongest settings your key and model accept. Restart the app afterwards.
    authorised redirect URI for where the backend runs:
    - Docker: `http://localhost:8080/auth/google/callback`
    - `reflex run`: `http://localhost:8000/auth/google/callback`
+   - `reflex run --env prod --single-port`: `http://localhost:3000/auth/google/callback`
    - deployed: `{PUBLIC_URL}/auth/google/callback`
 4. Put the client ID and secret in `.env` as `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and
    restart. The sign-in page shows **Continue with Google**, and Profile shows **Connect Google

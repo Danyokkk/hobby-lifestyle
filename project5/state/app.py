@@ -1080,6 +1080,9 @@ class AppState(rx.State):
     @rx.event
     def connect_calendar(self, form: dict):
         url = str(form.get("ical", "")).strip()
+        if "calendar.google.com" in url and ".ics" not in url:
+            return rx.toast.error(self._t("That is a link to the Google Calendar page. Copy the Secret address in "
+                                          "iCal format instead: it ends in basic.ics."))
         if not looks_like_ical_url(url):
             return rx.toast.error(self._t("Paste the secret address in iCal format (it starts with https://)."))
         self.ical_url = url

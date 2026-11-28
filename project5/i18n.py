@@ -709,6 +709,17 @@ UI_RU: dict[str, str] = {
 
 # Google Calendar sync, Connect, the guard, installing the app, the profile card.
 SYNC_RU: dict[str, str] = {
+    "Click Integrate calendar and copy the Secret address in iCal format.": "Нажмите «Интеграция календаря» и скопируйте «Закрытый адрес в формате iCal».",
+    "Google is not set up on this server yet, so the one-click connect is off. Whoever runs the app turns it on once, in about 5 minutes:": "Google на этом сервере ещё не настроен, поэтому подключение в один клик выключено. Тот, кто запускает приложение, включает его один раз, минут за 5:",
+    "iCloud: in Calendar on icloud.com, tap the share icon next to a calendar, turn on Public Calendar, copy the link (webcal:// works too).": "iCloud: в Календаре на icloud.com нажмите значок «Поделиться» рядом с календарём, включите «Публичный календарь» и скопируйте ссылку (webcal:// тоже подходит).",
+    "On the left, under Settings for my calendars, click your calendar.": "Слева, в разделе «Настройки моих календарей», нажмите на свой календарь.",
+    "Open Google Calendar settings": "Открыть настройки Google Календаря",
+    "Outlook or Apple Calendar instead?": "У вас Outlook или Apple Календарь?",
+    "Outlook.com: Settings, Calendar, Shared calendars, Publish a calendar, pick Can view all details, Publish, copy the ICS link.": "Outlook.com: Параметры, Календарь, Общие календари, Опубликовать календарь, выберите «Может просматривать все сведения», Опубликовать, скопируйте ссылку ICS.",
+    "Paste it here:": "Вставьте его сюда:",
+    "That is a link to the Google Calendar page. Copy the Secret address in iCal format instead: it ends in basic.ics.": "Это ссылка на страницу Google Календаря. Скопируйте вместо неё «Закрытый адрес в формате iCal»: он заканчивается на basic.ics.",
+    "Until then, a calendar link works for busy times (below).": "А пока занятое время можно взять по ссылке на календарь (ниже).",
+    "on a computer (the phone app does not show it)": "на компьютере (в приложении на телефоне этого нет)",
     "A streak freeze saved your streak": "Заморозка сохранила вашу серию",
     "Accept": "Принять",
     "Access removed": "Доступ отозван",
