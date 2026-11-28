@@ -57,6 +57,11 @@ def clean_database_url(value: str) -> tuple[str, str]:
     if "@" not in rest:
         return "", "The address has no user and password in it. " + WHERE
     userinfo, host = rest.rsplit("@", 1)  # the host part never contains @
+    hostname = host.split("/", 1)[0].split(":", 1)[0]
+    if hostname.startswith("db.") and hostname.endswith(".supabase.co"):
+        return "", ("That is the Direct connection (db....supabase.co). It only works over IPv6, which Render "
+                    "does not have. Pick 'Session pooler' instead (its address ends in pooler.supabase.com). "
+                    + WHERE)
     if ":" not in userinfo:
         return "", "The address has no password in it. Replace [YOUR-PASSWORD] with your database password."
     user, password = userinfo.split(":", 1)
