@@ -2599,29 +2599,15 @@ details p {
   height: 40px;
 }
 
-/* Google and the demo sit side by side under one "or" */
-.auth-alt {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 8px;
+.google-g {
+  width: 18px;
+  height: 18px;
+  flex: none;
 }
 
-.auth-alt .btn {
-  padding: 0 14px;
-  white-space: nowrap;
-}
-
-.auth-alt:has(.auth-demo:only-child) {
-  grid-template-columns: 1fr;
-}
-
-.auth-demo {
-  display: block;
-}
-
-.auth-demo .btn {
-  display: flex;
-  width: 100%;
+.auth-card .btn-ghost {
+  height: 36px;
+  color: var(--text-2);
 }
 
 .auth-card .auth-note {
@@ -2630,32 +2616,10 @@ details p {
   line-height: 1.35;
 }
 
-.auth-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px 12px;
-}
-
-.auth-lang {
-  flex: none;
-  width: 184px;
-}
-
-.auth-lang .segmented button {
-  height: 26px;
-  font-size: 13px;
-  padding: 0 6px;
-}
-
-.auth-lang .lang-option {
-  gap: 6px;
-}
-
 .auth-legal {
   display: flex;
-  gap: 12px;
+  justify-content: center;
+  gap: 16px;
 }
 
 .auth-legal a {
@@ -2670,10 +2634,13 @@ details p {
   .auth-intro .brand { padding-bottom: 8px; }
   .auth-card { padding: 14px; gap: 10px; }
   .auth-card .auth-note { font-size: 11px; }
-  .auth-lang { width: 148px; }
-  .auth-lang .segmented button { padding: 0 4px; }
-  .auth-lang .lang-option { gap: 4px; }
   .auth-legal { gap: 10px; }
+}
+
+/* Very short screens (an old phone): shave the gaps so nothing is cut off */
+@media (max-height: 600px) {
+  .auth-card { gap: 8px; }
+  .auth-form { gap: 8px; }
 }
 
 .auth-or {
