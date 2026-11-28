@@ -5,7 +5,8 @@
 Each value is typed into a hidden prompt (nothing shows on screen) and only
 written to .env (git-ignored, never copied into the Docker image, readable by
 you only). Values are never printed. Press Enter to keep what is there.
-At the end the database connection is tested and the tables are created.
+At the end the database connection is tested, the tables are created, and the
+values Render needs can be copied to the clipboard one at a time.
 """
 
 from __future__ import annotations
@@ -14,7 +15,10 @@ import getpass
 import os
 import pathlib
 import secrets
+import shutil
+import subprocess
 import sys
+from urllib.parse import quote, unquote
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -24,6 +28,7 @@ import check_model  # noqa: E402  (same folder)
 
 ENV = check_model.ENV
 EXAMPLE = ENV.with_name(".env.example")
+WHERE = "In Supabase: Connect (top bar) -> Connection string -> Session pooler -> URI."
 
 
 def current() -> dict[str, str]:
@@ -34,6 +39,32 @@ def current() -> dict[str, str]:
                 key, value = line.split("=", 1)
                 values[key.strip()] = value.strip()
     return values
+
+
+def clean_database_url(value: str) -> tuple[str, str]:
+    """(address, problem). Fixes paste slips; problem is "" when it looks right."""
+    url = value.strip()
+    if url.startswith("DATABASE_URL="):
+        url = url.removeprefix("DATABASE_URL=").strip()
+    url = url.strip("'\"").strip()
+    if url.startswith("https://") or url.startswith("http://"):
+        return "", "That is a web link, not the database address. " + WHERE
+    if not url.startswith(("postgres://", "postgresql://")):
+        return "", "The address must start with postgresql://. " + WHERE
+    if "[YOUR-PASSWORD]" in url or "YOUR-PASSWORD" in url:
+        return "", "Replace [YOUR-PASSWORD] (brackets too) with your database password."
+    scheme, rest = url.split("://", 1)
+    if "@" not in rest:
+        return "", "The address has no user and password in it. " + WHERE
+    userinfo, host = rest.rsplit("@", 1)  # the host part never contains @
+    if ":" not in userinfo:
+        return "", "The address has no password in it. Replace [YOUR-PASSWORD] with your database password."
+    user, password = userinfo.split(":", 1)
+    if unquote(password) == password and quote(password, safe="") != password:
+        # Characters like @ # / ? : in a password break the address unless they are encoded.
+        print("  Note: your password has special characters; they were encoded so the address works.")
+        password = quote(password, safe="")
+    return f"{scheme}://{user}:{password}@{host}", ""
 
 
 def ask(key: str, prompt: str, have: dict[str, str], hidden: bool = True, check=None) -> str | None:
@@ -50,19 +81,67 @@ def ask(key: str, prompt: str, have: dict[str, str], hidden: bool = True, check=
     return value
 
 
-def test_database(url: str) -> None:
+def ask_database(have: dict[str, str]) -> str | None:
+    old = have.get("DATABASE_URL", "")
+    state = "not set"
+    if old:
+        state = "set and looks right" if not clean_database_url(old)[1] else "set, but NOT a usable address"
+    print("\n1. Supabase database. " + WHERE)
+    print("   Replace [YOUR-PASSWORD] with your database password, then paste the whole address.")
+    print(f"  DATABASE_URL is {state}. Paste a new value, or press Enter to keep it.")
+    for _ in range(3):
+        value = getpass.getpass("  DATABASE_URL (hidden): ").strip()
+        if not value:
+            return None
+        url, problem = clean_database_url(value)
+        if not problem:
+            print("  Looks right. Saved.")
+            return url
+        print("  " + problem + " Try again, or press Enter to skip.")
+    return None
+
+
+def test_database(url: str) -> bool:
     os.environ["DATABASE_URL"] = url
     from project5 import store
 
     try:
         with store.connect() as db:
             users = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
-        print(f"\nDatabase: connected, tables ready ({users} accounts).")
-    except Exception as error:  # noqa: BLE001  (show the kind of problem, never the address)
-        print(f"\nDatabase: could not connect ({type(error).__name__}). Check the password in the address,")
-        print("and that you copied the Session pooler address (it works from any network).")
+        print(f"\nDatabase: connected to Supabase, tables ready ({users} accounts).")
+        return True
+    except Exception as error:  # noqa: BLE001  (say what is wrong, never print the address)
+        text = str(error).lower()
+        if "password authentication failed" in text:
+            hint = "the password is wrong. Supabase -> Project Settings -> Database -> Reset database password."
+        elif "tenant or user not found" in text:
+            hint = "the user name is wrong. Copy the Session pooler URI again (its user looks like postgres.abcd...)."
+        elif "could not translate host" in text or "nodename" in text or "name or service" in text:
+            hint = "the server name is wrong. Copy the Session pooler URI again."
+        elif "timeout" in text or "timed out" in text or "network is unreachable" in text:
+            hint = "the server did not answer. Use the Session pooler address (the Direct one needs IPv6)."
+        else:
+            hint = f"{type(error).__name__}. Copy the Session pooler URI again and check the password."
+        print(f"\nDatabase: could not connect: {hint}")
+        return False
     finally:
         store.reset_pool()
+
+
+def copy_for_render(values: dict[str, str]) -> None:
+    if not shutil.which("pbcopy"):
+        return
+    answer = input("\nCopy DATABASE_URL and APP_SECRET for Render, one at a time (never shown)? [Y/n] ")
+    if answer.strip().lower().startswith("n"):
+        return
+    print("Render -> hobby-lifestyle -> Environment -> Edit.")
+    for key in ("DATABASE_URL", "APP_SECRET"):
+        if not values.get(key):
+            continue
+        subprocess.run(["pbcopy"], input=values[key].encode(), check=True)
+        input(f"  {key} is on the clipboard. Paste it into Render's {key} value, then press Enter here. ")
+    subprocess.run(["pbcopy"], input=b"", check=True)  # do not leave a secret on the clipboard
+    print("Clipboard cleared. In Render press 'Save, rebuild and deploy'.")
 
 
 def main() -> int:
@@ -73,19 +152,17 @@ def main() -> int:
 
     print("Hobby Lifestyle: secrets setup. Typing is hidden; nothing is printed back.")
 
-    value = ask(
-        "DATABASE_URL",
-        "1. Supabase database. In Supabase: Connect (top bar) -> Connection string -> Session pooler -> URI.\n"
-        "   Replace [YOUR-PASSWORD] with your database password, then paste the whole address.",
-        have, check=lambda v: v.startswith(("postgres://", "postgresql://")),
-    )
+    value = ask_database(have)
     if value:
         new["DATABASE_URL"] = value
+    elif have.get("DATABASE_URL"):
+        fixed, problem = clean_database_url(have["DATABASE_URL"])
+        if not problem and fixed != have["DATABASE_URL"]:
+            new["DATABASE_URL"] = fixed  # tidy an earlier paste (quotes, prefix, special characters)
 
     if not have.get("APP_SECRET"):
         new["APP_SECRET"] = secrets.token_urlsafe(32)
         print("\n2. APP_SECRET (encrypts stored Google tokens): made a new random one.")
-        print("   When you host the app, copy it from .env into the host's settings, unchanged.")
     else:
         print("\n2. APP_SECRET is set; keeping it (changing it disconnects Google for everyone).")
 
@@ -100,8 +177,8 @@ def main() -> int:
         if value:
             new[key] = value
 
-    value = ask("PUBLIC_URL", "7. Public address of the app once it is hosted (e.g. https://hobby.onrender.com).\n"
-                "   Leave empty while it only runs on this computer.", have, hidden=False,
+    value = ask("PUBLIC_URL", "7. Public address of the app, only if it is not on Render (Render's own\n"
+                "   address is used by itself). Leave empty otherwise.", have, hidden=False,
                 check=lambda v: v.startswith(("https://", "http://")))
     if value:
         new["PUBLIC_URL"] = value.rstrip("/")
@@ -112,9 +189,12 @@ def main() -> int:
     else:
         print("\nNothing changed.")
 
-    url = new.get("DATABASE_URL") or have.get("DATABASE_URL", "")
-    if url:
-        test_database(url)
+    final = {**have, **new}
+    url = final.get("DATABASE_URL", "")
+    if url and test_database(url):
+        copy_for_render(final)
+    elif not url:
+        print("\nNo DATABASE_URL: the app uses a local file. Run this again to add Supabase.")
     print("\nDone. Restart the app to use the new values.")
     return 0
 
