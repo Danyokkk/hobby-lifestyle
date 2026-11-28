@@ -281,6 +281,7 @@ class AppState(rx.State):
     @rx.event
     def load(self):
         """Runs on every page: checks the sign-in, loads the account once, refreshes shared data."""
+        self.account_open = False  # a sheet left open does not come back on the next page or reload
         self.rules = scoring.load()  # the admin may have changed them
         user = store.session_user(self.session_token)
         params = self.router.page.params

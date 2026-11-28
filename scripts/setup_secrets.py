@@ -112,7 +112,7 @@ def find_pooler(direct: str) -> str:
             with psycopg.connect(url, connect_timeout=8, prepare_threshold=None) as conn:
                 conn.execute("SELECT 1")
             return "ok"
-        except Exception as error:  # noqa: BLE001  (wrong region: the project is not there)
+        except Exception as error:
             return "password" if "password authentication failed" in str(error).lower() else "no"
 
     print("  Looking for your project's Session pooler (up to 20 seconds)...")
@@ -184,7 +184,7 @@ def test_database(url: str) -> bool:
             users = db.execute("SELECT COUNT(*) FROM users").fetchone()[0]
         print(f"\nDatabase: connected to Supabase, tables ready ({users} accounts).")
         return True
-    except Exception as error:  # noqa: BLE001  (say what is wrong, never print the address)
+    except Exception as error:
         text = str(error).lower()
         if "password authentication failed" in text:
             hint = "the password is wrong. Supabase -> Project Settings -> Database -> Reset database password."

@@ -15,7 +15,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-from project5.agents import llm  # noqa: E402  (loads .env)
+from project5.agents import llm
 
 ENV = pathlib.Path(__file__).resolve().parents[1] / ".env"
 EFFORTS = ("max", "xhigh", "high", "medium", "")
@@ -28,7 +28,7 @@ async def works(api, model: str, effort: str, mode: str) -> bool:
         await api.responses.create(model=model, input="Reply with OK.", max_output_tokens=2000,
                                    **({"reasoning": reasoning} if reasoning else {}))
         return True
-    except Exception as error:  # noqa: BLE001
+    except Exception as error:
         print(f"  {effort or '-'} / {mode or '-'}: {type(error).__name__}: {str(error)[:160]}")
         return False
 

@@ -65,7 +65,7 @@ def test_week_and_month_cells():
 def test_seeded_history_shows_frozen_days_and_a_long_streak():
     plan = seed.plan(SAT)
     active = ({s.date for s in plan.sessions if s.status == "done"} | set(seed.practice_days(plan.sessions, SAT))
-              | set(seed.history_days(plan.goal, SAT)))
+              | set(seed.history_days(plan.goal)))
     info = streak.compute(active, SAT, 2)
     assert info.count > 60
     assert streak.FROZEN in info.days.values()

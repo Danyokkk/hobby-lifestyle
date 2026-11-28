@@ -21,6 +21,7 @@ from project5.state import (
     AdminState,
     AppState,
     AuthState,
+    AvatarState,
     ConnectState,
     GoalState,
     PlanState,
@@ -207,7 +208,8 @@ for route, page, title, extra in ROUTES:
         title=title,
         description=DESCRIPTION,
         image="/icon-512.png",
-        on_load=[AppState.load, PlanState.close_session, *extra],  # a page change closes the session sheet
+        # a page change closes the open sheets
+        on_load=[AppState.load, PlanState.close_session, AvatarState.close_avatar_picker, *extra],
     )
 
 # The old /community address goes to Connect.

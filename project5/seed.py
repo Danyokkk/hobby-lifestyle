@@ -105,7 +105,7 @@ def practice_days(sessions: list[Session], today: dt.date) -> list[str]:
     return days
 
 
-def history_days(goal: Goal, today: dt.date) -> list[str]:
+def history_days(goal: Goal) -> list[str]:
     """Active days before this goal started (an earlier drawing goal), so the
     streak calendar has a few months of history. Roughly one day in nine was
     missed and covered by a streak freeze; never two in the same week."""
@@ -140,6 +140,6 @@ def demo_account(today: dt.date) -> dict:
         "profile": to_json(me), "goal": to_json(demo.goal), "plan_weeks": demo.weeks,
         "milestones": to_json(demo.milestones), "sessions": to_json(demo.sessions),
         "resources": to_json(demo.resources), "practice_days": practice_days(demo.sessions, today),
-        "history_days": history_days(demo.goal, today), "earlier_points": EARLIER_POINTS, "goals_completed": 1,
+        "history_days": history_days(demo.goal), "earlier_points": EARLIER_POINTS, "goals_completed": 1,
         "habits": dump(habit_events(demo.sessions), []),
     }

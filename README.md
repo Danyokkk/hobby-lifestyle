@@ -6,22 +6,30 @@ and it builds a weekly practice plan that fits into your free time, puts it in y
 Calendar, finds real guides on the web, and keeps you going with a daily streak and friends who
 practise the same thing.
 
-Built with Python and [Reflex](https://reflex.dev). An OpenAI model writes the parts that need
-language; plain code checks everything the model does.
+Built with Python and [Reflex](https://reflex.dev). An AI model (through the OpenAI API) writes the
+parts that need language; plain code checks everything the model does.
 
-**Website:** <https://danyokkk.github.io/hobby-lifestyle/>
+**Live app:** <https://hobby.daan1k.xyz> (press **Try the demo**) ·
+**Project page:** <https://danyokkk.github.io/hobby-lifestyle/>
+
+![Today screen on a computer](docs/screenshots/desktop-today.jpg)
 
 <p>
-  <img src="docs/screenshots/login-dark.jpg" width="250" alt="Sign-in page in dark mode">
-  <img src="docs/screenshots/today-dark.jpg" width="250" alt="Today screen in dark mode">
-  <img src="docs/screenshots/plan-light.jpg" width="250" alt="Plan with the health check, in light mode">
+  <img src="docs/screenshots/desktop-plan.jpg" width="49%" alt="Week view of the training plan">
+  <img src="docs/screenshots/desktop-goal.jpg" width="49%" alt="New goal page that explains how the plan is made">
+</p>
+
+<p>
+  <img src="docs/screenshots/login-dark.jpg" width="240" alt="Sign-in page on a phone, dark mode">
+  <img src="docs/screenshots/today-dark.jpg" width="240" alt="Today screen on a phone, dark mode">
+  <img src="docs/screenshots/plan-light.jpg" width="240" alt="Week plan on a phone, light mode">
 </p>
 
 ## Quick start
 
 ```bash
-git clone https://github.com/the-league-students/project5.git
-cd project5
+git clone https://github.com/Danyokkk/hobby-lifestyle.git
+cd hobby-lifestyle
 cp .env.example .env        # optional: add your keys here (see Settings)
 docker compose up --build
 ```
@@ -35,7 +43,9 @@ assistant.
 - **Plans that fit your week.** An AI planner drafts the sessions, and a checker in plain code
   sends every problem back until the plan uses only your free slots, never uses a slot twice,
   stays within your weekly time and covers every week. If the model fails, a built-in planner
-  takes over, so every plan passes the same checks.
+  takes over, so every plan passes the same checks. The New goal page explains who does what
+  before you start, and ends with a summary: sessions, weeks, dates, the first weeks day by day,
+  and where the sessions went in your calendar.
 - **Google Calendar, both ways.** Sign in with Google (or connect it later from Profile) and the
   app keeps its own **Hobby Lifestyle** calendar in your Google account. New, moved, skipped and
   finished sessions show up there within seconds. Drag a session to another time in Google
@@ -68,7 +78,7 @@ assistant.
 | --- | --- |
 | **Sign in** | Log in, sign up, continue with Google, or try the demo |
 | **Today** | Today's sessions and daily practice with one **Done** button, a coach note, plan health, goal progress |
-| **Plan** | Week and month views, reminders, move or skip sessions, plan health with fixes, milestones, guides |
+| **Plan** | Week and month views (the month says how many sessions it holds), reminders, move or skip sessions, plan health with fixes, milestones, guides |
 | **New goal** | Pick a hobby, target, level and deadline, and watch the research, planner and checker work live |
 | **Connect** | Hobby matches, friend requests, invite link, your week with friends |
 | **Scores** | Points, level, streak, how points work, leaderboard by hobby and level |
@@ -221,7 +231,7 @@ All settings go in `.env` (copy [.env.example](.env.example)). Every one is opti
 | `PLANNER_REASONING_EFFORT`, `PLANNER_REASONING_MODE`, `PLANNER_TIME_LIMIT` | Faster settings for drafting plans (default time limit 120 s) |
 | `RESEARCH_REASONING_EFFORT`, `RESEARCH_REASONING_MODE`, `RESEARCH_TIME_LIMIT` | Settings for web research (default 90 s) |
 | `OPENAI_BASE_URL` | A compatible gateway instead of api.openai.com |
-| `PRICE_IN`, `PRICE_OUT` | Price per million tokens, to show what a plan cost |
+| `PRICE_IN`, `PRICE_OUT` | Price per million tokens, used to work out what a plan run cost (not shown in the app) |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in and Calendar sync (see above) |
 | `APP_SECRET` | Key that encrypts stored Google tokens. Empty: one is made in `DATA_DIR/secret.key` |
 | `PUBLIC_URL` | The address people open the app at. Used for Google, invite links and the calendar feed; with https the sign-in cookie is https-only |
@@ -301,6 +311,10 @@ own verified domain. They are built from `site/` by `python scripts/build_site.p
   leaderboard.
 
 Found a problem? See [SECURITY.md](SECURITY.md).
+
+## License
+
+[MIT](LICENSE).
 
 ## Credits
 

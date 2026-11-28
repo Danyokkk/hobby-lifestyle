@@ -167,7 +167,7 @@ async def plan_goal(
         # The goal is free text that the web search and the AI planner read: the guard checks it first.
         try:
             passed = await guard.allowed(f"Hobby: {goal.hobby}. Goal: {goal.target}. Level: {goal.level}.")
-        except Exception:  # noqa: BLE001  (no answer from the guard: do not send the text on)
+        except Exception:
             passed = False
         if not passed:
             use_ai, web = False, False

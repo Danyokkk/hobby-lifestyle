@@ -324,11 +324,9 @@ def assistant_sheet():
 # ---------- setup guide ----------
 
 GUIDE = (
-    ("CalendarDots", "Your week", "Tell us when you are free to practise.",
-     "Add at least one free slot, then press Continue."),
-    ("Target", "Your goal", "Pick a hobby, a target and a deadline.",
-     "Fill in the goal and press Build my plan."),
-    ("Sparkle", "Your plan", "We fit the training into your week.",
+    ("Your week", "Tell us when you are free to practise.", "Add at least one free slot, then press Continue."),
+    ("Your goal", "Pick a hobby, a target and a deadline.", "Fill in the goal and press Build my plan."),
+    ("Your plan", "We fit the training into your week.",
      "Everything else in the app opens as soon as the plan is ready."),
 )
 
@@ -337,7 +335,7 @@ def setup_guide(step: int) -> rx.Component:
     """The live guide a new account sees until its first plan exists: where it is, what is next,
     and why the rest of the app is faded out."""
 
-    def item(n: int, icon_name: str, title: str, text: str, _hint: str):
+    def item(n: int, title: str, text: str):
         state = "done" if n < step else ("now" if n == step else "next")
         return rx.el.li(
             rx.el.span(icon("Check", 16, "bold") if n < step else rx.el.span(str(n + 1)), class_name="guide-dot"),
@@ -347,14 +345,14 @@ def setup_guide(step: int) -> rx.Component:
             custom_attrs={"aria-current": "step"} if n == step else {},
         )
 
-    hint = GUIDE[min(step, len(GUIDE) - 1)][3]
+    hint = GUIDE[min(step, len(GUIDE) - 1)][2]
     return rx.el.section(
         rx.el.div(
             rx.el.p(icon("Sparkle", 16, "fill"), t("Let's set you up"), class_name="guide-head"),
             rx.el.p(t("Step"), f" {step + 1} ", t("of"), f" {len(GUIDE)}", class_name="tiny muted mono"),
             class_name="between",
         ),
-        rx.el.ol(*[item(n, *g) for n, g in enumerate(GUIDE)], class_name="guide-steps"),
+        rx.el.ol(*[item(n, *g[:2]) for n, g in enumerate(GUIDE)], class_name="guide-steps"),
         rx.el.p(icon("ArrowDown", 14), t(hint), class_name="guide-hint"),
         class_name="guide",
         custom_attrs={"aria-label": "Setup"},

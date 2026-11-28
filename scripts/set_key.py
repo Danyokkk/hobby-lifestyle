@@ -18,7 +18,7 @@ import sys
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 
-import check_model  # noqa: E402  (same folder)
+import check_model
 
 ENV = check_model.ENV
 EXAMPLE = ENV.with_name(".env.example")
