@@ -1,12 +1,14 @@
 name: Website
 
-# Publishes the project website (the site/ folder) to GitHub Pages.
-# Pages can only serve static files, so this is the front door: it links to the
-# live app, which runs on a Python host with the Supabase database.
+# Publishes the site/ folder to GitHub Pages. Pages can only serve static files, so
+# the app itself runs on Render (render.yaml) with the Supabase database, and this
+# address forwards to it.
 #
 # Settings -> Secrets and variables -> Actions -> Variables:
 #   APP_URL   the address of the live app (e.g. https://hobby-lifestyle.onrender.com).
-#             Until it is set, the site's button points to the source code instead.
+#             Once set, this address opens the live app (any path is kept) and the
+#             project page moves to about.html. Until then it shows the project page.
+# After changing APP_URL, run this workflow again (Actions -> Website -> Run workflow).
 on:
   push:
     branches: [main]
@@ -38,16 +40,24 @@ jobs:
         env:
           APP_URL: ${{ vars.APP_URL }}
           REPO_URL: ${{ github.server_url }}/${{ github.repository }}
+          BASE: /${{ github.event.repository.name }}
         run: |
           mkdir -p _pages/img
-          cp site/* _pages/
           cp docs/screenshots/*.jpg assets/icon-192.png assets/icon-512.png assets/apple-touch-icon.png assets/favicon.ico _pages/img/
           if [ -n "$APP_URL" ]; then
-            url="${APP_URL%/}"; label="Open the app"
+            # The address opens the live app (keeping the path); the project page moves to about.html.
+            url="${APP_URL%/}"
+            cp site/index.html _pages/about.html
+            cp site/forward.html _pages/index.html
+            cp site/forward.html _pages/404.html
+            sed -i -e "s|__APP_URL__|$url|g" -e "s|__APP_LABEL__|Open the app|g" -e "s|__REPO_URL__|$REPO_URL|g" \
+                   -e "s|__BASE__|$BASE|g" _pages/*.html
           else
-            url="$REPO_URL"; label="Get the code"
+            # No live app yet: the project page, with its button pointing to the code.
+            cp site/index.html _pages/index.html
+            sed -i -e "s|__APP_URL__|$REPO_URL|g" -e "s|__APP_LABEL__|Get the code|g" -e "s|__REPO_URL__|$REPO_URL|g" \
+                   _pages/index.html
           fi
-          sed -i -e "s|__APP_URL__|$url|g" -e "s|__APP_LABEL__|$label|g" -e "s|__REPO_URL__|$REPO_URL|g" _pages/index.html
       - uses: actions/upload-pages-artifact@v4
         with:
           path: _pages

@@ -187,3 +187,16 @@ def test_removed_access_is_reported(monkeypatch):
 
     with pytest.raises(gcal.Revoked):
         run(with_google(google, lambda http: gcal.access_token("u", "r", http)))
+
+
+def test_the_public_address_comes_from_public_url_then_render(monkeypatch):
+    from project5 import auth
+
+    monkeypatch.delenv("PUBLIC_URL", raising=False)
+    monkeypatch.delenv("RENDER_EXTERNAL_URL", raising=False)
+    assert auth.configured_url() == ""
+    assert auth.public_url("http://localhost:8000") == "http://localhost:8000"
+    monkeypatch.setenv("RENDER_EXTERNAL_URL", "https://hobby.onrender.com/")
+    assert auth.public_url("http://localhost:8000") == "https://hobby.onrender.com"
+    monkeypatch.setenv("PUBLIC_URL", "https://hobby.example.org")
+    assert auth.configured_url() == "https://hobby.example.org"

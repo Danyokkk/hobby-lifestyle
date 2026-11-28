@@ -11,11 +11,10 @@ from __future__ import annotations
 import dataclasses
 import datetime as dt
 import json
-import os
 
 import reflex as rx
 
-from project5 import store
+from project5 import auth, store
 from project5.agents.planner import monday_of, to_minutes
 from project5.i18n import DAYS_SHORT, MONTHS_SHORT, tr
 from project5.models import LEVELS, Member
@@ -205,7 +204,7 @@ class ConnectState(AppState):
 
     def _invite_url(self) -> str:
         if not self.invite_url:
-            base = os.getenv("PUBLIC_URL", "").strip().rstrip("/") or self.origin or frontend_url()
+            base = auth.configured_url() or self.origin or frontend_url()
             self.invite_url = f"{base}/connect?invite={store.invite_code(self._user_id)}"
         return self.invite_url
 

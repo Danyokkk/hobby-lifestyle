@@ -1,0 +1,36 @@
+# Render Blueprint: the live Hobby Lifestyle app, one Docker container.
+#
+# Create it once: https://render.com/deploy?repo=https://github.com/Danyokkk/hobby-lifestyle
+# Render asks for the values marked "sync: false" (they are never stored in git):
+#   DATABASE_URL   Supabase -> Connect -> Session pooler -> URI, with the password filled in
+#   APP_SECRET     the same value as in your .env (it encrypts the stored Google tokens)
+#   the rest       optional; leave empty to turn that feature off
+#
+# The data lives in Supabase, so the free plan (which has no disk and sleeps when idle) loses
+# nothing. Render gives the app its address in RENDER_EXTERNAL_URL, which the app uses as its
+# public address unless PUBLIC_URL is set.
+services:
+  - type: web
+    name: hobby-lifestyle
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /ping
+    # Deploy a new commit on main only after GitHub's CI checks pass.
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: APP_SECRET
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
+      - key: ADMIN_PASSWORD
+        sync: false
+      - key: DATABASE_POOL_SIZE
+        value: "3"

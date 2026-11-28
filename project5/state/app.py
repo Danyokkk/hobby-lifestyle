@@ -15,7 +15,6 @@ import dataclasses
 import datetime as dt
 import json
 import logging
-import os
 import secrets
 import time
 
@@ -181,7 +180,7 @@ class Coach:
 # Pages a new account can open before it has a plan.
 SETUP_ROUTES = ("/onboarding", "/goal", "/profile", "/plans", "/admin")
 # Cookies over https only, when the app runs at an https address.
-SECURE_COOKIE = os.getenv("PUBLIC_URL", "").strip().startswith("https://")
+SECURE_COOKIE = auth.configured_url().startswith("https://")
 
 
 def board_row(user_id: str, profile: Profile, goal: Goal, points: int, streak_days: int) -> Member:
@@ -987,7 +986,7 @@ class AppState(rx.State):
 
     @rx.var
     def feed_url(self) -> str:
-        base = os.getenv("PUBLIC_URL", "").strip().rstrip("/") or self.origin
+        base = auth.configured_url() or self.origin
         return f"{base}/calendar/{self.feed_token}.ics" if self.feed_token and base else ""
 
     @rx.var

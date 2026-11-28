@@ -1,18 +1,12 @@
 name: Deploy
 
-# Updates the live app after CI passes on main, so a broken build never goes live.
+# Runs after CI passes on main: starts a deploy through a deploy hook (if one is set),
+# then checks that the live app answers.
 #
-# Set up once (Render, free plan):
-#   1. render.com -> New -> Web Service -> this repository. It finds the Dockerfile.
-#      Turn "Auto-Deploy" off (this workflow deploys instead, only after CI passes).
-#   2. In the service's Environment, add DATABASE_URL (the Supabase Session pooler
-#      address), APP_SECRET (copy it from your .env), PUBLIC_URL (the onrender.com
-#      address) and any of OPENAI_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
-#      ADMIN_PASSWORD.
-#   3. Settings -> Deploy Hook -> copy it. On GitHub: Settings -> Secrets and
-#      variables -> Actions -> New repository secret RENDER_DEPLOY_HOOK_URL.
-#   4. Same page, Variables tab: APP_URL = the onrender.com address (the website links to it).
-# Any host with a deploy hook URL works the same way.
+# Render (render.yaml) already deploys main by itself once CI passes, so for Render leave
+# RENDER_DEPLOY_HOOK_URL unset. A host without that can deploy through a hook instead:
+# put the hook URL in the repository secret RENDER_DEPLOY_HOOK_URL.
+# Set the repository variable APP_URL to the live address to get the "app answers" check.
 on:
   workflow_run:
     workflows: [CI]
@@ -40,7 +34,7 @@ jobs:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$HOOK" ]; then
-            echo "::notice::No RENDER_DEPLOY_HOOK_URL secret yet, so nothing was deployed. See the steps at the top of deploy.yml."
+            echo "No deploy hook set; the host deploys by itself (Render: render.yaml)."
             exit 0
           fi
           curl -fsS -X POST "$HOOK" -o /dev/null
@@ -48,10 +42,9 @@ jobs:
       - name: Wait until the new version answers
         env:
           APP_URL: ${{ vars.APP_URL }}
-          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
-          if [ -z "$HOOK" ] || [ -z "$APP_URL" ]; then exit 0; fi
-          sleep 60
+          if [ -z "$APP_URL" ]; then exit 0; fi
+          sleep 90  # the host builds and starts the new version first
           for i in $(seq 1 40); do
             if curl -sf "${APP_URL%/}/ping" >/dev/null; then echo "Live app answers."; exit 0; fi
             sleep 15

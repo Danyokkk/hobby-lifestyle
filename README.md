@@ -252,15 +252,20 @@ Without `DATABASE_URL` the app uses a SQLite file in `DATA_DIR` (local runs and 
 1. **Database.** Create a Supabase project, then run `python scripts/setup_secrets.py` and paste
    the Session pooler address (Connect -> Connection string -> Session pooler). It saves every
    secret to `.env` in hidden prompts, makes `APP_SECRET`, and creates the tables.
-2. **App.** On Render: New -> Web Service -> this repository (it finds the `Dockerfile`), turn
-   Auto-Deploy off, and add `DATABASE_URL`, `APP_SECRET` (the same value as in `.env`),
-   `PUBLIC_URL` and any keys under Environment. Add
-   `<PUBLIC_URL>/auth/google/callback` to the Google client's redirect URIs.
-3. **Deploys.** Copy Render's Deploy Hook into the GitHub secret `RENDER_DEPLOY_HOOK_URL`.
-   `deploy.yml` then deploys main each time CI passes, so a failing build never goes live.
+2. **App.** Open
+   <https://render.com/deploy?repo=https://github.com/Danyokkk/hobby-lifestyle>, sign in with
+   GitHub and apply the Blueprint (`render.yaml`). Render asks for `DATABASE_URL`, `APP_SECRET`
+   (the same value as in `.env`) and the optional keys, builds the `Dockerfile` and gives the
+   app an `onrender.com` address, which the app picks up by itself. For Google sign-in, add
+   `<that address>/auth/google/callback` to the Google client's redirect URIs.
+3. **Deploys.** Render deploys every push to main once CI passes, so a failing build never goes
+   live. `deploy.yml` then checks that the live app answers.
 4. **Website.** Set the GitHub Actions variable `APP_URL` to the app's address and run the
-   Website workflow; its main button then opens the app. `pages.yml` republishes on changes to
-   `site/`.
+   Website workflow: <https://danyokkk.github.io/hobby-lifestyle/> then opens the live app,
+   and the project page moves to `about.html`.
+
+The image builds the pages once; `scripts/serve.py` starts the server without building them
+again (about 2 seconds and 150 MB in a test with a 512 MB limit), which suits the free plan.
 
 ## Security
 

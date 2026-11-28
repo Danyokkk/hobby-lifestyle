@@ -113,9 +113,16 @@ def google_enabled() -> bool:
     return bool(os.getenv("GOOGLE_CLIENT_ID", "").strip() and os.getenv("GOOGLE_CLIENT_SECRET", "").strip())
 
 
+def configured_url() -> str:
+    """The app's public address when one is set: PUBLIC_URL, or the address Render
+    gives the service (RENDER_EXTERNAL_URL). Empty on a local run."""
+    url = os.getenv("PUBLIC_URL", "").strip() or os.getenv("RENDER_EXTERNAL_URL", "").strip()
+    return url.rstrip("/")
+
+
 def public_url(fallback: str = "") -> str:
-    """The address people open the app at (PUBLIC_URL), without a trailing slash."""
-    return (os.getenv("PUBLIC_URL", "").strip() or fallback or "http://localhost:3000").rstrip("/")
+    """The address people open the app at, without a trailing slash."""
+    return (configured_url() or fallback or "http://localhost:3000").rstrip("/")
 
 
 def google_redirect_uri(base: str) -> str:
