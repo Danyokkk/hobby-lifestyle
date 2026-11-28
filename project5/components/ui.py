@@ -30,7 +30,7 @@ def link(href: str, *children, **props):
 
 
 def button(label, *, icon_name: str = "", variant: str = "", size: str = "", **props):
-    """variant: '' | 'primary' | 'ghost'; size: '' | 'sm' | 'block'."""
+    """variant: '' | 'primary' | 'ghost' | 'danger'; size: '' | 'sm' | 'block'."""
     classes = ["btn"]
     if variant:
         classes.append(f"btn-{variant}")

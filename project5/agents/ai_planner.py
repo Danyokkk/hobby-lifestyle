@@ -166,7 +166,7 @@ def find_problems(draft: dict, calendar: list[Slot], budget: Budget, weeks: int,
 
     if budget.rest_days:
         dates = sorted(s.date for s in used)
-        for before, after in zip(dates, dates[1:]):
+        for before, after in zip(dates, dates[1:], strict=False):
             if (after - before).days == 1:
                 problems.append(("Runs on {first} and {second} are on back-to-back days; leave a rest day between.",
                                  {"first": before.isoformat(), "second": after.isoformat()}))
@@ -226,7 +226,8 @@ def to_plan(draft: dict, goal: Goal, weeks: int, calendar: list[Slot], research:
     by_id = {s.id: s for s in calendar}
     sources = {f"{r.source}: {r.title}" for r in research.resources}
     milestones = sorted(
-        (Milestone(as_int(m["week"]), str(m["title"]).strip()[:MAX_TITLE], str(m.get("detail", "")).strip()[:MAX_DETAIL])
+        (Milestone(as_int(m["week"]), str(m["title"]).strip()[:MAX_TITLE],
+                   str(m.get("detail", "")).strip()[:MAX_DETAIL])
          for m in draft["milestones"]),
         key=lambda m: m.week,
     )
@@ -340,7 +341,7 @@ def brief(profile: Profile, goal: Goal, today: dt.date, calendar: list[Slot], re
 
 def planner_instructions(profile: Profile, budget: Budget, weeks: int, lang: str) -> str:
     rest = "\n- Running: never two runs on back-to-back days." if budget.rest_days else ""
-    language = "Write every title and detail in Russian." if lang == "ru" else "Write every title and detail in English."
+    language = f"Write every title and detail in {'Russian' if lang == 'ru' else 'English'}."
     return PLANNER_INSTRUCTIONS.format(
         min_minutes=MIN_SESSION_MINUTES,
         per_week=budget.sessions_per_week,
@@ -426,7 +427,7 @@ async def run(
 
     def finish() -> Outcome:
         outcome.seconds = round(clock() - started, 1)
-        cost = outcome.tokens_in / 1e6 * env_number("PRICE_IN", 0) + outcome.tokens_out / 1e6 * env_number("PRICE_OUT", 0)
+        cost = (outcome.tokens_in * env_number("PRICE_IN", 0) + outcome.tokens_out * env_number("PRICE_OUT", 0)) / 1e6
         outcome.cost = round(cost, 4)
         return outcome
 
@@ -463,7 +464,7 @@ async def run(
                 ),
                 timeout=left,
             )
-        except asyncio.TimeoutError:
+        except TimeoutError:
             outcome.reason = "time limit reached"
             break
         except Exception as error:  # network, key, quota: fall back instead of failing

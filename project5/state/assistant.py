@@ -7,17 +7,21 @@ or if the model fails, the offline planner (agents/assistant.py) answers.
 
 from __future__ import annotations
 
+import copy
 import dataclasses
 import datetime as dt
+import logging
 import time
 
 import reflex as rx
 
-from project5.agents import habits, llm
+from project5.agents import habits, health, llm, web_research
 from project5.agents.assistant import EXAMPLES, understand
 from project5.agents.planner import MIN_SESSION_MINUTES, open_slots, slot_minutes
 from project5.models import DAYS, Session
 from project5.state.app import AppState, end_time, parse_day
+
+log = logging.getLogger(__name__)
 
 PAGES = {"today": "/", "plan": "/plan", "goal": "/goal", "community": "/community", "scores": "/scores",
          "profile": "/profile", "plans": "/plans"}
@@ -132,6 +136,9 @@ class AssistantState(AppState):
                 lines.append(f"- {s.id}, {s.date} {DAYS[dt.date.fromisoformat(s.date).weekday()]}, "
                              f"{s.start}-{end_time(s.start, s.minutes)}, {s.minutes} min, {s.status}, "
                              f"{s.title}: {s.detail}")
+        problems = health.check(self.profile, self.goal, self.sessions, today, busy, self._habit_events())
+        lines.append("Plan health check: " + ("no problems." if not problems else " ".join(
+            f"[{i.kind}] {i.text.format(**i.values)} (fix: {i.fix})" for i in problems)))
         free = open_slots(self.profile, self.sessions, today, 14, busy=busy)
         lines.append("Free slots with no session yet (date, start, minutes available): "
                      + "; ".join(f"{d} {start} ({m} min)" for d, start, m in free[:14]))
@@ -156,6 +163,7 @@ class AssistantState(AppState):
             events, notes = habits.load(self.habits_json)
             if note not in notes:
                 self.habits_json = habits.dump(events, [*notes, note])
+                self._save()
             return "Saved. It is shown on Profile under What your assistant learned."
         if name == "show_streak":
             self.streak_open = True
@@ -182,6 +190,22 @@ class AssistantState(AppState):
                 if session.status == "planned":
                     session.reminder = enabled
             return f"Reminders {'on' if enabled else 'off'}."
+        if name == "fix_plan_problem":
+            kind = str(args.get("kind", ""))
+            profile, goal, day, busy, events = self._health_args()
+            sessions = copy.deepcopy(self.sessions)
+            if kind == "all":
+                changed = health.fix_all(profile, goal, sessions, day, busy, events)
+            elif kind in health.ORDER:
+                changed = health.fix(kind, profile, goal, sessions, day, busy, events)
+            else:
+                return "Unknown problem kind."
+            if not changed:
+                return "Nothing changed: no such problem now, or no free time left to fix it."
+            self.sessions = sessions
+            self._save()
+            left = health.check(profile, goal, self.sessions, day, busy, events)
+            return f"Fixed: {changed} sessions changed. Problems left: {len(left)}."
         if name == "open_page":
             page = PAGES.get(str(args.get("page")), "/")
             followups.append(rx.redirect(page))
@@ -204,7 +228,7 @@ class AssistantState(AppState):
                     f"x{number:02d}", week, date, start, minutes, title, str(args.get("detail", "")).strip()[:220],
                     self.resources[0].source + ": " + self.resources[0].title if self.resources else "")],
                     key=lambda s: (s.date, s.start))
-                self._publish_feed()
+                self._save()
                 return f"Added {title} on {date} at {start} for {minutes} min."
         return "That time is not one of the free slots. Pick one from the list."
 
@@ -272,7 +296,7 @@ class AssistantState(AppState):
                 query = str(args.get("query", "")).strip()
                 if not hobby or not query:
                     return "Please specify a hobby and a resource query."
-                return await llm.web_search_hobby(hobby, query)
+                return await web_research.search_text(hobby, query, lang)
             async with self:
                 return self._run_tool(name, args, followups)
 
@@ -292,7 +316,7 @@ class AssistantState(AppState):
                 self._response_id = new_id
                 self._set_last(answer or self._t("Done."))
             else:
-                print(f"Hobby Assistant error: {error!r}")
+                log.warning("Hobby Assistant error: %r", error)
                 if not answer:
                     self.lines = self.lines[:-1]
                     self.lines = [*self.lines, Line("note", self._t(

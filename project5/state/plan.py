@@ -284,11 +284,6 @@ class PlanState(AppState):
             )
         return result
 
-    @rx.var
-    def reminders_on(self) -> int:
-        today = self.today_iso
-        return sum(1 for s in self.sessions if s.status == "planned" and s.date >= today and s.reminder)
-
     # ---------- helper roles summary ----------
 
     @rx.var

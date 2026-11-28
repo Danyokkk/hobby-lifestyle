@@ -26,7 +26,8 @@ def locked():
         rx.el.form(
             rx.el.p(t("Enter the admin password to change the rules."), class_name="secondary"),
             rx.el.input(type="password", name="password", class_name="input", auto_complete="current-password",
-                        placeholder=t("Admin password"), required=True, custom_attrs={"aria-label": t("Admin password")}),
+                        placeholder=t("Admin password"), required=True,
+                        custom_attrs={"aria-label": t("Admin password")}),
             error_text(AdminState.admin_error),
             button(t("Unlock"), variant="primary", type="submit"),
             on_submit=AdminState.unlock,

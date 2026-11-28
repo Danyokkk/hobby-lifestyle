@@ -12,6 +12,7 @@ import secrets
 
 import reflex as rx
 
+from project5 import auth
 from project5 import rules as scoring
 from project5.state.app import AppState
 
@@ -27,7 +28,6 @@ class RuleField:
 
 class AdminState(AppState):
     _unlocked: bool = False  # backend only: the browser cannot set it
-    _attempts: int = 0  # wrong passwords in this session
     unlocked_view: bool = False
     admin_error: str = ""
 
@@ -44,16 +44,18 @@ class AdminState(AppState):
     def unlock(self, form: dict):
         expected = os.getenv("ADMIN_PASSWORD", "").strip()
         given = str(form.get("password", ""))
-        if self._attempts >= 5:
-            self.admin_error = self._t("Too many tries. Reload the page later.")
+        # Counted on the server per address, so reloading the page does not reset it.
+        who = f"admin:{self.router.session.client_ip}"
+        if auth.too_many_tries(who):
+            self.admin_error = self._t("Too many tries. Wait 15 minutes and try again.")
             return
         if expected and secrets.compare_digest(given.encode(), expected.encode()):
+            auth.clear_tries(who)
             self._unlocked = True
             self.unlocked_view = True
             self.admin_error = ""
-            self._attempts = 0
         else:
-            self._attempts += 1
+            auth.wrong_try(who)
             self.admin_error = self._t("Wrong password.")
 
     @rx.event
@@ -78,7 +80,7 @@ class AdminState(AppState):
                 return rx.toast.error(self._t("Use whole numbers only."))
         values["leaderboard"] = form.get("leaderboard") in ("on", True, "true")
         self.rules = scoring.save(scoring.Rules(**values))
-        self._publish_feed()
+        self._save()
         return rx.toast.success(self._t("Rules saved. Everyone sees them on their next page load."))
 
     @rx.event

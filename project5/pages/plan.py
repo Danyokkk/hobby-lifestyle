@@ -5,14 +5,14 @@ from __future__ import annotations
 
 import reflex as rx
 
-from project5.components.icons import icon
 from project5.components.calendar_card import calendar_section
+from project5.components.health import health_card
+from project5.components.icons import icon
 from project5.components.layout import layout
 from project5.components.ui import empty_state, icon_button, link, section, segmented, switch, t, tag
 from project5.i18n import DAYS_SHORT
 from project5.state import AppState, PlanState
 from project5.state.plan import DayView, MonthCell, ReminderView
-
 
 # ---------- week ----------
 
@@ -179,6 +179,22 @@ ROLES = (
 )
 
 
+def resource_row(r):
+    """A web result opens in a new tab; a built-in one is plain text."""
+    title = rx.cond(
+        r.url != "",
+        rx.el.a(r.title, icon("ArrowSquareOut", 12), href=r.url, target="_blank", rel="noopener noreferrer",
+                class_name="resource-link"),
+        rx.el.span(r.title),
+    )
+    return rx.el.div(
+        rx.el.p(rx.el.span(r.kind, class_name="tag"), " ", r.source, ": ", title, class_name="small secondary"),
+        rx.cond(r.note != "", rx.el.p(r.note, class_name="tiny muted")),
+        class_name="stack",
+        style={"gap": "2px"},
+    )
+
+
 def helpers():
     def role(icon_name: str, name: str, what: str, *body):
         return rx.el.div(
@@ -198,11 +214,7 @@ def helpers():
         rx.el.div(
             role(
                 "MagnifyingGlass", "Researcher", "Guides and resources",
-                rx.foreach(
-                    PlanState.resource_views,
-                    lambda r: rx.el.p(rx.el.span(r.kind, class_name="tag"), " ", r.source, ": ", r.title,
-                                      class_name="small secondary"),
-                ),
+                rx.foreach(PlanState.resource_views, resource_row),
             ),
             role(
                 "CalendarPlus", "Planner", "Sessions in your timetable",
@@ -245,7 +257,7 @@ def plan_page() -> rx.Component:
             week_view(),
         ),
         # Both columns start with a section heading, so their tops line up.
-        rx.el.div(rx.el.div(milestones(), calendar_section(), class_name="stack-lg"),
+        rx.el.div(rx.el.div(health_card(), milestones(), calendar_section(), class_name="stack-lg"),
                   rx.el.div(helpers(), class_name="stack-lg"),
                   class_name="grid-2 stack-lg"),
     )

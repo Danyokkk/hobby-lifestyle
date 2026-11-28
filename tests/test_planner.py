@@ -54,7 +54,7 @@ def test_three_helpers_report_in_order():
 def test_running_never_on_back_to_back_days():
     result = make_plan(seed.profile(), guitar_goal(hobby="Running"), seed.members(), TODAY)
     week1 = sorted(dt.date.fromisoformat(s.date) for s in result.plan.sessions if s.week == 1)
-    gaps = [(b - a).days for a, b in zip(week1, week1[1:])]
+    gaps = [(b - a).days for a, b in zip(week1, week1[1:], strict=False)]
     assert all(gap >= 2 for gap in gaps)
 
 

@@ -1,9 +1,11 @@
 """AppState: the one place that owns the user's data.
 
 Feature states (Today, Plan, Community, ...) inherit from AppState, so they
-can read and change this data directly. Accounts live in shared backend
-memory, so several browser tabs can log into different profiles and chat with
-each other; language, the habit log and calendar links stay in each browser.
+can read and change this data directly. Each browser is signed into one
+account (a session cookie checked on the server); every change is saved to
+the database right away (project5/store.py), so progress survives restarts
+and follows the user to other devices. Only the language and the quick-tour
+flag stay in the browser.
 """
 
 from __future__ import annotations
@@ -11,21 +13,31 @@ from __future__ import annotations
 import copy
 import dataclasses
 import datetime as dt
+import logging
 import os
 import secrets
 
 import reflex as rx
 
 from project5 import rules as scoring
-from project5 import seed
-from project5.agents import habits, make_plan, streak
+from project5 import seed, store
+from project5.agents import habits, health, streak
 from project5.agents.adjust import fit_around_busy
-from project5.agents.calendar import fetch_busy, google_link, looks_like_ical_url, plan_ics, subscribe_links, \
-    write_feed
-from project5.agents.planner import monday_of, to_minutes
+from project5.agents.calendar import (
+    fetch_busy,
+    google_link,
+    looks_like_ical_url,
+    plan_ics,
+    remove_feed,
+    subscribe_links,
+    write_feed,
+)
+from project5.agents.planner import to_minutes
 from project5.i18n import DAYS_LONG, DAYS_SHORT, MONTHS_LONG, MONTHS_SHORT, RU, first_lower, plural, tr
 from project5.models import DAYS, ChatMessage, ChatRoom, Goal, Member, Milestone, Profile, Resource, Session
 from project5.rules import Rules
+
+log = logging.getLogger(__name__)
 
 CALENDAR_SYNC_MINUTES = 15  # read the user's own calendar again after this long
 
@@ -92,7 +104,6 @@ class SessionView:
     status: str
     reminder: bool
     points: int
-    is_past: bool
     calendar_url: str
 
 
@@ -111,7 +122,6 @@ def to_view(session: Session, today: dt.date, lang: str = "en", rules: Rules | N
         status=session.status,
         reminder=session.reminder,
         points=session_points(session, rules),
-        is_past=session.date < today.isoformat(),
         calendar_url=google_link(title, detail, session.date, session.start, session.minutes),
     )
 
@@ -128,6 +138,18 @@ class ResourceView:
     kind: str
     source: str
     title: str
+    url: str = ""
+    note: str = ""
+
+
+@dataclasses.dataclass
+class HealthView:
+    """One problem the plan health check found, ready to show."""
+
+    kind: str
+    severity: str  # "high" | "medium" | "low"
+    text: str
+    fix: str
 
 
 @dataclasses.dataclass
@@ -151,164 +173,16 @@ class Coach:
     tone: str  # "risk" | "good" | "info"
 
 
-@dataclasses.dataclass
-class ProfileOptionView:
-    """Pre-formatted row for the profile switcher modal."""
-
-    id: str
-    name: str
-    initials: str
-    detail: str
-    points: int
-    is_current: bool
+# Pages a new account can open before it has a plan.
+SETUP_ROUTES = ("/onboarding", "/goal", "/profile", "/plans", "/admin")
+# Cookies over https only, when the app runs at an https address.
+SECURE_COOKIE = os.getenv("PUBLIC_URL", "").strip().startswith("https://")
 
 
-# ---------- Shared In-Memory Store Across Tabs ----------
-
-@dataclasses.dataclass
-class _UserAccount:
-    id: str
-    profile: Profile
-    goal: Goal
-    plan_weeks: int
-    milestones: list[Milestone]
-    sessions: list[Session]
-    resources: list[Resource]
-    practice_days: list[str]
-    earlier_points: int = 0
-    goals_completed: int = 1
-    subscription: str = "Basic"
-    requested: list[str] = dataclasses.field(default_factory=list)
-    history_days: list[str] = dataclasses.field(default_factory=list)  # active days from earlier goals
-
-
-_STORE_READY: bool = False
-_ACCOUNTS: dict[str, _UserAccount] = {}
-_MEMBERS: dict[str, Member] = {}
-_ROOMS: list[ChatRoom] = []
-_MESSAGES: list[ChatMessage] = []
-
-
-def _sync_member(acc: _UserAccount, today: dt.date):
-    """Points and streak on the shared leaderboard, by the admin's rules."""
-    rules = scoring.load()
-    done_pts = sum(session_points(s, rules) for s in acc.sessions if s.status == "done")
-    pts = acc.earlier_points + done_pts + rules.practice_points * len(acc.practice_days)
-    active = {s.date for s in acc.sessions if s.status == "done"} | set(acc.practice_days) | set(acc.history_days)
-    _MEMBERS[acc.id] = Member(
-        id=acc.id,
-        name=acc.profile.name,
-        initials=(acc.profile.name[:2] or "ME").upper(),
-        hobby=acc.goal.hobby,
-        level=acc.goal.level,
-        points=pts,
-        streak=streak.compute(active, today, rules.freezes_per_week).count,
-        city=getattr(acc.profile, "city", "Kyiv") or "Kyiv",
-        show_on_leaderboard=acc.profile.show_on_leaderboard,
-    )
-
-
-def _make_preset_account(
-    uid: str,
-    name: str,
-    city: str,
-    hobby: str,
-    target: str,
-    level: str,
-    target_pts: int,
-    today: dt.date,
-    show_on_leaderboard: bool = True,
-) -> _UserAccount:
-    prof = Profile(
-        name=name,
-        fitness="Moderate",
-        session_minutes=45,
-        skills=["Fundamentals"],
-        free_slots=copy.deepcopy(seed.profile().free_slots),
-        show_on_leaderboard=show_on_leaderboard,
-        city=city,
-    )
-    start = monday_of(today) - dt.timedelta(weeks=2)
-    g = Goal(
-        hobby=hobby,
-        target=target,
-        level=level,
-        start_date=start.isoformat(),
-        deadline=(start + dt.timedelta(weeks=8, days=-1)).isoformat(),
-    )
-    res = make_plan(prof, g, seed.members(), today)
-    assert res.plan is not None, res.error
-    for n, s in enumerate([s for s in res.plan.sessions if s.date < today.isoformat()]):
-        s.status = "skipped" if n in (2, 7) else "done"
-        s.reminder = False
-    p_days = seed.practice_days(res.plan.sessions, today)
-    rules = scoring.load()
-    earned = (sum(session_points(s, rules) for s in res.plan.sessions if s.status == "done")
-              + rules.practice_points * len(p_days))
-    return _UserAccount(
-        id=uid,
-        profile=prof,
-        goal=g,
-        plan_weeks=res.plan.weeks,
-        milestones=res.plan.milestones,
-        sessions=res.plan.sessions,
-        resources=res.plan.resources,
-        practice_days=p_days,
-        earlier_points=max(0, target_pts - earned),
-        goals_completed=1,
-    )
-
-
-def _ensure_store(today: dt.date):
-    global _STORE_READY
-    if _STORE_READY:
-        return
-
-    # 1. Default user: Danylo (u0)
-    d_plan = seed.plan(today)
-    d_prof = seed.profile()
-    d_prof.city = "Limassol"
-    d_acc = _UserAccount(
-        id="u0",
-        profile=d_prof,
-        goal=d_plan.goal,
-        plan_weeks=d_plan.weeks,
-        milestones=d_plan.milestones,
-        sessions=d_plan.sessions,
-        resources=d_plan.resources,
-        practice_days=seed.practice_days(d_plan.sessions, today),
-        earlier_points=seed.EARLIER_POINTS,
-        goals_completed=1,
-        history_days=seed.history_days(d_plan.goal, today),
-    )
-    _ACCOUNTS["u0"] = d_acc
-    _sync_member(d_acc, today)
-
-    # 2. Build accounts directly from seed.members()
-    for m in seed.members():
-        _MEMBERS[m.id] = copy.deepcopy(m)
-        acc = _make_preset_account(
-            uid=m.id,
-            name=m.name,
-            city=m.city,
-            hobby=m.hobby,
-            target=DEFAULT_HOBBY_TARGETS.get(m.hobby, "Play 5 songs on guitar"),
-            level=m.level,
-            target_pts=m.points,
-            today=today,
-            show_on_leaderboard=m.show_on_leaderboard,
-        )
-        _ACCOUNTS[m.id] = acc
-        _MEMBERS[m.id] = copy.deepcopy(m)
-
-    # Filled in place: other modules (community.py) hold these same lists.
-    _ROOMS[:] = copy.deepcopy(seed.rooms())
-    name_to_id = {m.name: m.id for m in _MEMBERS.values()}
-    _MESSAGES[:] = [
-        dataclasses.replace(msg, author_id=name_to_id.get(msg.author, ""))
-        for msg in seed.messages()
-    ]
-    _STORE_READY = True
+def board_row(user_id: str, profile: Profile, goal: Goal, points: int, streak_days: int) -> Member:
+    """This user's public row on the leaderboard (never their plan or timetable)."""
+    return Member(user_id, profile.name, (profile.name[:2] or "ME").upper(), goal.hobby, goal.level, points,
+                  streak_days, profile.city, profile.show_on_leaderboard)
 
 
 class AppState(rx.State):
@@ -319,22 +193,25 @@ class AppState(rx.State):
     origin: str = ""  # the address the browser opened, for the calendar feed link
     client_synced: bool = False
 
-    # Per-tab logged-in user ID (defaults to Danylo "u0").
-    user_id: str = "u0"
-    switcher_open: bool = False
-    new_profile_name: str = ""
-    new_profile_city: str = "Kyiv"
-    new_profile_hobby: str = "Guitar"
-    new_profile_level: str = "Beginner"
-    new_profile_error: str = ""
+    # The signed-in account. The browser holds only a random session token
+    # (a cookie); the user id stays on the server (backend-only var).
+    session_token: str = rx.Cookie("", name="hl_session", max_age=store.SESSION_DAYS * 86400, same_site="lax",
+                                   secure=SECURE_COOKIE)
+    _user_id: str = ""
+    account_email: str = ""
+    is_demo: bool = False
+    account_open: bool = False
 
     # Kept in the browser, so the choice survives a reload.
     lang: str = rx.LocalStorage("en", name="hl_lang", sync=True)
     tutorial_seen: str = rx.LocalStorage("", name="hl_tutorial_seen")
-    habits_json: str = rx.LocalStorage("", name="hl_habits")
-    feed_token: str = rx.LocalStorage("", name="hl_feed")
-    feed_on: str = rx.LocalStorage("", name="hl_feed_on")  # "1" once the Hobby Lifestyle calendar is added
-    ical_url: str = rx.LocalStorage("", name="hl_ical")  # the user's own calendar (secret iCal address)
+
+    # Saved with the account: what the assistant learned and both calendar links.
+    habits_json: str = ""
+    feed_token: str = ""
+    feed_on: str = ""  # "1" once the Hobby Lifestyle calendar is added
+    ical_url: str = ""  # the user's own calendar (secret iCal address)
+    requested: list[str] = []  # people you sent a connect request to
     tutorial_step: int = 0
     tutorial_open: bool = False
 
@@ -375,17 +252,20 @@ class AppState(rx.State):
 
     @rx.event
     def load(self):
-        """Fill in the starting data once per visitor, refresh shared data on every page load."""
+        """Runs on every page: checks the sign-in, loads the account once, refreshes shared data."""
         self.rules = scoring.load()  # the admin may have changed them
-        if not self.ready:
-            today = dt.date.today()
-            self.today_iso = today.isoformat()
-            self._load_user(self.user_id or "u0", today)
-            self.ready = True
-            if not self.tutorial_seen:
-                self.tutorial_open = True
+        user = store.session_user(self.session_token)
+        if user is None:  # signed out here or on another device, or the session expired
+            if self.ready or self.session_token:
+                self._clear()
+            return rx.redirect("/login")
+        if not self.ready or user.id != self._user_id:
+            self._open_account(user, dt.date.today())
         else:
-            self._refresh_shared(parse_day(self.today_iso))
+            self._refresh_shared()
+        path = self.router.page.path
+        if not self.goal.target and path not in SETUP_ROUTES:
+            return rx.redirect("/onboarding" if not self.profile.free_slots else "/goal")
         # Ask the browser for its own date, time zone and address.
         return rx.call_script(
             "[new Date().toLocaleDateString('sv'), new Date().getTimezoneOffset(), window.location.origin]",
@@ -403,13 +283,11 @@ class AppState(rx.State):
         if not self.client_synced:
             self.client_synced = True
             self.today_iso = local.isoformat()  # a day starts at the user's own midnight
-            if not habits.load(self.habits_json)[0]:
-                self.habits_json = habits.dump(seed.habit_events(self.sessions), [])
         elif local.isoformat() > self.today_iso:
             self.today_iso = local.isoformat()  # midnight passed while the app was open: a new day
         if not self.feed_token:
             self.feed_token = secrets.token_urlsafe(18)
-        self._publish_feed()
+        self._save()
         if self.ical_url and dt.datetime.now().timestamp() - self.calendar_synced_at > CALENDAR_SYNC_MINUTES * 60:
             self._quiet_sync = True
             return AppState.sync_calendar
@@ -417,157 +295,94 @@ class AppState(rx.State):
 
     def _now(self) -> dt.datetime:
         """The user's wall-clock time (their time zone, from the browser)."""
-        return dt.datetime.now(dt.timezone.utc).replace(tzinfo=None) - dt.timedelta(minutes=self.tz_offset)
+        return dt.datetime.now(dt.UTC).replace(tzinfo=None) - dt.timedelta(minutes=self.tz_offset)
 
-    # ---------- internal store sync ----------
+    # ---------- the account ----------
 
-    def _refresh_shared(self, today: dt.date | None = None):
-        today = today or parse_day(self.today_iso)
-        _ensure_store(today)
-        self.members = [copy.deepcopy(m) for uid, m in _MEMBERS.items() if uid != self.user_id]
-        # A room for a specific hobby is ONLY visible to hobbyists with that hobby selected
-        self.rooms = [copy.deepcopy(r) for r in _ROOMS if r.hobby == self.goal.hobby]
-        self.messages = copy.deepcopy(_MESSAGES)
-
-    def _load_user(self, uid: str, today: dt.date):
-        _ensure_store(today)
-        if uid not in _ACCOUNTS:
-            uid = "u0"
-        acc = _ACCOUNTS[uid]
-        self.user_id = acc.id
-        self.profile = copy.deepcopy(acc.profile)
-        self.goal = copy.deepcopy(acc.goal)
-        self.plan_weeks = acc.plan_weeks
-        self.milestones = copy.deepcopy(acc.milestones)
-        self.sessions = copy.deepcopy(acc.sessions)
-        self.resources = copy.deepcopy(acc.resources)
-        self.practice_days = list(acc.practice_days)
-        self.history_days = list(acc.history_days)
-        self.earlier_points = acc.earlier_points
-        self.goals_completed = acc.goals_completed
-        self.subscription = acc.subscription
-        self._refresh_shared(today)
-
-    def _persist_account(self):
-        if not self.ready:
-            return
-        today = parse_day(self.today_iso)
-        _ensure_store(today)
-        prev = _ACCOUNTS.get(self.user_id)
-        req = list(prev.requested) if prev else []
-        acc = _UserAccount(
-            id=self.user_id,
-            profile=copy.deepcopy(self.profile),
-            goal=copy.deepcopy(self.goal),
-            plan_weeks=self.plan_weeks,
-            milestones=copy.deepcopy(self.milestones),
-            sessions=copy.deepcopy(self.sessions),
-            resources=copy.deepcopy(self.resources),
-            practice_days=list(self.practice_days),
-            earlier_points=self.earlier_points,
-            goals_completed=self.goals_completed,
-            subscription=self.subscription,
-            requested=req,
-            history_days=list(self.history_days),
-        )
-        _ACCOUNTS[self.user_id] = acc
-        _sync_member(acc, today)
-        self._refresh_shared(today)
-
-    # ---------- multi-profile login / switcher ----------
-
-    @rx.var(cache=False)  # reads the shared store, which Reflex cannot track
-    def login_profile_views(self) -> list[ProfileOptionView]:
-        today = parse_day(self.today_iso)
-        _ensure_store(today)
-        out: list[ProfileOptionView] = []
-        for uid in _ACCOUNTS:
-            m = _MEMBERS.get(uid)
-            if m is None:
-                continue
-            detail = f"{self._t(m.hobby)} · {self._t(m.level)} · {m.city}"
-            out.append(
-                ProfileOptionView(
-                    id=m.id,
-                    name=m.name,
-                    initials=m.initials,
-                    detail=detail,
-                    points=m.points,
-                    is_current=(m.id == self.user_id),
-                )
-            )
-        return out
-
-    @rx.event
-    def open_switcher(self):
+    def _open_account(self, user: store.User, today: dt.date):
+        """Fills the state from the saved account (a new account starts empty)."""
+        data = user.data
+        self._user_id, self.account_email, self.is_demo = user.id, user.email, user.is_demo
+        self.today_iso = today.isoformat()
+        try:
+            self.profile = store.profile_from(data["profile"])
+            self.goal = store.goal_from(data["goal"])
+        except (KeyError, TypeError):
+            self.profile = Profile(user.name, "Moderate", 45, [], [])
+            self.goal = Goal("Guitar", "", "Beginner", "", "")
+            data = {}
+        self.plan_weeks = int(data.get("plan_weeks", 0))
+        self.milestones = store.milestones_from(data.get("milestones", []))
+        self.sessions = store.sessions_from(data.get("sessions", []))
+        self.resources = store.resources_from(data.get("resources", []))
+        self.practice_days = list(data.get("practice_days", []))
+        self.history_days = list(data.get("history_days", []))
+        self.earlier_points = int(data.get("earlier_points", 0))
+        self.goals_completed = int(data.get("goals_completed", 0))
+        self.subscription = str(data.get("subscription", "Basic"))
+        self.habits_json = str(data.get("habits", ""))
+        self.feed_token = str(data.get("feed_token", ""))
+        self.feed_on = str(data.get("feed_on", ""))
+        self.ical_url = str(data.get("ical_url", ""))
+        self.requested = list(data.get("requested", []))
+        self.ready = True
         self._refresh_shared()
-        self.new_profile_error = ""
-        self.switcher_open = True
+        if not self.tutorial_seen and self.goal.target:
+            self.tutorial_open = True
 
-    @rx.event
-    def close_switcher(self):
-        self.switcher_open = False
-        self.new_profile_error = ""
+    def _progress(self) -> dict:
+        """Everything saved for the account, as plain JSON."""
+        return {
+            "profile": store.to_json(self.profile), "goal": store.to_json(self.goal),
+            "plan_weeks": self.plan_weeks, "milestones": store.to_json(self.milestones),
+            "sessions": store.to_json(self.sessions), "resources": store.to_json(self.resources),
+            "practice_days": self.practice_days, "history_days": self.history_days,
+            "earlier_points": self.earlier_points, "goals_completed": self.goals_completed,
+            "subscription": self.subscription, "habits": self.habits_json, "feed_token": self.feed_token,
+            "feed_on": self.feed_on, "ical_url": self.ical_url, "requested": self.requested,
+        }
 
-    @rx.event
-    def set_new_profile_name(self, value: str):
-        self.new_profile_name = value
-        self.new_profile_error = ""
-
-    @rx.event
-    def set_new_profile_city(self, value: str):
-        self.new_profile_city = value
-
-    @rx.event
-    def set_new_profile_hobby(self, value: str | list[str]):
-        self.new_profile_hobby = value if isinstance(value, str) else value[0]
-
-    @rx.event
-    def set_new_profile_level(self, value: str | list[str]):
-        self.new_profile_level = value if isinstance(value, str) else value[0]
-
-    @rx.event
-    def switch_profile(self, target_user_id: str):
-        today = parse_day(self.today_iso)
-        self._persist_account()
-        self._load_user(target_user_id, today)
+    def _save(self):
+        """Saves the account and rewrites the live calendar; called after every change."""
+        if not self._user_id:
+            return
         self._publish_feed()
-        self.switcher_open = False
-        return rx.toast.success(self._t("Logged in as {name}.").format(name=self.profile.name))
+        row = board_row(self._user_id, self.profile, self.goal, self.points, self.streak) if self.goal.target \
+            else Member(self._user_id, self.profile.name, "", "", "", 0, 0, "", False)
+        store.save_progress(self._user_id, self._progress(), row)
+
+    def _refresh_shared(self):
+        """The leaderboard and rooms: sample people plus everyone who signed up."""
+        self.members = [*seed.members(), *store.board_members(exclude=self._user_id)]
+        self.rooms = [r for r in seed.rooms() if r.hobby == self.goal.hobby]
 
     @rx.event
-    def create_and_login_profile(self, form_data: dict | None = None):
-        name = self.new_profile_name.strip()
-        if not name:
-            self.new_profile_error = self._t("Enter a name for the profile.")
-            return None
-        if len(name) > 28:
-            self.new_profile_error = self._t("Keep the name under 28 characters.")
-            return None
-        today = parse_day(self.today_iso)
-        self._persist_account()
-        uid = f"u{len(_MEMBERS) + 1}"
-        acc = _make_preset_account(
-            uid=uid,
-            name=name,
-            city=self.new_profile_city.strip() or "Kyiv",
-            hobby=self.new_profile_hobby,
-            target=DEFAULT_HOBBY_TARGETS.get(self.new_profile_hobby, "Play 5 songs on guitar"),
-            level=self.new_profile_level,
-            target_pts=0,
-            today=today,
-        )
-        acc.practice_days = []
-        acc.earlier_points = 0
-        acc.goals_completed = 0
-        _ACCOUNTS[uid] = acc
-        _sync_member(acc, today)
-        self.new_profile_name = ""
-        self.new_profile_error = ""
-        self._load_user(uid, today)
-        self._publish_feed()
-        self.switcher_open = False
-        return rx.toast.success(self._t("Created and logged in as {name}.").format(name=self.profile.name))
+    def set_account_open(self, value: bool):
+        self.account_open = value
+
+    def _clear(self):
+        """Forgets the account in this browser tab (all states), keeping language and tour."""
+        root = self
+        while type(root) is not AppState:
+            root = root.parent_state
+        lang, seen = root.lang, root.tutorial_seen
+        root.reset()  # also clears the session cookie
+        root.lang, root.tutorial_seen = lang, seen
+
+    @rx.event
+    def sign_out(self):
+        store.end_session(self.session_token)
+        self._clear()
+        return rx.redirect("/login")
+
+    @rx.event
+    def delete_account(self):
+        if self._user_id:
+            if self.feed_token:
+                remove_feed(self.feed_token)
+            store.delete_user(self._user_id)
+        self._clear()
+        return [rx.redirect("/login"), rx.toast(self._t("Your account and everything in it was deleted."))]
 
     # ---------- language ----------
 
@@ -584,7 +399,7 @@ class AppState(rx.State):
     @rx.event
     def set_lang(self, lang: str | list[str]):
         self.lang = lang if isinstance(lang, str) else lang[0]
-        self._publish_feed()
+        self._save()
 
     # ---------- tutorial ----------
 
@@ -790,12 +605,14 @@ class AppState(rx.State):
     @rx.event
     def forget_habits(self):
         self.habits_json = habits.dump([], [])
+        self._save()
         return rx.toast(self._t("Cleared. The assistant starts learning again from now."))
 
     @rx.event
     def forget_note(self, note: str):
         events, notes = habits.load(self.habits_json)
         self.habits_json = habits.dump(events, [n for n in notes if n != note])
+        self._save()
 
     # ---------- the coach line on Today ----------
 
@@ -869,16 +686,6 @@ class AppState(rx.State):
         return sum(1 for s in self.sessions if s.status == "done")
 
     @rx.var
-    def week_done(self) -> int:
-        week = self.current_week
-        return sum(1 for s in self.sessions if s.week == week and s.status == "done")
-
-    @rx.var
-    def week_total(self) -> int:
-        week = self.current_week
-        return sum(1 for s in self.sessions if s.week == week)
-
-    @rx.var
     def goal_target(self) -> str:
         return self._t(self.goal.target)
 
@@ -903,7 +710,9 @@ class AppState(rx.State):
 
     @rx.var
     def resource_views(self) -> list[ResourceView]:
-        return [ResourceView(self._t(r.kind), r.source, self._t(r.title)) for r in self.resources]
+        # Web results are already in the user's language; only the built-in list is translated.
+        return [ResourceView(self._t(r.kind), r.source, r.title if r.url else self._t(r.title), r.url, r.note)
+                for r in self.resources]
 
     @rx.var
     def deadline_label(self) -> str:
@@ -932,18 +741,6 @@ class AppState(rx.State):
         return [to_view(first, parse_day(self.today_iso), self.lang, self.rules)]
 
     @rx.var
-    def my_rank(self) -> int:
-        """Your place among people with the same hobby and level (0 = hidden)."""
-        if not self.profile.show_on_leaderboard:
-            return 0
-        others = [
-            m.points
-            for m in self.members
-            if m.hobby == self.goal.hobby and m.level == self.goal.level and m.show_on_leaderboard
-        ]
-        return 1 + sum(1 for p in others if p > self.points)
-
-    @rx.var
     def initials(self) -> str:
         return (self.profile.name[:2] or "Me").upper()
 
@@ -965,16 +762,16 @@ class AppState(rx.State):
         session.reminder = False
         self._log("done", session.date, session.start, session.minutes)
         self._after_activity(was_done, before)
-        self._publish_feed()
+        self._save()
         points = session_points(session, self.rules)
         # Goal reached: every session that was not skipped is done.
         if all(s.status in ("done", "skipped") for s in self.sessions):
             self.goals_completed += 1
             self.earlier_points += self.rules.goal_points
-            self._persist_account()
+            self._save()
             return self._t("Goal reached: {goal}. +{points} points.").format(
                 goal=self._t(self.goal.target), points=self.rules.goal_points)
-        self._persist_account()
+        self._save()
         if self.streak > before:
             return self._t("+{points} points. Streak: {days} {label}.").format(
                 points=points, days=self.streak, label=self.streak_label)
@@ -987,8 +784,7 @@ class AppState(rx.State):
             return rx.toast.error(self._t("That session no longer exists."))
         if session.status == "done":
             session.status = "planned"
-            self._publish_feed()
-            self._persist_account()
+            self._save()
             return None
         message = self.complete(session_id)
         return None if self.celebrate else rx.toast.success(message)  # the celebration already says it
@@ -1001,8 +797,7 @@ class AppState(rx.State):
         self.practice_days = [*self.practice_days, self.today_iso]
         self._log("practice", minutes=self.rules.practice_minutes)
         self._after_activity(was_done, before)
-        self._publish_feed()
-        self._persist_account()
+        self._save()
         return self._t("+{points} points. Streak: {days} {label}.").format(
             points=self.rules.practice_points, days=self.streak, label=self.streak_label)
 
@@ -1010,8 +805,7 @@ class AppState(rx.State):
     def toggle_practice(self):
         if self.today_iso in self.practice_days:
             self.practice_days = [d for d in self.practice_days if d != self.today_iso]
-            self._publish_feed()
-            self._persist_account()
+            self._save()
             return None
         message = self.practice()
         return None if self.celebrate else rx.toast.success(message)
@@ -1023,8 +817,7 @@ class AppState(rx.State):
         session.status = "skipped"
         session.reminder = False
         self._log("skip", session.date, session.start, session.minutes)
-        self._publish_feed()
-        self._persist_account()
+        self._save()
         return self._t("Skipped {title}.").format(title=self._t(session.title))
 
     @rx.event
@@ -1037,8 +830,7 @@ class AppState(rx.State):
         if session is not None:
             session.status = "planned"
             session.reminder = True
-            self._publish_feed()
-            self._persist_account()
+            self._save()
 
     def move_session(self, session_id: str, date: str, start: str, minutes: int):
         session = self._find(session_id)
@@ -1050,21 +842,19 @@ class AppState(rx.State):
         session.minutes = minutes
         session.status = "planned"
         self.sessions = sorted(self.sessions, key=lambda s: (s.date, s.start))
-        self._publish_feed()
-        self._persist_account()
+        self._save()
 
     @rx.event
     def set_reminder(self, session_id: str, enabled: bool):
         session = self._find(session_id)
         if session is not None:
             session.reminder = enabled
-            self._publish_feed()
-            self._persist_account()
+            self._save()
 
     @rx.event
     def choose_subscription(self, name: str):
         self.subscription = name
-        self._persist_account()
+        self._save()
         return rx.toast.success(self._t("{plan} is now your plan.").format(plan=self._t(name)))
 
     # ---------- the Hobby Lifestyle calendar (a live feed) ----------
@@ -1105,7 +895,7 @@ class AppState(rx.State):
         try:
             write_feed(self.feed_token, plan_ics(self._feed_events(), "Hobby Lifestyle", live=True))
         except (OSError, ValueError) as error:
-            print(f"Calendar feed error: {error!r}")
+            log.warning("Calendar feed error: %r", error)
 
     @rx.var
     def feed_url(self) -> str:
@@ -1127,7 +917,7 @@ class AppState(rx.State):
         if not self.feed_token:
             self.feed_token = secrets.token_urlsafe(18)
         self.feed_on = "1"
-        self._publish_feed()
+        self._save()
         return rx.redirect(self.feed_links["google"], is_external=True)
 
     @rx.event
@@ -1135,7 +925,7 @@ class AppState(rx.State):
         if not self.feed_token:
             self.feed_token = secrets.token_urlsafe(18)
         self.feed_on = "1"
-        self._publish_feed()
+        self._save()
         return rx.redirect(self.feed_links["webcal"], is_external=True)
 
     @rx.event
@@ -1143,14 +933,16 @@ class AppState(rx.State):
         if not self.feed_token:
             self.feed_token = secrets.token_urlsafe(18)
         self.feed_on = "1"
-        self._publish_feed()
+        self._save()
         return [rx.set_clipboard(self.feed_url), rx.toast.success(self._t("Calendar address copied."))]
 
     @rx.event
     def stop_calendar(self):
         """Turn the feed off and give it a new address, so the old one stops working."""
+        remove_feed(self.feed_token)  # the old address stops working
         self.feed_on = ""
         self.feed_token = secrets.token_urlsafe(18)
+        self._save()
         return rx.toast(self._t("The Hobby Lifestyle calendar stopped updating. Remove it in Google Calendar."))
 
     @rx.event
@@ -1174,6 +966,41 @@ class AppState(rx.State):
             rx.toast.success(self._t("Plan saved. In Google Calendar: Settings, Import, choose the file.")),
         ]
 
+    # ---------- plan health check ----------
+
+    def _health_args(self):
+        return self.profile, self.goal, parse_day(self.today_iso), self._busy(), self._habit_events()
+
+    @rx.var
+    def health(self) -> list[HealthView]:
+        """Problems in the plan and progress, most urgent first (agents/health.py)."""
+        if not self.ready or not self.goal.target or not self.today_iso:
+            return []
+        profile, goal, today, busy, events = self._health_args()
+        return [HealthView(i.kind, i.severity, self._t(i.text).format(**i.values), self._t(i.fix))
+                for i in health.check(profile, goal, self.sessions, today, busy, events)]
+
+    @rx.event
+    def fix_health(self, kind: str):
+        profile, goal, today, busy, events = self._health_args()
+        sessions = copy.deepcopy(self.sessions)
+        changed = health.fix(kind, profile, goal, sessions, today, busy, events)
+        return self._after_fix(sessions, changed)
+
+    @rx.event
+    def fix_all_health(self):
+        profile, goal, today, busy, events = self._health_args()
+        sessions = copy.deepcopy(self.sessions)
+        changed = health.fix_all(profile, goal, sessions, today, busy, events)
+        return self._after_fix(sessions, changed)
+
+    def _after_fix(self, sessions: list[Session], changed: int):
+        if not changed:
+            return rx.toast(self._t("No free time left to fix that. Add free slots in your profile."))
+        self.sessions = sessions
+        self._save()
+        return rx.toast.success(self._t("Fixed. {count} sessions changed.").format(count=changed))
+
     # ---------- the user's own calendar (busy times) ----------
 
     @rx.event
@@ -1183,6 +1010,7 @@ class AppState(rx.State):
             return rx.toast.error(self._t("Paste the secret address in iCal format (it starts with https://)."))
         self.ical_url = url
         self.calendar_synced_at = 0.0
+        self._save()
         return AppState.sync_calendar
 
     @rx.event
@@ -1190,6 +1018,7 @@ class AppState(rx.State):
         self.ical_url = ""
         self.busy = {}
         self.calendar_status = ""
+        self._save()
         return rx.toast(self._t("Your calendar is disconnected."))
 
     @rx.event(background=True)
@@ -1203,7 +1032,7 @@ class AppState(rx.State):
         try:
             busy = await fetch_busy(url, today, 28)
         except Exception as exc:  # network, bad address, not a calendar
-            print(f"Calendar sync error: {exc!r}")
+            log.warning("Calendar sync error: %r", exc)
             busy = None
         async with self:
             self.calendar_syncing = False
@@ -1216,8 +1045,7 @@ class AppState(rx.State):
                 self.calendar_synced_at = dt.datetime.now().timestamp()
                 changes = fit_around_busy(self.profile, self.sessions, busy, today, self._habit_events())
                 self.sessions = list(self.sessions)
-                self._publish_feed()
-                self._persist_account()
+                self._save()
                 count = sum(len(v) for v in busy.values())
                 self.calendar_status = self._t("Synced at {time}. Busy times in the next 4 weeks: {count}.").format(
                     time=self._now().strftime("%H:%M"), count=count)
@@ -1225,6 +1053,7 @@ class AppState(rx.State):
                     toast = rx.toast.success(self._t(
                         "Your calendar changed, so sessions moved to free times: {count}.").format(count=len(changes)))
                 else:
-                    toast = None if quiet else rx.toast.success(self._t("Calendar synced. Your plan already fits around it."))
+                    toast = None if quiet else rx.toast.success(
+                        self._t("Calendar synced. Your plan already fits around it."))
         if toast is not None:
             yield toast

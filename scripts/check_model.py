@@ -46,6 +46,7 @@ def save(values: dict[str, str]) -> None:
             out.append(line)
     out += [f"{k}={v}" for k, v in values.items() if k not in keys]
     ENV.write_text("\n".join(out) + "\n")
+    ENV.chmod(0o600)  # the key file is readable by its owner only
 
 
 async def main() -> int:

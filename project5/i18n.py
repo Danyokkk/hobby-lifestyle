@@ -548,25 +548,13 @@ UI_RU: dict[str, str] = {
     "What they give you": "Что они дают",
     "Why we have them": "Зачем они нужны",
     "Wrong password.": "Неверный пароль.",
-    "Too many tries. Reload the page later.": "Слишком много попыток. Обновите страницу позже.",
     # profiles
-    "Switch profile": "Сменить профиль",
-    "Switch or log into another profile": "Сменить профиль или войти в другой",
     "Current": "Текущий",
     "Log in": "Войти",
-    "Log in as any profile to test chatrooms and leaderboards across tabs, or create a new profile.":
-        "Войдите в любой профиль, чтобы проверить чаты и рейтинги в разных вкладках, или создайте новый.",
-    "Create & log into new profile": "Новый профиль",
-    "Create & log in": "Создать и войти",
     "Name": "Имя",
     "City": "Город",
     "Your name": "Ваше имя",
-    "e.g. Olena": "например, Олена",
-    "e.g. Kyiv": "например, Киев",
     "Kyiv": "Киев",
-    "Logged in as {name}.": "Вы вошли как {name}.",
-    "Created and logged in as {name}.": "Профиль создан, вы вошли как {name}.",
-    "Enter a name for the profile.": "Введите имя для профиля.",
     "Keep the name under 28 characters.": "Имя должно быть короче 28 символов.",
     "points to the next level": "очков до следующего уровня",
     "{goal} points": "Очков: {goal}",
@@ -619,9 +607,10 @@ UI_RU: dict[str, str] = {
     "Clear what it learned": "Очистить изученное",
     "Cleared. The assistant starts learning again from now.": "Очищено. Ассистент начнёт изучать вас заново.",
     "Forget this": "Забыть",
-    "Learned from what you finish, skip and move, and from what you tell the assistant. Kept in this browser only.":
-        "Изучено по тому, что вы выполняете, пропускаете и переносите, и по вашим словам ассистенту. Хранится только "
-        "в этом браузере.",
+    "Learned from what you finish, skip and move, and from what you tell the assistant. Saved with your account; "
+    "clear it any time.":
+        "Изучено по тому, что вы выполняете, пропускаете и переносите, и по вашим словам ассистенту. Хранится в вашем "
+        "аккаунте, очистить можно в любой момент.",
     "Plan an extra session this week": "Добавь ещё одно занятие на этой неделе",
     "Still learning your rhythm: finish or skip a few sessions and tips will get personal.":
         "Ассистент ещё изучает ваш ритм: выполните или пропустите несколько занятий — и советы станут личными.",
@@ -636,6 +625,86 @@ UI_RU: dict[str, str] = {
     "afternoon": "днём",
     "evening": "вечером",
     "night": "ночью",
+    # ---------- accounts ----------
+    "Account": "Аккаунт",
+    "At least 8 characters, letters and numbers.": "Минимум 8 символов, буквы и цифры.",
+    "Cancel": "Отмена",
+    "Continue with Google": "Войти через Google",
+    "Create account": "Создать аккаунт",
+    "Delete": "Удалить",
+    "Delete account": "Удалить аккаунт",
+    "Delete for good": "Удалить навсегда",
+    "Demo account, removed after 7 days": "Демо-аккаунт, удалится через 7 дней",
+    "Email": "Почта",
+    "Email or password is wrong.": "Неверная почта или пароль.",
+    "Google sign-in did not finish. Please try again.": "Вход через Google не завершился. Попробуйте ещё раз.",
+    "Keep my progress": "Сохранить прогресс",
+    "Learn a new hobby in the time you actually have.": "Осваивайте новое хобби в то время, которое у вас правда есть.",
+    "Like it? Keep this progress: add an email and a password.":
+        "Нравится? Сохраните прогресс: добавьте почту и пароль.",
+    "Log in or sign up": "Вход или регистрация",
+    "Password": "Пароль",
+    "Profile and settings": "Профиль и настройки",
+    "Removes your plan, progress and messages for good.": "Удаляет ваш план, прогресс и сообщения навсегда.",
+    "Saved. This is now your account.": "Сохранено. Теперь это ваш аккаунт.",
+    "Sign out": "Выйти",
+    "Sign up": "Регистрация",
+    "That sign-in link expired. Please try again.": "Ссылка для входа устарела. Попробуйте ещё раз.",
+    "The demo is a private copy with sample progress. Nothing to sign up for.":
+        "Демо — ваша личная копия с примером прогресса. Регистрироваться не нужно.",
+    "This account uses Google sign-in.": "Этот аккаунт входит через Google.",
+    "Too many tries. Wait 15 minutes and try again.": "Слишком много попыток. Подождите 15 минут и попробуйте снова.",
+    "Try the demo": "Попробовать демо",
+    "Your account and everything in it was deleted.": "Аккаунт и всё, что в нём было, удалены.",
+    "or": "или",
+    "Enter a valid email address.": "Введите правильный адрес почты.",
+    "Use at least 8 characters for the password.": "Пароль должен быть не короче 8 символов.",
+    "Keep the password under 128 characters.": "Пароль должен быть короче 128 символов.",
+    "Mix letters with numbers or symbols.": "Добавьте к буквам цифры или символы.",
+    "Enter your name.": "Введите имя.",
+    "An account with this email already exists. Log in instead.":
+        "Аккаунт с этой почтой уже есть. Войдите в него.",
+    # ---------- web research ----------
+    "The Researcher is searching the web for guides...": "Исследователь ищет материалы в интернете...",
+    "Searched the web and proposed {count} guides, videos and drills.":
+        "Поискал в интернете и предложил материалов: {count} (статьи, видео, упражнения).",
+    "Opened every link: kept {kept} that work, dropped {dropped}.":
+        "Открыл каждую ссылку: рабочих оставлено {kept}, убрано {dropped}.",
+    "Used {count} checked links found for this goal earlier.":
+        "Взял проверенные ссылки, найденные для этой цели раньше: {count}.",
+    "Web search gave nothing usable ({reason}), so the built-in list is used.":
+        "Поиск в интернете не дал подходящего ({reason}), поэтому взят встроенный список.",
+    "no API key": "нет API-ключа",
+    "the search took too long": "поиск занял слишком много времени",
+    "the search failed": "поиск не удался",
+    "no link passed the check": "ни одна ссылка не прошла проверку",
+    # ---------- plan health ----------
+    "Plan health": "Состояние плана",
+    "All good: every session fits your free time and nothing is overdue.":
+        "Всё в порядке: занятия в свободном времени, ничего не просрочено.",
+    "Fix all": "Исправить всё",
+    "Fixed. {count} sessions changed.": "Исправлено. Изменено занятий: {count}.",
+    "No free time left to fix that. Add free slots in your profile.":
+        "Не осталось свободного времени, чтобы это исправить. Добавьте свободные окна в профиле.",
+    "{count} past sessions are still open. Mark what you did as done.":
+        "Прошедших занятий без отметки: {count}. Отметьте то, что сделали.",
+    "Mark them skipped": "Отметить пропущенными",
+    "{count} sessions are outside your free time.": "Занятий вне вашего свободного времени: {count}.",
+    "Move into free time": "Перенести в свободное время",
+    "{count} sessions clash with busy times in your calendar.":
+        "Занятий, которые пересекаются с делами в календаре: {count}.",
+    "Move them": "Перенести",
+    "{count} days have two sessions.": "Дней с двумя занятиями: {count}.",
+    "Spread them out": "Разнести по дням",
+    "Week {week} is much heavier than the others ({minutes} min).":
+        "Неделя {week} намного тяжелее остальных ({minutes} мин).",
+    "Move one session out": "Перенести одно занятие",
+    "{count} sessions are at times you usually skip.": "Занятий в то время, которое вы обычно пропускаете: {count}.",
+    "Move to better times": "Перенести на удобное время",
+    "You finished {done} of {past} sessions so far. At this pace you will do about {percent}% of the plan by the "
+    "deadline.":
+        "Выполнено {done} из {past} занятий. В таком темпе к сроку вы пройдёте около {percent}% плана.",
+    "Add a catch-up session": "Добавить занятие, чтобы догнать",
 }
 
 RU: dict[str, str] = {**CONTENT_RU, **UI_RU}

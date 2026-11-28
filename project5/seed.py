@@ -10,9 +10,10 @@ from __future__ import annotations
 import datetime as dt
 
 from project5.agents import make_plan
-from project5.agents.habits import Event
+from project5.agents.habits import Event, dump
 from project5.agents.planner import monday_of
 from project5.models import ChatMessage, ChatRoom, FreeSlot, Goal, Member, Plan, Profile, Session
+from project5.store import to_json
 
 ME = "Danylo"
 
@@ -182,3 +183,16 @@ def messages() -> list[ChatMessage]:
         # Chess · Advanced (Petro)
         ChatMessage("m25", "chess-advanced", "Petro", "PD", "Deep-diving into pawn structure imbalances in the Caro-Kann this week.", "Sat 17:10"),
     ]
+
+def demo_account(today: dt.date) -> dict:
+    """Saved progress for a "Try the demo" account: a guitar goal in week 3 of 8."""
+    demo = plan(today)
+    me = profile()
+    me.city = "Limassol"
+    return {
+        "profile": to_json(me), "goal": to_json(demo.goal), "plan_weeks": demo.weeks,
+        "milestones": to_json(demo.milestones), "sessions": to_json(demo.sessions),
+        "resources": to_json(demo.resources), "practice_days": practice_days(demo.sessions, today),
+        "history_days": history_days(demo.goal, today), "earlier_points": EARLIER_POINTS, "goals_completed": 1,
+        "habits": dump(habit_events(demo.sessions), []),
+    }

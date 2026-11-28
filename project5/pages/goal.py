@@ -8,9 +8,8 @@ import reflex as rx
 from project5.components.icons import HOBBY_ICONS, icon
 from project5.components.layout import layout
 from project5.components.ui import button, chip, error_text, field, link, section, segmented, t
-from project5.state import AppState
 from project5.models import HOBBIES, LEVELS
-from project5.state import GoalState
+from project5.state import AppState, GoalState
 
 ROLE_ICONS = {"Researcher": "MagnifyingGlass", "Planner": "CalendarPlus", "Checker": "ShieldCheck",
               "Connector": "UsersThree"}

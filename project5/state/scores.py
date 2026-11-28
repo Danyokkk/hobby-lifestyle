@@ -7,7 +7,7 @@ import dataclasses
 import reflex as rx
 
 from project5.rules import POINT_RULES
-from project5.state.app import AppState, parse_day
+from project5.state.app import AppState
 
 
 @dataclasses.dataclass
@@ -36,20 +36,12 @@ class ScoresState(AppState):
 
     @rx.event
     def start_page(self):
-        """Refresh live scores from the shared store and set default filters on first visit."""
-        self._refresh_shared(parse_day(self.today_iso))
+        """Fresh scores from everyone, and your own hobby and level as the first filter."""
+        self._refresh_shared()
         if not self.filters_set:
             self.hobby_filter = self.goal.hobby
             self.level_filter = self.goal.level
             self.filters_set = True
-
-    @rx.event
-    def reset_filters(self):
-        """Snap leaderboard filters to the newly logged-in profile's hobby and level."""
-        self._refresh_shared(parse_day(self.today_iso))
-        self.hobby_filter = self.goal.hobby
-        self.level_filter = self.goal.level
-        self.filters_set = True
 
     @rx.event
     def set_hobby_filter(self, value: str):
@@ -73,8 +65,7 @@ class ScoresState(AppState):
         entries = [
             (m.name, m.initials, f"{self._t(m.hobby)} · {self._t(m.level)} · {m.city}", m.points, m.streak, False)
             for m in self.members
-            if m.id != self.user_id
-            and m.show_on_leaderboard
+            if m.show_on_leaderboard
             and self.hobby_filter in ("All hobbies", m.hobby)
             and self.level_filter in ("All levels", m.level)
         ]
