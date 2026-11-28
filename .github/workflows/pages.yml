@@ -50,13 +50,15 @@ jobs:
             cp site/index.html _pages/about.html
             cp site/forward.html _pages/index.html
             cp site/forward.html _pages/404.html
+            cp site/privacy.html site/terms.html site/doc.css _pages/
             sed -i -e "s|__APP_URL__|$url|g" -e "s|__APP_LABEL__|Open the app|g" -e "s|__REPO_URL__|$REPO_URL|g" \
                    -e "s|__BASE__|$BASE|g" _pages/*.html
           else
             # No live app yet: the project page, with its button pointing to the code.
             cp site/index.html _pages/index.html
+            cp site/privacy.html site/terms.html site/doc.css _pages/
             sed -i -e "s|__APP_URL__|$REPO_URL|g" -e "s|__APP_LABEL__|Get the code|g" -e "s|__REPO_URL__|$REPO_URL|g" \
-                   _pages/index.html
+                   _pages/*.html
           fi
       - uses: actions/upload-pages-artifact@v4
         with:

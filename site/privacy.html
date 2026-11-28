@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy Policy · Hobby Lifestyle</title>
+  <meta name="description" content="What Hobby Lifestyle stores, why, and how to delete it.">
+  <link rel="icon" href="img/favicon.ico">
+  <link rel="stylesheet" href="doc.css">
+</head>
+<body>
+  <main class="doc">
+    <a class="back" href="about.html">&larr; Hobby Lifestyle</a>
+    <h1>Privacy Policy</h1>
+    <p class="meta">Last updated: 28 November 2026</p>
+
+    <p>Hobby Lifestyle (the &ldquo;app&rdquo;, at <a href="__APP_URL__">__APP_URL__</a>) is a hobby planner: it
+      builds a weekly practice plan around your free time, can put it in your Google Calendar, and keeps a daily
+      streak. This policy explains what the app stores, why, who processes it, and how to delete it. The source code
+      is public at <a href="__REPO_URL__">__REPO_URL__</a>, so every statement here can be checked.</p>
+
+    <h2>What we store</h2>
+    <ul>
+      <li><strong>Account:</strong> your name, email address and a one-way hash of your password (never the password
+        itself). If you sign in with Google: your Google account ID, name, email address and profile picture link.</li>
+      <li><strong>What you enter in the app:</strong> your hobbies, goal, level, free time, plan, practice sessions,
+        streak, points, settings and language.</li>
+      <li><strong>Friends:</strong> who you added or invited, and your invite code. Your name, hobbies, level and
+        points are shown to other members on Connect and on leaderboards.</li>
+      <li><strong>Sign-in sessions:</strong> a session cookie in your browser, stored on our side only as a hash.</li>
+      <li><strong>Google Calendar (only if you connect it):</strong> a refresh token, stored encrypted, so the app can
+        keep your plan in sync.</li>
+    </ul>
+
+    <h2>Google user data</h2>
+    <p>If you connect Google Calendar, the app asks for two permissions and uses them only as described:</p>
+    <ul>
+      <li><strong>Manage calendars the app creates</strong> (<code>calendar.app.created</code>): the app creates one
+        calendar named &ldquo;Hobby Lifestyle&rdquo; in your account and adds, moves and removes your practice sessions
+        in it. When you move, rename or delete a session there, the app updates your plan. It cannot see or change any
+        of your other calendars.</li>
+      <li><strong>See when you are free or busy</strong> (<code>calendar.freebusy</code>): the app reads only the
+        busy times of your calendars to avoid planning sessions when you are busy. It never sees event titles,
+        descriptions, guests or locations.</li>
+    </ul>
+    <p>Google data is used only to provide these features to you. It is not sold, not used for advertising, not
+      shared with anyone except the services that run the app (listed below), and not used to develop, improve or
+      train AI or machine-learning models. Hobby Lifestyle&rsquo;s use
+      and transfer of information received from Google APIs adheres to the
+      <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data
+      Policy</a>, including the Limited Use requirements.</p>
+    <p>You can disconnect Google at any time in Profile. The app then revokes its access with Google, deletes the
+      stored token and removes the Hobby Lifestyle calendar. You can also remove access at
+      <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+
+    <h2>AI features</h2>
+    <p>To write plans, find guides and answer questions, the app sends the text needed for that task (for example
+      your hobby, goal, level and question) to OpenAI. When you ask the assistant to plan or move sessions, it also
+      gets the busy time ranges from your calendar for the next week (only start and end times, never event titles or
+      other details), so it does not suggest times when you are busy. This is used only to answer you. OpenAI
+      processes it under its API terms and does not use API data to train its models.</p>
+
+    <h2>Who processes the data</h2>
+    <ul>
+      <li><strong>Render</strong> runs the app&rsquo;s server.</li>
+      <li><strong>Supabase</strong> hosts the database.</li>
+      <li><strong>OpenAI</strong> runs the AI features, as described above.</li>
+      <li><strong>Google</strong>, only if you use Google sign-in or Google Calendar.</li>
+    </ul>
+    <p>All traffic uses HTTPS. We do not use advertising or tracking cookies, and we do not sell personal data.</p>
+
+    <h2>How long we keep it, and deleting it</h2>
+    <p>Your data is kept while you have an account. Demo accounts are deleted after a week. To delete everything,
+      open Profile and choose <strong>Delete account</strong>: your account, plan, progress, friends, invite codes and
+      Google connection are removed straight away, and Google access is revoked.</p>
+
+    <h2>Children</h2>
+    <p>The app is not meant for children under 13, and we do not knowingly collect their data.</p>
+
+    <h2>Changes and contact</h2>
+    <p>If this policy changes, the new version is published here with a new date. Questions or requests:
+      open an issue at <a href="__REPO_URL__/issues">__REPO_URL__/issues</a>, or use the support email shown on the
+      Google sign-in screen.</p>
+  </main>
+</body>
+</html>
