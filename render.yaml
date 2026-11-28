@@ -34,3 +34,7 @@ services:
         sync: false
       - key: DATABASE_POOL_SIZE
         value: "3"
+      # The address people use: Google sign-in comes back here, and invite and calendar
+      # links use it. Must match the redirect URI saved in the Google client.
+      - key: PUBLIC_URL
+        value: https://hobby.daan1k.xyz
