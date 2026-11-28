@@ -1,0 +1,59 @@
+name: Deploy
+
+# Updates the live app after CI passes on main, so a broken build never goes live.
+#
+# Set up once (Render, free plan):
+#   1. render.com -> New -> Web Service -> this repository. It finds the Dockerfile.
+#      Turn "Auto-Deploy" off (this workflow deploys instead, only after CI passes).
+#   2. In the service's Environment, add DATABASE_URL (the Supabase Session pooler
+#      address), APP_SECRET (copy it from your .env), PUBLIC_URL (the onrender.com
+#      address) and any of OPENAI_API_KEY, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET,
+#      ADMIN_PASSWORD.
+#   3. Settings -> Deploy Hook -> copy it. On GitHub: Settings -> Secrets and
+#      variables -> Actions -> New repository secret RENDER_DEPLOY_HOOK_URL.
+#   4. Same page, Variables tab: APP_URL = the onrender.com address (the website links to it).
+# Any host with a deploy hook URL works the same way.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Start the deploy
+        env:
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ]; then
+            echo "::notice::No RENDER_DEPLOY_HOOK_URL secret yet, so nothing was deployed. See the steps at the top of deploy.yml."
+            exit 0
+          fi
+          curl -fsS -X POST "$HOOK" -o /dev/null
+          echo "Deploy started."
+      - name: Wait until the new version answers
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        run: |
+          if [ -z "$HOOK" ] || [ -z "$APP_URL" ]; then exit 0; fi
+          sleep 60
+          for i in $(seq 1 40); do
+            if curl -sf "${APP_URL%/}/ping" >/dev/null; then echo "Live app answers."; exit 0; fi
+            sleep 15
+          done
+          echo "::warning::The app did not answer at $APP_URL/ping within 10 minutes. Check the host's logs."

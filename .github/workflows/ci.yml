@@ -1,13 +1,23 @@
 name: CI
 
 # Runs on every push and pull request, and by hand from the Actions tab.
+# Deploy (deploy.yml) waits for this to pass on main before the live app updates.
 on:
   push:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# A newer push to the same branch or PR replaces a run that is still going.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
+    name: Lint and tests (SQLite)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -21,8 +31,38 @@ jobs:
       # Checks every page builds without errors (no server started).
       - run: reflex compile --dry
 
+  postgres:
+    # The same tests on Postgres, the database the hosted app uses (Supabase).
+    # This is a throwaway database inside the runner; it never touches the real one.
+    name: Tests (Postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: test
+          POSTGRES_DB: hobby
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hobby
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest
+
   secrets:
     # Fails if a key, token or password was ever committed, in any commit.
+    name: Secret scan
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -31,6 +71,7 @@ jobs:
       - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.18.4 detect --source=/repo --redact -v
 
   docker:
+    name: Docker image starts
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5

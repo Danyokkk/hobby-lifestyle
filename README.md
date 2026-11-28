@@ -9,6 +9,8 @@ practise the same thing.
 Built with Python and [Reflex](https://reflex.dev). An OpenAI model writes the parts that need
 language; plain code checks everything the model does.
 
+**Website:** <https://danyokkk.github.io/hobby-lifestyle/>
+
 <p>
   <img src="docs/screenshots/login-dark.jpg" width="250" alt="Sign-in page in dark mode">
   <img src="docs/screenshots/today-dark.jpg" width="250" alt="Today screen in dark mode">
@@ -229,25 +231,36 @@ ruff check .
 reflex compile --dry
 ```
 
-CI runs all three on every push and pull request, builds and starts the Docker image, and scans
-the whole git history for leaked keys with gitleaks.
+CI (`.github/workflows/ci.yml`) runs all three on every push and pull request, runs the tests a
+second time on Postgres, builds and starts the Docker image, and scans the whole git history for
+leaked keys with gitleaks.
 
 ## Hosting
 
-GitHub Pages serves static files only. This app needs a running Python server: every tab keeps
-its state on the server over a WebSocket, and the Google sign-in, the calendar sync and the
-database all run there. So Pages alone cannot host it.
+GitHub Pages serves static files only, and Actions runners stop after each job, so neither can
+run this app or its database: every tab keeps its state on a Python server over a WebSocket.
+The setup is three parts:
 
-What works, simplest first:
+| Part | Where | What it does |
+| --- | --- | --- |
+| Database | **Supabase** (Postgres) | Accounts, progress, friends, rules, calendar feeds. Set `DATABASE_URL`. |
+| App | **Render** (or any Docker host) | Runs the `Dockerfile`. Keeps no data itself, so the free plan is fine. |
+| Website | **GitHub Pages** | The project page in `site/`, linking to the app: <https://danyokkk.github.io/hobby-lifestyle/> |
 
-1. **One container on Fly.io or Render.** Deploy the existing `Dockerfile`, attach a persistent
-   volume at `/data` (the SQLite database lives there), and set `PUBLIC_URL` and the keys as
-   secrets. One service, one address, nothing else to wire up. This is the recommended option.
-2. **Reflex Cloud** (`reflex deploy`). Made for Reflex apps, but the database needs to move to a
-   hosted one, because local files are not kept between deploys.
-3. **Pages for the pages, a server for the backend.** `reflex export --frontend-only` with
-   `REFLEX_API_URL` set to the backend's address, uploaded to Pages, plus the backend on Fly or
-   Render. Two deploys to keep in step, for little gain over option 1.
+Without `DATABASE_URL` the app uses a SQLite file in `DATA_DIR` (local runs and Docker).
+
+1. **Database.** Create a Supabase project, then run `python scripts/setup_secrets.py` and paste
+   the Session pooler address (Connect -> Connection string -> Session pooler). It saves every
+   secret to `.env` in hidden prompts, makes `APP_SECRET`, and creates the tables.
+2. **App.** On Render: New -> Web Service -> this repository (it finds the `Dockerfile`), turn
+   Auto-Deploy off, and add `DATABASE_URL`, `APP_SECRET` (the same value as in `.env`),
+   `PUBLIC_URL` and any keys under Environment. Add
+   `<PUBLIC_URL>/auth/google/callback` to the Google client's redirect URIs.
+3. **Deploys.** Copy Render's Deploy Hook into the GitHub secret `RENDER_DEPLOY_HOOK_URL`.
+   `deploy.yml` then deploys main each time CI passes, so a failing build never goes live.
+4. **Website.** Set the GitHub Actions variable `APP_URL` to the app's address and run the
+   Website workflow; its main button then opens the app. `pages.yml` republishes on changes to
+   `site/`.
 
 ## Security
 
