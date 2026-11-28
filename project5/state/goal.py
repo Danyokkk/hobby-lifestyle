@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import copy
 import datetime as dt
+import logging
 
 import reflex as rx
 
@@ -12,6 +13,8 @@ from project5.agents import plan_goal, validate_goal
 from project5.agents.planner import monday_of
 from project5.models import AgentStep, Goal
 from project5.state.app import AppState, parse_day
+
+log = logging.getLogger(__name__)
 
 EXAMPLE_TARGETS = {
     "Guitar": "Play 5 songs on guitar",
@@ -123,7 +126,7 @@ class GoalState(AppState):
         try:
             result = await plan_goal(profile, goal, members, today, lang, on_step=on_step, on_status=on_status)
         except Exception as error:  # never leave the page stuck on "Building..."
-            print(f"Planner error: {error!r}")
+            log.warning("Planner error: %r", error)
             async with self:
                 self.building = False
                 self.working = ""
@@ -153,8 +156,7 @@ class GoalState(AppState):
             self.sessions = plan.sessions
             self.resources = plan.resources
             self.run_info = self._run_info(result)
-            self._publish_feed()
-            self._persist_account()
+            self._save()
             self.finished = True
             self.target = ""
             weeks = plan.weeks

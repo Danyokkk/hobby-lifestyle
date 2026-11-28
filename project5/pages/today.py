@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import reflex as rx
 
+from project5.components.health import health_summary
 from project5.components.icons import hobby_icon, icon
 from project5.components.layout import layout
 from project5.components.session import session_row
@@ -146,7 +147,7 @@ def today_page() -> rx.Component:
             class_name="page-head",
         ),
         rx.el.div(
-            rx.el.div(coach_card(), today_list(), assistant_button(), class_name="stack-lg"),
+            rx.el.div(coach_card(), health_summary(), today_list(), assistant_button(), class_name="stack-lg"),
             rx.el.div(goal_card(), next_up(), class_name="stack-lg sticky"),
             class_name="grid-2 stack-lg",
         ),

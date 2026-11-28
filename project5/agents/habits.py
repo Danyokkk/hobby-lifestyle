@@ -10,7 +10,7 @@ From that log the app works out, with plain counting:
 The Hobby Assistant gets these findings (plus notes it saved itself, such
 as "prefers short morning sessions") with every question, and the app uses
 the same numbers to pick better times when it moves sessions. Nothing here
-trains a model: it is the user's own history, kept in their browser, and
+trains a model: it is the user's own history, saved with their account, and
 they can see and clear it on the Profile page.
 """
 

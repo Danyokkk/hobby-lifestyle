@@ -59,6 +59,8 @@ class Resource:
     title: str
     kind: str  # "Video", "Article", "Drill", "Book", "App"
     source: str  # where it comes from, e.g. "JustinGuitar"
+    url: str = ""  # a checked https link (web research), or "" for the built-in list
+    note: str = ""  # one line on why it helps
 
 
 @dataclasses.dataclass
@@ -162,4 +164,3 @@ class ChatRoom:
     hobby: str
     level: str
     members: int
-    last_message: str = ""

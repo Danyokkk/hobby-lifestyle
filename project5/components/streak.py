@@ -49,7 +49,7 @@ def week_row():
     def cell(c: DayCell):
         return rx.el.div(
             rx.el.span(c.label, class_name=rx.cond(c.is_today, "wk-label today", "wk-label")),
-            rx.el.span(day_dot(c), class_name=f"wk-dot is-" + c.status),
+            rx.el.span(day_dot(c), class_name="wk-dot is-" + c.status),
             class_name="wk-cell",
         )
 
@@ -113,7 +113,8 @@ def month_calendar():
             class_name="between",
         ),
         rx.el.div(
-            rx.match(AppState.lang, ("ru", rx.fragment(*[rx.el.span(d, class_name="cal-head") for d in WEEK_LETTERS["ru"]])),
+            rx.match(AppState.lang,
+                     ("ru", rx.fragment(*[rx.el.span(d, class_name="cal-head") for d in WEEK_LETTERS["ru"]])),
                      rx.fragment(*[rx.el.span(d, class_name="cal-head") for d in WEEK_LETTERS["en"]])),
             rx.foreach(AppState.streak_calendar, cell),
             class_name="cal-grid",

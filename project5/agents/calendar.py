@@ -12,6 +12,7 @@ clock time in whatever zone the calendar uses.
 
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import re
 from urllib.parse import urlencode
@@ -53,7 +54,7 @@ def plan_ics(events: list[dict], calendar_name: str, now: dt.datetime | None = N
 
     live=True marks it as a subscribed feed: calendar apps are asked to
     fetch it again every hour (Google decides its own pace, often slower)."""
-    stamp = (now or dt.datetime.now(dt.timezone.utc)).strftime("%Y%m%dT%H%M%SZ")
+    stamp = (now or dt.datetime.now(dt.UTC)).strftime("%Y%m%dT%H%M%SZ")
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -101,6 +102,12 @@ def feed_path(token: str):
 
 def write_feed(token: str, ics: str) -> None:
     feed_path(token).write_text(ics)
+
+
+def remove_feed(token: str) -> None:
+    """Deletes a feed, so its address stops working."""
+    with contextlib.suppress(ValueError):  # not a valid token: nothing to remove
+        feed_path(token).unlink(missing_ok=True)
 
 
 def read_feed(token: str) -> str | None:
@@ -198,14 +205,13 @@ async def fetch_busy(url: str, start: dt.date, days: int = 28) -> Busy:
     url = re.sub(r"^webcal://", "https://", url.strip())
     if not await asyncio.to_thread(public_host, url):
         raise ValueError("calendar address must be a public https address")
-    async with httpx.AsyncClient(timeout=20, follow_redirects=False) as http:
-        async with http.stream("GET", url) as response:
-            response.raise_for_status()
-            body = b""
-            async for chunk in response.aiter_bytes():
-                body += chunk
-                if len(body) > MAX_CALENDAR_BYTES:
-                    raise ValueError("calendar is too large")
+    async with httpx.AsyncClient(timeout=20, follow_redirects=False) as http, http.stream("GET", url) as response:
+        response.raise_for_status()
+        body = b""
+        async for chunk in response.aiter_bytes():
+            body += chunk
+            if len(body) > MAX_CALENDAR_BYTES:
+                raise ValueError("calendar is too large")
     return busy_from_ics(body.decode("utf-8", "replace"), start, days)
 
 

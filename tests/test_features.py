@@ -50,7 +50,7 @@ def test_plan_ics():
         {"id": "s2", "title": "Long " + "x" * 120, "details": "", "date": "2026-11-15",
          "start": "23:45", "minutes": 30, "reminder": False},
     ]
-    text = plan_ics(events, "Hobby Lifestyle", now=dt.datetime(2026, 11, 14, tzinfo=dt.timezone.utc))
+    text = plan_ics(events, "Hobby Lifestyle", now=dt.datetime(2026, 11, 14, tzinfo=dt.UTC))
     lines = text.split("\r\n")
     assert text.endswith("\r\n")
     assert lines[0] == "BEGIN:VCALENDAR" and "END:VCALENDAR" in lines
