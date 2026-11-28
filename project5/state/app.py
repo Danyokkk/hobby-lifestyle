@@ -300,8 +300,8 @@ class AppState(rx.State):
             notes.append(rx.toast.success(self._t("Google Calendar connected. Your sessions are on their way there.")))
         elif params.get("calendar") == "error":
             notes.append(rx.toast.error(self._t("Google Calendar did not connect. Please try again.")))
-        path = self.router.page.path
-        if not self.goal.target and path not in SETUP_ROUTES:
+        path = self.router.page.path.rstrip("/") or "/"
+        if not self.goal.target and (path not in SETUP_ROUTES or (path == "/goal" and not self.profile.free_slots)):
             return rx.redirect("/onboarding" if not self.profile.free_slots else "/goal")
         # Ask the browser for its own date, time zone and address.
         return [*[n for n in notes if n is not None], rx.call_script(
@@ -462,6 +462,20 @@ class AppState(rx.State):
         if self.lang == "ru":
             return dict(RU)
         return {key: key for key in RU}
+
+    @rx.var
+    def setup_needed(self) -> bool:
+        """A new account has no plan yet: the app guides it through setup and keeps the rest locked."""
+        return self.ready and not self.goal.target
+
+    @rx.var
+    def has_free_time(self) -> bool:
+        return len(self.profile.free_slots) > 0
+
+    @rx.event
+    def locked_tap(self):
+        """Tapped something that opens after setup."""
+        return rx.toast.info(self._t("Finish setup to unlock this."))
 
     @rx.event
     def set_lang(self, lang: str | list[str]):

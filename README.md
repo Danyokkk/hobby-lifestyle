@@ -54,6 +54,11 @@ assistant.
   in and every answer coming out, so off-topic requests and prompt injection stop there.
 - **Daily streak with freezes.** One session or the 10-minute daily practice keeps the flame lit.
   Two freezes arrive every Monday and cover missed days automatically.
+- **A guided start.** A new account sees a live three-step guide (your week, your goal, your plan)
+  while the rest of the app is faded out and says why when tapped; everything opens as soon as the
+  first plan is built.
+- **Your avatar.** Upload a photo (cropped and shrunk on the server) or pick and shuffle one of the
+  generated avatars, like in Claude.
 - **Works on phones.** Installs as an app (PWA), with step-by-step install help for iPhone and
   Android. English and Russian.
 
@@ -67,7 +72,7 @@ assistant.
 | **New goal** | Pick a hobby, target, level and deadline, and watch the research, planner and checker work live |
 | **Connect** | Hobby matches, friend requests, invite link, your week with friends |
 | **Scores** | Points, level, streak, how points work, leaderboard by hobby and level |
-| **Profile** | Photo or colour, hobbies, free time, Google Calendar, what the assistant learned, language, privacy, delete account |
+| **Profile** | Photo, generated avatar or colour, hobbies, free time, Google Calendar, what the assistant learned, language, privacy, delete account |
 | **Admin** | Points, levels, streak freezes and warning hours for everyone (password protected) |
 
 ## How it works

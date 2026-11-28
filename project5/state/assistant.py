@@ -63,9 +63,12 @@ class AssistantState(AppState):
 
     @rx.event
     def toggle(self):
+        if self.setup_needed:  # the assistant works on a plan, which a new account does not have yet
+            return rx.toast.info(self._t("Finish setup to unlock this."))
         self.open = not self.open
         self.listening = False
         self._greet()
+        return None
 
     @rx.event
     def set_draft(self, value: str):
@@ -267,7 +270,7 @@ class AssistantState(AppState):
     @rx.event(background=True)
     async def ask(self, form_data: dict | None = None):
         async with self:
-            text = self.draft.strip()
+            text = str((form_data or {}).get("request") or self.draft).strip()
             if not text or self.thinking:
                 return
             self.draft = ""

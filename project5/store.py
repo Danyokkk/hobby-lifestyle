@@ -16,6 +16,7 @@ are kept beside it as columns. Google refresh tokens are encrypted
 
 from __future__ import annotations
 
+import base64
 import contextlib
 import dataclasses
 import functools
@@ -90,6 +91,11 @@ CREATE TABLE IF NOT EXISTS invites (
     created REAL NOT NULL
 );
 DROP TABLE IF EXISTS messages;
+CREATE TABLE IF NOT EXISTS avatars (
+    user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    data TEXT NOT NULL,
+    updated REAL NOT NULL
+);
 CREATE TABLE IF NOT EXISTS research (
     key TEXT PRIMARY KEY,
     data TEXT NOT NULL,
@@ -452,6 +458,22 @@ def google_link(user_id: str) -> GoogleLink | None:
         pushed = {}
     return GoogleLink(row["user_id"], row["email"], token, row["calendar_id"], row["sync_token"],
                       pushed if isinstance(pushed, dict) else {})
+
+
+def save_avatar_photo(user_id: str, jpeg: bytes) -> str:
+    """Keeps someone's uploaded photo (a small JPEG) and returns the address it is served from."""
+    stamp = time.time()
+    with connect() as db:
+        db.execute("INSERT INTO avatars (user_id, data, updated) VALUES (?, ?, ?) "
+                   "ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated = excluded.updated",
+                   (user_id, base64.b64encode(jpeg).decode("ascii"), stamp))
+    return f"/avatar/{user_id}.jpg?v={int(stamp)}"
+
+
+def avatar_photo(user_id: str) -> bytes | None:
+    with connect() as db:
+        row = db.execute("SELECT data FROM avatars WHERE user_id = ?", (user_id,)).fetchone()
+    return base64.b64decode(row["data"]) if row else None
 
 
 def update_google(user_id: str, *, calendar_id: str | None = None, sync_token: str | None = None,

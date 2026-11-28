@@ -81,4 +81,5 @@ def plans_page() -> rx.Component:
             class_name="page-head",
         ),
         rx.el.div(*[plan_card(p) for p in PLANS], class_name="plans"),
+        open_during_setup=True,
     )

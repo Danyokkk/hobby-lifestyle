@@ -7,6 +7,7 @@ Reflex imports this module (app_name = "project5" in rxconfig.py), finds the
 from __future__ import annotations
 
 import logging
+import re
 
 import reflex as rx
 from starlette.applications import Starlette
@@ -14,7 +15,7 @@ from starlette.requests import Request
 from starlette.responses import PlainTextResponse, RedirectResponse, Response
 from starlette.routing import Route
 
-from project5 import auth, pages, store
+from project5 import auth, avatars, pages, store
 from project5.agents.calendar import read_feed
 from project5.state import (
     AdminState,
@@ -73,6 +74,27 @@ async def calendar_feed(request: Request) -> Response:
     return Response(ics, media_type="text/calendar; charset=utf-8",
                     headers={"Cache-Control": "no-cache",
                              "Content-Disposition": 'inline; filename="hobby-lifestyle.ics"'})
+
+
+FOREVER = {"Cache-Control": "public, max-age=31536000, immutable"}
+
+
+async def avatar_photo(request: Request) -> Response:
+    """Someone's uploaded profile photo (a small JPEG)."""
+    user_id = request.path_params["user_id"]
+    data = store.avatar_photo(user_id) if re.fullmatch(r"[\w-]{4,64}", user_id) else None
+    if data is None:
+        return PlainTextResponse("Not found", status_code=404)
+    # The address carries a version (?v=), so a new photo is a new address and this one can be kept for long.
+    return Response(data, media_type="image/jpeg", headers=FOREVER)
+
+
+async def avatar_generated(request: Request) -> Response:
+    """One of the generated avatars, drawn from its name."""
+    picture = avatars.svg(request.path_params["spec"])
+    if picture is None:
+        return PlainTextResponse("Not found", status_code=404)
+    return Response(picture, media_type="image/svg+xml", headers=FOREVER)
 
 
 def _backend() -> str:
@@ -144,6 +166,8 @@ async def google_callback(request: Request) -> Response:
 
 api = Starlette(routes=[
     Route("/calendar/{token}.ics", calendar_feed),
+    Route("/avatar/gen/{spec}.svg", avatar_generated),
+    Route("/avatar/{user_id}.jpg", avatar_photo),
     Route("/auth/google", google_login),
     Route("/auth/google/", google_login),
     Route("/auth/google/callback", google_callback),

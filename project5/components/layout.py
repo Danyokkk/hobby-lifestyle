@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import reflex as rx
 
+from project5.components.avatar_picker import avatar_button, avatar_sheet
 from project5.components.icons import icon
 from project5.components.install import install_sheet
 from project5.components.session import session_sheet
@@ -35,6 +36,32 @@ def _current(key: str, active: str) -> dict:
     return {"aria-current": "page"} if key == active else {}
 
 
+def _locked(key: str):
+    """While a new account has no plan yet only Profile and (once it has free time) Plan open."""
+    if key == "profile":
+        return False
+    if key == "plan":
+        return AppState.setup_needed & ~AppState.has_free_time
+    return AppState.setup_needed
+
+
+def nav_link(key: str, label: str, href: str, icon_name: str, active: str, css: str, size: int):
+    """A navigation item. Locked ones fade out and say why when tapped, instead of opening a page
+    that would send the person back to setup."""
+    weight = "fill" if key == active else "regular"
+    to = rx.cond(AppState.setup_needed, "/goal", href) if key == "plan" else href
+    live = link(to, icon(icon_name, size, weight), t(label), class_name=css,
+                custom_attrs=_current(key, active))
+    if key == "profile":
+        return live
+    locked = rx.el.button(
+        icon(icon_name, size), t(label), class_name=f"{css} locked", type="button",
+        on_click=AppState.locked_tap,
+        custom_attrs={"aria-disabled": "true"},
+    )
+    return rx.cond(_locked(key), locked, live)
+
+
 def brand():
     """The logo: a target that draws itself in (assets/motion.js) and an arrow landing in it."""
     return rx.el.a(
@@ -58,17 +85,13 @@ def brand():
 def sidebar(active: str):
     return rx.el.nav(
         brand(),
-        *[
-            link(href, icon(icon_name, 22, "fill" if key == active else "regular"), t(label),
-                 class_name="side-link", custom_attrs=_current(key, active))
-            for key, label, href, icon_name in TABS
-        ],
+        *[nav_link(key, label, href, icon_name, active, "side-link", 22) for key, label, href, icon_name in TABS],
         rx.el.div(style={"flex": "1"}),
-        link("/plans", icon("Crown", 22), t("Plans"), class_name="side-link",
-             custom_attrs=_current("plans", active)),
+        nav_link("plans", "Plans", "/plans", "Crown", active, "side-link", 22),
         rx.el.button(
             icon("Sparkle", 22), t("Hobby Assistant"),
-            class_name="side-link", type="button", on_click=AssistantState.toggle,
+            class_name=rx.cond(AppState.setup_needed, "side-link locked", "side-link"), type="button",
+            on_click=AssistantState.toggle,
             style={"border": "0", "background": "transparent", "cursor": "pointer", "width": "100%"},
         ),
         rx.el.button(
@@ -92,11 +115,7 @@ def sidebar(active: str):
 
 def tabbar(active: str):
     return rx.el.nav(
-        *[
-            link(href, icon(icon_name, 24, "fill" if key == active else "regular"), t(label),
-                 class_name="tab", custom_attrs=_current(key, active))
-            for key, label, href, icon_name in TABS
-        ],
+        *[nav_link(key, label, href, icon_name, active, "tab", 24) for key, label, href, icon_name in TABS],
         class_name="tabbar",
         custom_attrs={"aria-label": "Main"},
     )
@@ -155,8 +174,7 @@ def account_sheet():
         t("Account"),
         rx.el.div(
             rx.el.div(
-                avatar(AppState.initials, me=True, photo=AppState.profile.avatar_url,
-                       color=AppState.profile.avatar_color, size="lg"),
+                avatar_button("lg"),
                 rx.el.div(
                     rx.el.p(AppState.profile.name, style={"font-weight": "600"}),
                     rx.el.p(rx.cond(AppState.is_demo, t("Demo account, removed after 7 days"), AppState.account_email),
@@ -283,8 +301,9 @@ def assistant_sheet():
                 style={"border": "0", "cursor": "pointer", "width": "48px", "height": "48px"},
                 custom_attrs={"aria-label": t("Speak")},
             ),
+            # Not a controlled input: a value coming back from the server for every key would fight the typing.
             rx.el.input(
-                value=AssistantState.draft,
+                default_value=AssistantState.draft,
                 on_change=AssistantState.set_draft,
                 placeholder=rx.cond(AssistantState.listening, t("Listening..."), t("Ask anything about your hobby")),
                 class_name="input grow",
@@ -295,20 +314,69 @@ def assistant_sheet():
             rx.el.button(icon("PaperPlaneRight", 20, "fill"), type="submit", class_name="icon-btn",
                          disabled=AssistantState.thinking, custom_attrs={"aria-label": t("Send")}),
             on_submit=AssistantState.ask,
-            reset_on_submit=False,
+            reset_on_submit=True,
             class_name="row",
         ),
         label="Hobby Assistant",
     )
 
 
-def layout(active: str, *content) -> rx.Component:
-    """Wrap a page: navigation + content (or a skeleton until data is ready)."""
+# ---------- setup guide ----------
+
+GUIDE = (
+    ("CalendarDots", "Your week", "Tell us when you are free to practise.",
+     "Add at least one free slot, then press Continue."),
+    ("Target", "Your goal", "Pick a hobby, a target and a deadline.",
+     "Fill in the goal and press Build my plan."),
+    ("Sparkle", "Your plan", "We fit the training into your week.",
+     "Everything else in the app opens as soon as the plan is ready."),
+)
+
+
+def setup_guide(step: int) -> rx.Component:
+    """The live guide a new account sees until its first plan exists: where it is, what is next,
+    and why the rest of the app is faded out."""
+
+    def item(n: int, icon_name: str, title: str, text: str, _hint: str):
+        state = "done" if n < step else ("now" if n == step else "next")
+        return rx.el.li(
+            rx.el.span(icon("Check", 16, "bold") if n < step else rx.el.span(str(n + 1)), class_name="guide-dot"),
+            rx.el.span(rx.el.span(t(title), class_name="guide-title"), rx.el.span(t(text), class_name="guide-text"),
+                       class_name="guide-copy"),
+            class_name=f"guide-step {state}",
+            custom_attrs={"aria-current": "step"} if n == step else {},
+        )
+
+    hint = GUIDE[min(step, len(GUIDE) - 1)][3]
+    return rx.el.section(
+        rx.el.div(
+            rx.el.p(icon("Sparkle", 16, "fill"), t("Let's set you up"), class_name="guide-head"),
+            rx.el.p(t("Step"), f" {step + 1} ", t("of"), f" {len(GUIDE)}", class_name="tiny muted mono"),
+            class_name="between",
+        ),
+        rx.el.ol(*[item(n, *g) for n, g in enumerate(GUIDE)], class_name="guide-steps"),
+        rx.el.p(icon("ArrowDown", 14), t(hint), class_name="guide-hint"),
+        class_name="guide",
+        custom_attrs={"aria-label": "Setup"},
+    )
+
+
+def layout(active: str, *content, setup: int | None = None, open_during_setup: bool = False) -> rx.Component:
+    """Wrap a page: navigation + content (or a skeleton until data is ready).
+
+    `setup` marks a setup page (0 = free time, 1 = goal): it shows the guide. `open_during_setup` is for pages
+    a new account may open anyway (Profile, Plans). Every other page waits behind a skeleton while the account
+    has no plan yet: the server sends it to setup, and nothing flashes in between."""
+    shown = AppState.ready & ((~AppState.setup_needed) | (setup is not None) | open_during_setup)
+    guide = [rx.cond(AppState.setup_needed, setup_guide(setup))] if setup is not None else []
     return rx.el.div(
         sidebar(active),
         rx.el.main(
-            rx.cond(AppState.ready, rx.fragment(topbar(), *content), skeleton_page()),
-            class_name="main",
+            rx.el.div(
+                rx.cond(shown, rx.fragment(topbar(), *guide, *content), skeleton_page()),
+                class_name="main",
+            ),
+            class_name="main-scroll",
         ),
         tabbar(active),
         session_sheet(),
@@ -316,6 +384,7 @@ def layout(active: str, *content) -> rx.Component:
         streak_sheet(),
         celebration(),
         account_sheet(),
+        avatar_sheet(),
         tutorial(),
         install_sheet(),
         # Clicked every few seconds by assets/pwa.js: keeps Google Calendar in sync while the app is open.

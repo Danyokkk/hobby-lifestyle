@@ -39,9 +39,12 @@ def form():
         field(
             t("Target"),
             rx.el.div(
+                # Typed text stays in the browser (default_value, not value): the server learns it as you type
+                # but never writes it back, which is what made typing here feel slow and jumpy.
                 rx.el.input(
                     id="target",
-                    value=GoalState.target,
+                    key=GoalState.form_key,
+                    default_value=GoalState.target,
                     on_change=GoalState.set_target,
                     placeholder=GoalState.target_placeholder,
                     max_length=80,
@@ -62,7 +65,8 @@ def form():
             rx.el.input(
                 id="deadline",
                 type="date",
-                value=GoalState.deadline,
+                key=GoalState.form_key,
+                default_value=GoalState.deadline,
                 min=GoalState.min_deadline,
                 max=GoalState.max_deadline,
                 on_change=GoalState.set_deadline,
@@ -150,4 +154,5 @@ def goal_page() -> rx.Component:
             class_name="page-head",
         ),
         rx.el.div(form(), trace(), class_name="grid-2 stack-lg"),
+        setup=1,
     )

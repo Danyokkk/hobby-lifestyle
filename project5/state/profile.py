@@ -164,7 +164,7 @@ class ProfileState(AppState):
 
     @rx.event
     def add_skill(self, form_data: dict | None = None):
-        skill = self.new_skill.strip()
+        skill = str((form_data or {}).get("skill") or self.new_skill).strip()
         if not skill:
             self.skill_error = self._t("Type a skill, for example: Barre chords.")
             return

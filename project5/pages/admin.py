@@ -83,4 +83,5 @@ def admin_page() -> rx.Component:
         ),
         link("/scores", icon("ArrowLeft", 16), t("How points work"), class_name="row small",
              style={"gap": "6px"}),
+        open_during_setup=True,
     )

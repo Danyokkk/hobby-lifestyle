@@ -35,6 +35,7 @@ class GoalState(AppState):
     finished: bool = False
     working: str = ""  # what the helpers are doing right now
     run_info: str = ""  # "AI planner · 2 drafts · 48 s · $0.004"
+    form_key: int = 0  # bumped when the server sets the typed fields (example, reset), so they show it
 
     @rx.var
     def target_placeholder(self) -> str:
@@ -58,6 +59,7 @@ class GoalState(AppState):
         self.working = ""
         if not self.deadline:
             self.deadline = (parse_day(self.today_iso) + dt.timedelta(weeks=8)).isoformat()
+        self.form_key += 1
 
     @rx.event
     def set_hobby(self, value: str):
@@ -82,6 +84,7 @@ class GoalState(AppState):
     def use_example(self):
         self.target = self._t(EXAMPLE_TARGETS.get(self.hobby, ""))
         self.error = ""
+        self.form_key += 1
 
     @rx.event(background=True)
     async def build(self):
@@ -159,6 +162,7 @@ class GoalState(AppState):
             self._save()
             self.finished = True
             self.target = ""
+            self.form_key += 1
             weeks = plan.weeks
         yield rx.toast.success(self._t("Your {weeks}-week plan is ready.").format(weeks=weeks))
 

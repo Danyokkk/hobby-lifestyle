@@ -5,11 +5,11 @@ from __future__ import annotations
 
 import reflex as rx
 
+from project5.components.avatar_picker import avatar_button
 from project5.components.calendar_card import calendar_section, habits_section
 from project5.components.icons import hobby_icon, icon
 from project5.components.layout import layout
 from project5.components.ui import (
-    avatar,
     button,
     empty_state,
     error_text,
@@ -43,8 +43,9 @@ def identity_section():
                     t("Name"),
                     rx.el.input(
                         id="profile-name",
-                        value=ProfileState.profile.name,
-                        on_change=ProfileState.set_profile_name,
+                        default_value=ProfileState.profile.name,
+                        on_blur=ProfileState.set_profile_name,
+                        max_length=28,
                         placeholder=t("Your name"),
                         class_name="input",
                     ),
@@ -54,8 +55,9 @@ def identity_section():
                     t("City"),
                     rx.el.input(
                         id="profile-city",
-                        value=ProfileState.profile.city,
-                        on_change=ProfileState.set_profile_city,
+                        default_value=ProfileState.profile.city,
+                        on_blur=ProfileState.set_profile_city,
+                        max_length=32,
                         placeholder=t("Kyiv"),
                         class_name="input",
                     ),
@@ -116,16 +118,18 @@ def free_time_section():
             rx.el.div(
                 field(t("Day"), select([(d, t(d)) for d in DAYS], ProfileState.new_day, ProfileState.set_new_day,
                                        id="slot-day"), html_for="slot-day"),
-                field(t("From"), rx.el.input(id="slot-start", type="time", value=ProfileState.new_start,
+                field(t("From"), rx.el.input(id="slot-start", type="time", default_value=ProfileState.new_start,
                                           on_change=ProfileState.set_new_start, class_name="input mono"),
                       html_for="slot-start"),
-                field(t("To"), rx.el.input(id="slot-end", type="time", value=ProfileState.new_end,
+                field(t("To"), rx.el.input(id="slot-end", type="time", default_value=ProfileState.new_end,
                                         on_change=ProfileState.set_new_end, class_name="input mono"),
                       html_for="slot-end"),
                 style={"display": "grid", "grid-template-columns": "1fr 1fr 1fr", "gap": "8px"},
             ),
             error_text(ProfileState.slot_error),
-            button(t("Add free slot"), icon_name="Plus", on_click=ProfileState.add_slot),
+            rx.el.button(icon("Plus", 18), t("Add free slot"), type="button", on_click=ProfileState.add_slot,
+                         class_name=rx.cond(AppState.setup_needed & ~AppState.has_free_time, "btn setup-glow",
+                                            "btn")),
             class_name="soft stack",
         ),
         rx.el.p(t("Free minutes a week"), ": ", rx.el.span(ProfileState.free_minutes_week, class_name="mono"),
@@ -166,12 +170,13 @@ def skills_section():
             style={"gap": "8px"},
         ),
         rx.el.form(
-            rx.el.input(value=ProfileState.new_skill, on_change=ProfileState.set_new_skill,
+            rx.el.input(name="skill", default_value=ProfileState.new_skill, on_change=ProfileState.set_new_skill,
+                        max_length=40,
                         placeholder=t("Barre chords, 5 km run, ..."), class_name="input grow",
                         custom_attrs={"aria-label": t("New skill"), "aria-invalid": ProfileState.skill_error != ""}),
             button(t("Add"), icon_name="Plus", type="submit"),
             on_submit=ProfileState.add_skill,
-            reset_on_submit=False,
+            reset_on_submit=True,
             class_name="row",
         ),
         error_text(ProfileState.skill_error),
@@ -276,8 +281,7 @@ def profile_hero():
     return rx.el.section(
         rx.el.div(
             rx.el.div(
-                avatar(ProfileState.initials, me=True, photo=ProfileState.profile.avatar_url,
-                       color=ProfileState.profile.avatar_color, size="xl"),
+                avatar_button("xl"),
                 rx.el.div(
                     rx.el.p(t("Profile"), class_name="eyebrow"),
                     rx.el.h1(ProfileState.profile.name),
@@ -380,6 +384,7 @@ def profile_page() -> rx.Component:
             ),
             class_name="grid-2 stack-lg",
         ),
+        open_during_setup=True,
     )
 
 
@@ -391,7 +396,7 @@ def onboarding_page() -> rx.Component:
                 rx.el.p(ProfileState.step_label, class_name="eyebrow"),
                 rx.el.h1(ProfileState.step_title),
             ),
-            link("/", t("Skip"), class_name="btn btn-ghost btn-sm"),
+            rx.cond(ProfileState.has_free_time, link("/goal", t("Skip"), class_name="btn btn-ghost btn-sm")),
             class_name="page-head",
         ),
         rx.match(
@@ -405,8 +410,11 @@ def onboarding_page() -> rx.Component:
             rx.cond(ProfileState.step > 0,
                     button(t("Back"), icon_name="CaretLeft", on_click=ProfileState.back_step),
                     rx.el.span()),
-            button(rx.cond(ProfileState.is_last_step, t("Save and set a goal"), t("Continue")),
-                   variant="primary", on_click=ProfileState.next_step),
+            rx.el.button(
+                rx.cond(ProfileState.is_last_step, t("Save and set a goal"), t("Continue")),
+                type="button", on_click=ProfileState.next_step,
+                class_name=rx.cond(ProfileState.has_free_time, "btn btn-primary setup-glow", "btn btn-primary")),
             class_name="between",
         ),
+        setup=0,
     )

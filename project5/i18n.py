@@ -850,4 +850,28 @@ SYNC_RU: dict[str, str] = {
     "removed: {count}": "удалено: {count}",
 }
 
-RU: dict[str, str] = {**CONTENT_RU, **UI_RU, **SYNC_RU}
+# The setup guide, avatar picker and other polish.
+POLISH_RU: dict[str, str] = {
+    "Finish setup to unlock this.": "Завершите настройку, и это откроется.",
+    "Let's set you up": "Давайте всё настроим",
+    "Step": "Шаг", "of": "из",
+    "Your week": "Ваша неделя", "Your goal": "Ваша цель", "Your plan": "Ваш план",
+    "Tell us when you are free to practise.": "Скажите, когда вы свободны для занятий.",
+    "Pick a hobby, a target and a deadline.": "Выберите хобби, цель и срок.",
+    "We fit the training into your week.": "Мы впишем тренировки в вашу неделю.",
+    "Add at least one free slot, then press Continue.": "Добавьте хотя бы одно окно и нажмите «Продолжить».",
+    "Fill in the goal and press Build my plan.": "Заполните цель и нажмите «Построить план».",
+    "Choose an avatar": "Выберите аватар",
+    "Upload your own photo, or use one of these instead.": "Загрузите своё фото или выберите один из этих.",
+    "Upload a photo": "Загрузить фото", "Saving...": "Сохраняем...", "Shuffle": "Перемешать",
+    "Use initials": "Только инициалы", "Avatar": "Аватар", "Avatars": "Аватары", "Change avatar": "Сменить аватар",
+    "Save": "Сохранить", "Avatar saved.": "Аватар сохранён.", "Photo saved.": "Фото сохранено.",
+    "That file is not a picture we can use. Try a JPG or PNG under 8 MB.":
+        "Этот файл не подходит. Попробуйте JPG или PNG до 8 МБ.",
+    "Something went wrong while saving the photo. Please try again.":
+        "Не удалось сохранить фото. Попробуйте ещё раз.",
+    "Everything else in the app opens as soon as the plan is ready.":
+        "Остальное приложение откроется, как только план будет готов.",
+}
+
+RU: dict[str, str] = {**CONTENT_RU, **UI_RU, **SYNC_RU, **POLISH_RU}

@@ -11,7 +11,8 @@ import pytest
 
 from project5 import store
 
-TABLES = ("research", "meta", "invites", "friends", "google", "oauth_states", "handoffs", "sessions", "users")
+TABLES = ("avatars", "research", "meta", "invites", "friends", "google", "oauth_states", "handoffs", "sessions",
+          "users")
 
 
 @pytest.fixture(autouse=True)
