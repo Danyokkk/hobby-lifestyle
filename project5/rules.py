@@ -64,9 +64,14 @@ def _path() -> pathlib.Path:
 
 
 def load() -> Rules:
+    from project5 import store  # store imports data_dir from here
+
     try:
-        saved = json.loads(_path().read_text())
+        text = store.get_meta("rules")
+        saved = json.loads(text if text is not None else _path().read_text())  # rules.json: before the database
     except (OSError, ValueError):
+        return Rules()
+    if not isinstance(saved, dict):
         return Rules()
     known = {f.name for f in dataclasses.fields(Rules)}
     rules = Rules(**{k: v for k, v in saved.items() if k in known})
@@ -86,8 +91,10 @@ def clean(rules: Rules) -> Rules:
 
 
 def save(rules: Rules) -> Rules:
+    from project5 import store
+
     rules = clean(rules)
-    _path().write_text(json.dumps(dataclasses.asdict(rules), indent=2))
+    store.set_meta("rules", json.dumps(dataclasses.asdict(rules)))
     return rules
 
 

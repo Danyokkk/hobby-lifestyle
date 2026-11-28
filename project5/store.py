@@ -1,9 +1,14 @@
 """The database: accounts, sign-in sessions, saved progress, Google Calendar
-links, friends and the research cache.
+links, friends, the research cache, the admin's rules and calendar feeds.
 
-One SQLite file, DATA_DIR/hobby.db (DATA_DIR defaults to ./data, /data in
-Docker), through Python's own sqlite3 module, so there is no database server
-to run. Each user's whole progress (profile, goal, plan, streak days, habits,
+Two backends, the same SQL:
+- SQLite (the default): one file, DATA_DIR/hobby.db (DATA_DIR defaults to
+  ./data, /data in Docker), through Python's own sqlite3 module.
+- Postgres (Supabase or any other) when DATABASE_URL is set. A small
+  connection pool is shared by the whole server, the tables are created on
+  first use, and "?" placeholders become "%s".
+
+Each user's whole progress (profile, goal, plan, streak days, habits,
 calendar links) is one JSON document; the few fields the leaderboard needs
 are kept beside it as columns. Google refresh tokens are encrypted
 (project5/secret.py).
@@ -13,16 +18,22 @@ from __future__ import annotations
 
 import contextlib
 import dataclasses
+import functools
 import hashlib
 import json
+import logging
+import os
 import secrets
 import sqlite3
+import threading
 import time
 from collections.abc import Iterator
 
 from project5 import secret
 from project5.models import FreeSlot, Goal, Member, Milestone, Profile, Resource, Session
 from project5.rules import data_dir
+
+log = logging.getLogger(__name__)
 
 SESSION_DAYS = 30  # how long "stay signed in" lasts
 DEMO_DAYS = 7  # demo accounts are removed after this many days
@@ -95,9 +106,91 @@ def _path():
     return data_dir() / "hobby.db"
 
 
+def database_url() -> str:
+    """DATABASE_URL, when it points at Postgres; "" means the local SQLite file."""
+    url = os.getenv("DATABASE_URL", "").strip()
+    return url if url.startswith(("postgres://", "postgresql://")) else ""
+
+
+# ---------- Postgres ----------
+
+PG_SCHEMA = SCHEMA.replace(" REAL", " DOUBLE PRECISION")  # REAL is 4 bytes in Postgres: too small for times
+_pool = None
+_pool_url = ""
+_pool_lock = threading.Lock()
+
+
+@functools.lru_cache(maxsize=512)
+def _pg_sql(sql: str) -> str:
+    return sql.replace("%", "%%").replace("?", "%s")
+
+
+class _Row(dict):
+    """A row read by name or by position, like sqlite3.Row."""
+
+    __slots__ = ("_values",)
+
+    def __init__(self, names, values):
+        super().__init__(zip(names, values, strict=True))
+        self._values = values
+
+    def __getitem__(self, key):
+        return self._values[key] if isinstance(key, int) else super().__getitem__(key)
+
+
+def _rows(cursor):
+    names = [column.name for column in cursor.description or ()]
+    return lambda values: _Row(names, values)
+
+
+class _Postgres:
+    """Gives a Postgres connection the small part of sqlite3's API this module uses."""
+
+    def __init__(self, conn):
+        self.conn = conn
+
+    def execute(self, sql: str, params=()):
+        return self.conn.execute(_pg_sql(sql), tuple(params))
+
+
+def _postgres_pool(url: str):
+    global _pool, _pool_url
+    with _pool_lock:
+        if _pool is None or _pool_url != url:
+            from psycopg_pool import ConnectionPool
+
+            if _pool is not None:
+                _pool.close()
+            # prepare_threshold=None: Supabase's pooler (PgBouncer) cannot keep prepared statements.
+            _pool = ConnectionPool(url, min_size=1, max_size=int(os.getenv("DATABASE_POOL_SIZE", "5")),
+                                   kwargs={"row_factory": _rows, "prepare_threshold": None},
+                                   open=True, name="hobby-lifestyle")
+            _pool_url = url
+            with _pool.connection() as conn:
+                conn.execute(PG_SCHEMA)
+            if not os.getenv("APP_SECRET", "").strip():
+                log.warning("DATABASE_URL is set but APP_SECRET is not: Google tokens are encrypted with "
+                            "DATA_DIR/secret.key, which a fresh server will not have.")
+        return _pool
+
+
+def reset_pool() -> None:
+    """Closes the Postgres pool (tests, or after DATABASE_URL changes)."""
+    global _pool, _pool_url
+    with _pool_lock:
+        if _pool is not None:
+            _pool.close()
+        _pool, _pool_url = None, ""
+
+
 @contextlib.contextmanager
 def connect() -> Iterator[sqlite3.Connection]:
     """A short-lived connection; commits on success, rolls back on error."""
+    url = database_url()
+    if url:
+        with _postgres_pool(url).connection() as conn:  # commits, or rolls back on an exception
+            yield _Postgres(conn)
+        return
     db = sqlite3.connect(_path(), timeout=10)
     db.row_factory = sqlite3.Row
     db.execute("PRAGMA foreign_keys = ON")
@@ -391,7 +484,8 @@ def request_friend(user_id: str, other: str) -> str:
         if theirs is not None:
             db.execute("UPDATE friends SET status = 'accepted' WHERE a = ? AND b = ?", (other, user_id))
             return "accepted"
-        db.execute("INSERT OR IGNORE INTO friends VALUES (?, ?, 'pending', ?)", (user_id, other, time.time()))
+        db.execute("INSERT INTO friends VALUES (?, ?, 'pending', ?) ON CONFLICT (a, b) DO NOTHING",
+                   (user_id, other, time.time()))
         row = db.execute("SELECT status FROM friends WHERE a = ? AND b = ?", (user_id, other)).fetchone()
     return row["status"]
 
@@ -470,7 +564,9 @@ def cached_research(key: str, max_age_days: int) -> dict | None:
 
 def save_research(key: str, data: dict) -> None:
     with connect() as db:
-        db.execute("INSERT OR REPLACE INTO research VALUES (?, ?, ?)", (key, json.dumps(data), time.time()))
+        db.execute("INSERT INTO research VALUES (?, ?, ?) "
+                   "ON CONFLICT (key) DO UPDATE SET data = excluded.data, created = excluded.created",
+                   (key, json.dumps(data), time.time()))
 
 
 # ---------- progress <-> dataclasses ----------
@@ -509,3 +605,22 @@ def milestones_from(raw: list) -> list[Milestone]:
 
 def resources_from(raw: list) -> list[Resource]:
     return [_make(Resource, r) for r in raw]
+
+
+# ---------- small shared values: the admin's rules, calendar feeds ----------
+
+def get_meta(key: str) -> str | None:
+    with connect() as db:
+        row = db.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row else None
+
+
+def set_meta(key: str, value: str) -> None:
+    with connect() as db:
+        db.execute("INSERT INTO meta VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+                   (key, value))
+
+
+def delete_meta(key: str) -> None:
+    with connect() as db:
+        db.execute("DELETE FROM meta WHERE key = ?", (key,))

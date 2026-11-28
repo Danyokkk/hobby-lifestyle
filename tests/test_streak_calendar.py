@@ -2,7 +2,7 @@
 
 import datetime as dt
 
-from project5 import rules, seed
+from project5 import rules, seed, store
 from project5.agents import habits, streak
 from project5.agents.adjust import fit_around_busy
 from project5.agents.calendar import busy_from_ics, clashes, free_part, plan_ics, read_feed, subscribe_links, write_feed
@@ -79,8 +79,14 @@ def test_rules_save_load_and_clamp(tmp_path, monkeypatch):
     saved = rules.save(rules.Rules(session_points=20, freezes_per_week=99, minutes_per_bonus=0))
     assert saved.freezes_per_week == 7 and saved.minutes_per_bonus == 1
     assert rules.load().session_points == 20
-    (tmp_path / "rules.json").write_text("not json")
+    store.set_meta("rules", "not json")  # a broken value falls back to the defaults
     assert rules.load() == rules.Rules()
+
+
+def test_rules_from_an_old_rules_json_still_load(tmp_path, monkeypatch):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    (tmp_path / "rules.json").write_text('{"session_points": 15}')
+    assert rules.load().session_points == 15
 
 
 def test_points_and_levels_follow_the_rules():

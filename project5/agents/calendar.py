@@ -17,6 +17,7 @@ import datetime as dt
 import re
 from urllib.parse import urlencode
 
+from project5 import store
 from project5.rules import data_dir
 
 
@@ -101,19 +102,29 @@ def feed_path(token: str):
 
 
 def write_feed(token: str, ics: str) -> None:
-    feed_path(token).write_text(ics)
+    """Saves the live calendar in the database, so it survives a new server."""
+    feed_path(token)  # checks the token
+    store.set_meta(f"feed:{token}", ics)
 
 
 def remove_feed(token: str) -> None:
     """Deletes a feed, so its address stops working."""
     with contextlib.suppress(ValueError):  # not a valid token: nothing to remove
+        store.delete_meta(f"feed:{token}")
         feed_path(token).unlink(missing_ok=True)
 
 
 def read_feed(token: str) -> str | None:
     try:
-        return feed_path(token).read_text()
-    except (OSError, ValueError):
+        feed_path(token)
+    except ValueError:
+        return None
+    ics = store.get_meta(f"feed:{token}")
+    if ics is not None:
+        return ics
+    try:
+        return feed_path(token).read_text()  # written before feeds moved into the database
+    except OSError:
         return None
 
 
