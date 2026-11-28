@@ -2838,57 +2838,59 @@ a.brand {
   line-height: 0;
 }
 
-.flame svg path {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+.flame svg {
+  overflow: visible;
+  transform-origin: 50% 90%;
+}
+
+.fire-body,
+.fire-core {
   transition: fill 400ms var(--ease);
 }
 
-/* Out: today is still open. Grey and still, no glow. */
-.flame-outer { fill: #a1a1aa; }
-.flame-mid { fill: #c4c4cc; }
-.flame-core { fill: #e4e4e7; }
+.fire-core {
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+}
+
+/* Out: today is still open. Grey and still, the inside dark. */
+.fire-body { fill: #a1a1aa; }
+.fire-core { fill: transparent; }
 
 @media (prefers-color-scheme: dark) {
-  .flame-outer { fill: #71717a; }
-  .flame-mid { fill: #8f8f99; }
-  .flame-core { fill: #b4b4bd; }
+  .fire-body { fill: #71717a; }
 }
 
-/* Lit: three tongues that flicker out of step, like a real flame */
-.flame.is-lit .flame-outer { fill: var(--flame-1); animation: lick-a 1.6s ease-in-out infinite; }
-.flame.is-lit .flame-mid { fill: var(--flame-2); animation: lick-b 1.25s ease-in-out infinite; }
-.flame.is-lit .flame-core { fill: var(--flame-3); animation: lick-c 0.95s ease-in-out infinite; }
+/* Lit: the icon's own orange; it flickers from its base and the inside glows. */
+.flame.is-lit .fire-body { fill: var(--accent); }
+.flame.is-lit .fire-core { fill: var(--flame-3); animation: fire-glow 1.1s ease-in-out infinite; }
+.flame.is-lit svg { animation: fire-flick 2.4s ease-in-out infinite; }
 
-/* Frozen: a streak freeze saved yesterday */
-.flame.is-frozen .flame-outer { fill: #5aa9f5; }
-.flame.is-frozen .flame-mid { fill: #9fd0ff; }
-.flame.is-frozen .flame-core { fill: #e8f4ff; }
+/* Frozen: a streak freeze saved yesterday. Icy, with one shiver. */
+.flame.is-frozen .fire-body { fill: var(--ice, #5aa9f5); }
+.flame.is-frozen .fire-core { fill: #e8f4ff; }
+.flame.is-frozen svg { animation: shiver 2.4s ease-in-out 1; }
 
-@keyframes lick-a {
+@keyframes fire-flick {
   0%, 100% { transform: scale(1, 1) skewX(0deg); }
-  30% { transform: scale(0.97, 1.04) skewX(-2deg); }
-  60% { transform: scale(1.02, 0.97) skewX(2deg); }
+  20% { transform: scale(0.97, 1.04) skewX(-2deg); }
+  45% { transform: scale(1.02, 0.98) skewX(1.5deg); }
+  70% { transform: scale(0.98, 1.03) skewX(-1deg); }
 }
 
-@keyframes lick-b {
-  0%, 100% { transform: scale(1, 1) skewX(0deg); }
-  40% { transform: scale(1.04, 0.95) skewX(3deg); }
-  70% { transform: scale(0.96, 1.06) skewX(-3deg); }
-}
-
-@keyframes lick-c {
-  0%, 100% { transform: scale(1, 1); }
-  50% { transform: scale(0.9, 1.1); }
+@keyframes fire-glow {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.7; transform: scale(0.9); }
 }
 
 /* The small flame in the top bar */
 .streak-pill .flame svg {
-  width: 18px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
-.streak-risk .streak-pill .flame:not(.is-lit) .flame-outer { fill: var(--ice); }
+/* Last hours before midnight with today still open: the grey fire turns icy and shivers. */
+.streak-risk .streak-pill .flame:not(.is-lit) .fire-body { fill: var(--ice); }
 
 /* The big flame in the streak pop-up */
 .streak-hero {
@@ -3491,7 +3493,8 @@ html[data-install="ios"] .install .install-pointer.only-ios {
 /* ---------- reduced motion: everything above holds still ---------- */
 
 @media (prefers-reduced-motion: reduce) {
-  .flame svg path,
+  .flame svg,
+  .flame svg *,
   .hero-glow,
   .ember,
   .setup-glow,

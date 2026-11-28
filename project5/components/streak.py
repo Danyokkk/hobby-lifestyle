@@ -17,21 +17,29 @@ from project5.state.app import DayCell
 WEEK_LETTERS = {"en": ("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"), "ru": ("Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс")}
 
 
-# Three tongues of fire, back to front (viewBox 0 0 64 80), and an ember line.
-FLAME_PATHS = (
-    ("outer", "M32 2C35 15 49 23 52 41C55 59 45 76 32 78C19 76 9 64 11 46C12 36 19 29 22 19C25 26 27 31 30 33C31"
-              " 23 30 12 32 2Z"),
-    ("mid", "M32 24C36 35 45 42 45 55C45 67 39 75 32 75C25 75 19 68 19 58C19 50 25 45 28 39C30 43 31 46 32 48C34"
-            " 40 32 31 32 24Z"),
-    ("core", "M32 46C35 53 39 57 39 64C39 70 36 74 32 74C28 74 25 70 25 65C25 59 30 55 32 46Z"),
+# The streak fire: Phosphor's filled "Fire" icon, the same shape as before
+# (viewBox 0 0 256 256). A glow circle sits behind it and shows through the
+# crescent cut into the flame, so the inside can light up and flicker while
+# the outline stays exactly the icon.
+FIRE_PATH = (
+    "M143.38,17.85a8,8,0,0,0-12.63,3.41l-22,60.41L84.59,58.26a8,8,0,0,0-11.93.89C51,87.53,40,116.08,40,144a88,88,"
+    "0,0,0,176,0C216,84.55,165.21,36,143.38,17.85Zm40.51,135.49a57.6,57.6,0,0,1-46.56,46.55A7.65,7.65,0,0,1,136,"
+    "200a8,8,0,0,1-1.32-15.89c16.57-2.79,30.63-16.85,33.44-33.45a8,8,0,0,1,15.78,2.68Z"
 )
 
 
+def fire_svg(size: int):
+    return rx.el.svg(
+        rx.el.svg.circle(cx="128", cy="144", r="66", class_name="fire-core"),
+        rx.el.svg.path(d=FIRE_PATH, class_name="fire-body"),
+        view_box="0 0 256 256", width=size, height=size,
+        custom_attrs={"aria-hidden": "true", "focusable": "false"},
+    )
+
+
 def flame(size: int, extra: str = "", embers: bool = False):
-    """The streak flame. Its look follows AppState.flame_state: lit, out (grey) or frozen."""
-    parts = [rx.el.svg.path(d=d, class_name=f"flame-{name}") for name, d in FLAME_PATHS]
-    children = [rx.el.svg(*parts, view_box="0 0 64 80", width=size, height=round(size * 1.25),
-                          custom_attrs={"aria-hidden": "true", "focusable": "false"})]
+    """The streak fire. Its look follows AppState.flame_state: lit, out (grey) or frozen."""
+    children = [fire_svg(size)]
     if embers:
         children += [rx.el.span(class_name=f"ember e{n}") for n in range(1, 5)]
         children += [rx.el.span(class_name=f"frost f{n}") for n in range(1, 7)]
@@ -41,7 +49,7 @@ def flame(size: int, extra: str = "", embers: bool = False):
 
 def streak_pill():
     return rx.el.button(
-        flame(18, "fire"),
+        flame(20, "fire"),
         rx.el.span(AppState.streak, class_name="mono streak-count"),
         rx.el.span(rx.el.span(class_name="countdown", custom_attrs={"data-countdown": "short"}),
                    class_name="risk-only small"),
@@ -211,12 +219,7 @@ def celebration():
                 rx.el.div(
                     rx.el.span(class_name="burst"),
                     rx.el.span(*[rx.el.span(class_name=f"spark s{n}") for n in range(1, 9)], class_name="sparks"),
-                    rx.el.span(
-                        rx.el.svg(*[rx.el.svg.path(d=d, class_name=f"flame-{name}") for name, d in FLAME_PATHS],
-                                  view_box="0 0 64 80", width=132, height=165,
-                                  custom_attrs={"aria-hidden": "true", "focusable": "false"}),
-                        class_name="flame is-lit ignite",
-                    ),
+                    rx.el.span(fire_svg(132), class_name="flame is-lit ignite"),
                     class_name="ignite-wrap",
                 ),
                 rx.el.div(
