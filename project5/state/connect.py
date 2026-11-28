@@ -21,8 +21,6 @@ from project5.i18n import DAYS_SHORT, MONTHS_SHORT, tr
 from project5.models import LEVELS, Member
 from project5.state.app import AppState, end_time, frontend_url, parse_day
 
-SAMPLE_IDS = {f"u{n}" for n in range(1, 13)}  # seed.members(): shown as examples, cannot be added
-
 
 @dataclasses.dataclass
 class PersonView:
@@ -37,7 +35,7 @@ class PersonView:
     points: int
     shared: list[str]  # hobbies you both do (translated)
     others: list[str]  # their other hobbies
-    status: str  # "" | "pending" (you asked) | "incoming" (they asked) | "friend" | "sample"
+    status: str  # "" | "pending" (you asked) | "incoming" (they asked) | "friend"
 
 
 @dataclasses.dataclass
@@ -130,8 +128,8 @@ class ConnectState(AppState):
         known = set(self.friend_status)
         found = [m for m in self.members if m.id != self._user_id and m.id not in known and m.show_on_leaderboard
                  and set(mine) & set(m.hobbies or [m.hobby])]
-        found.sort(key=lambda m: (m.id in SAMPLE_IDS, *match_score(mine, self.goal.level, m)))
-        return [self._view(m, "sample" if m.id in SAMPLE_IDS else "") for m in found[:12]]
+        found.sort(key=lambda m: match_score(mine, self.goal.level, m))
+        return [self._view(m, "") for m in found[:12]]
 
     @rx.var
     def friends(self) -> list[PersonView]:

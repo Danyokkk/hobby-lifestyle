@@ -122,7 +122,8 @@ def scores_page() -> rx.Component:
                 rx.cond(
                     ScoresState.leaderboard.length() > 0,
                     rx.el.div(rx.foreach(ScoresState.leaderboard, lb_row), class_name="list"),
-                    rx.el.div(empty_state("Trophy", t("No one here yet"), t("Try another hobby or level.")),
+                    rx.el.div(empty_state("Trophy", t("No one here yet"),
+                                          t("Try another hobby or level, or invite friends from Connect.")),
                               class_name="card"),
                 ),
                 rx.cond(

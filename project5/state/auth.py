@@ -82,7 +82,7 @@ class AuthState(AppState):
     def try_demo(self):
         """A private copy of the demo account, removed after a week."""
         store.remove_old_demos()
-        user = store.create_user("Danylo", is_demo=True, data=seed.demo_account(dt.date.today()))
+        user = store.create_user(seed.ME, is_demo=True, data=seed.demo_account(dt.date.today()))
         return self._begin(user.id, "/")
 
     @rx.event

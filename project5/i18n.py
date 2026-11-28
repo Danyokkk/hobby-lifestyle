@@ -284,7 +284,7 @@ UI_RU: dict[str, str] = {
     "Say hi and share what you are practising this week.":
         "Поздоровайтесь и расскажите, что практикуете на этой неделе.",
     "Message the room": "Сообщение в чат", "Characters left": "Осталось символов",
-    "Requested": "Запрос отправлен", "Connect": "Люди", "Nobody yet": "Пока никого",
+    "Requested": "Запрос отправлен", "Connect": "Люди",
     "We will suggest people as they join.": "Мы предложим людей, когда они присоединятся.",
     "Others see your name, level and points, never your timetable.":
         "Другие видят имя, уровень и очки, но не ваше расписание.",
@@ -297,7 +297,6 @@ UI_RU: dict[str, str] = {
     "Completed session": "Выполненное занятие",
     "Goal reached": "Цель достигнута",
     "Leaderboard": "Рейтинг", "No one here yet": "Здесь пока никого",
-    "Try another hobby or level.": "Попробуйте другое хобби или уровень.",
     "You are hidden from leaderboards.": "Вы скрыты из рейтингов.", "Change in Profile": "Изменить в профиле",
     # Profile and onboarding
     "Weekly timetable": "Расписание на неделю",
@@ -709,6 +708,10 @@ UI_RU: dict[str, str] = {
 
 # Google Calendar sync, Connect, the guard, installing the app, the profile card.
 SYNC_RU: dict[str, str] = {
+    "No matches yet": "Пока нет совпадений",
+    "People who share your hobbies show up here as they join. Invite a friend, or add more hobbies in your profile.": "Люди с вашими хобби появятся здесь, когда присоединятся. Пригласите друга или добавьте хобби в профиле.",
+    "No one at your level yet. Invite a friend to practise together.": "На вашем уровне пока никого. Пригласите друга заниматься вместе.",
+    "Try another hobby or level, or invite friends from Connect.": "Попробуйте другое хобби или уровень или пригласите друзей в разделе «Люди».",
     "Click Integrate calendar and copy the Secret address in iCal format.": "Нажмите «Интеграция календаря» и скопируйте «Закрытый адрес в формате iCal».",
     "Google is not set up on this server yet, so the one-click connect is off. Whoever runs the app turns it on once, in about 5 minutes:": "Google на этом сервере ещё не настроен, поэтому подключение в один клик выключено. Тот, кто запускает приложение, включает его один раз, минут за 5:",
     "iCloud: in Calendar on icloud.com, tap the share icon next to a calendar, turn on Public Calendar, copy the link (webcal:// works too).": "iCloud: в Календаре на icloud.com нажмите значок «Поделиться» рядом с календарём, включите «Публичный календарь» и скопируйте ссылку (webcal:// тоже подходит).",
@@ -728,7 +731,6 @@ SYNC_RU: dict[str, str] = {
         "Добавьте друга: вы будете видеть время занятий друг друга, чтобы поддерживать друг друга или заниматься "
         "вместе.",
     "Add friend": "Добавить в друзья",
-    "Add more hobbies in your profile to find more people.": "Добавьте хобби в профиле, чтобы найти больше людей.",
     "Add to Home Screen": "На экран «Домой»",
     "Add to Home screen": "Добавить на главный экран",
     "Avatar colour": "Цвет аватара",
@@ -804,7 +806,6 @@ SYNC_RU: dict[str, str] = {
         "Навсегда удаляет план, прогресс, друзей и связь с Google Календарём.",
     "Rest day": "День отдыха",
     "Same time": "В одно время",
-    "Sample profile": "Пример профиля",
     "Send your link. When they open it and sign in, you are friends right away and see each other's practice week.":
         "Отправьте ссылку. Когда друг откроет её и войдёт, вы сразу станете друзьями и увидите недели занятий "
         "друг друга.",

@@ -15,7 +15,7 @@ from project5.agents.planner import monday_of
 from project5.models import FreeSlot, Goal, Member, Plan, Profile, Session
 from project5.store import to_json
 
-ME = "Danylo"
+ME = "Demo"  # the "Try the demo" account; real accounts use the name given at sign-up
 
 # Points you earned before this goal (an earlier drawing goal, older sessions).
 EARLIER_POINTS = 412
@@ -50,7 +50,8 @@ def goal(today: dt.date) -> Goal:
 
 
 def members() -> list[Member]:
-    """Sample people for the leaderboard and Connect (marked as samples there)."""
+    """Example people for tests and the planner's people step. Never shown in the app:
+    the leaderboard and Connect list real accounts only."""
     return [
         Member("u1", "Sasha", "SM", "Guitar", "Beginner", 1137, 9, "Kirov", True, ["Guitar", "Running"], "", "rose"),
         Member("u2", "Igor", "IV", "Guitar", "Beginner", 862, 4, "Hobart", True, ["Guitar", "Chess"], "", "ocean"),
@@ -75,7 +76,7 @@ def members() -> list[Member]:
 
 def plan(today: dt.date) -> Plan:
     """The active guitar plan, with history filled in up to yesterday."""
-    result = make_plan(profile(), goal(today), members(), today)
+    result = make_plan(profile(), goal(today), [], today)
     assert result.plan is not None, result.error
     past = [s for s in result.plan.sessions if s.date < today.isoformat()]
     for n, session in enumerate(past):
@@ -134,7 +135,6 @@ def demo_account(today: dt.date) -> dict:
     """Saved progress for a "Try the demo" account: a guitar goal in week 3 of 8."""
     demo = plan(today)
     me = profile()
-    me.city = "Limassol"
     me.hobbies = ["Drawing"]  # the earlier goal
     return {
         "profile": to_json(me), "goal": to_json(demo.goal), "plan_weeks": demo.weeks,

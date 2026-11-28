@@ -22,7 +22,7 @@ import time
 import httpx
 import reflex as rx
 
-from project5 import auth, seed, store
+from project5 import auth, store
 from project5 import rules as scoring
 from project5.agents import google_calendar as gcal
 from project5.agents import habits, health, streak
@@ -407,8 +407,8 @@ class AppState(rx.State):
         store.save_progress(self._user_id, self._progress(), row)
 
     def _refresh_shared(self):
-        """The leaderboard: sample people plus everyone who signed up."""
-        self.members = [*seed.members(), *store.board_members(exclude=self._user_id)]
+        """The leaderboard and Connect: everyone who signed up (no demo accounts)."""
+        self.members = store.board_members(exclude=self._user_id)
 
     def _take_invite(self):
         """Opened a friend's invite link: you two are friends now."""

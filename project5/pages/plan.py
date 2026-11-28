@@ -224,9 +224,15 @@ def helpers():
             ),
             role(
                 "UsersThree", "Connector", "People at your level",
-                rx.foreach(
-                    PlanState.suggested_people,
-                    lambda m: rx.el.p(m.name, " · ", m.city, class_name="small secondary"),
+                rx.cond(
+                    PlanState.suggested_people.length() > 0,
+                    rx.foreach(
+                        PlanState.suggested_people,
+                        lambda m: rx.el.p(m.name, rx.cond(m.city != "", " · " + m.city, ""),
+                                          class_name="small secondary"),
+                    ),
+                    rx.el.p(t("No one at your level yet. Invite a friend to practise together."),
+                            class_name="small secondary"),
                 ),
                 link("/connect", t("Open Connect"), class_name="btn btn-sm", style={"align-self": "flex-start"}),
             ),

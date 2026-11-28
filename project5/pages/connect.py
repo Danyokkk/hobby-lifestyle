@@ -23,7 +23,6 @@ def hobby_chips(person: PersonView):
 def person_action(p: PersonView):
     return rx.match(
         p.status,
-        ("sample", rx.el.span(t("Sample profile"), class_name="tag")),
         ("pending", button(t("Requested"), icon_name="Clock", size="sm", variant="ghost",
                            on_click=ConnectState.remove(p.id))),
         ("incoming", rx.el.div(
@@ -178,8 +177,9 @@ def connect_page() -> rx.Component:
                 rx.cond(
                     ConnectState.matches.length() > 0,
                     rx.el.div(rx.foreach(ConnectState.matches, person_card), class_name="match-grid"),
-                    rx.el.div(empty_state("UsersThree", t("Nobody yet"),
-                                          t("Add more hobbies in your profile to find more people.")),
+                    rx.el.div(empty_state("UsersThree", t("No matches yet"),
+                                          t("People who share your hobbies show up here as they join. Invite a "
+                                            "friend, or add more hobbies in your profile.")),
                               class_name="card"),
                 ),
                 rx.el.p(icon("Lock", 14), t("Others see your name, hobbies, level and points, never your timetable."),

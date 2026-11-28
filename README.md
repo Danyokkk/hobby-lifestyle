@@ -104,7 +104,7 @@ project5/
   store.py           the database: accounts, sessions, Google links, friends, invites, research cache
   secret.py          encrypts stored Google tokens
   models.py          the data model (dataclasses): Profile, Goal, Session, Member, ...
-  seed.py            sample people and the demo account
+  seed.py            the demo account, and example data for tests
   rules.py           scoring and streak rules, set by the admin
   i18n.py            English → Russian
   agents/            the logic, plain Python, no web code

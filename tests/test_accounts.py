@@ -74,10 +74,10 @@ def test_handoff_codes_work_once():
 
 def test_progress_round_trip():
     data = seed.demo_account(TODAY)
-    user = store.create_user("Danylo", is_demo=True, data=data)
-    store.save_progress(user.id, data, Member(user.id, "Danylo", "DA", "Guitar", "Beginner", 900, 80, "Limassol"))
+    user = store.create_user(seed.ME, is_demo=True, data=data)
+    store.save_progress(user.id, data, Member(user.id, seed.ME, "DE", "Guitar", "Beginner", 900, 80, ""))
     saved = store.user_by_id(user.id).data
-    assert store.profile_from(saved["profile"]) == seed.profile() or saved["profile"]["name"] == "Danylo"
+    assert store.profile_from(saved["profile"]) == store.profile_from(data["profile"])
     sessions = store.sessions_from(saved["sessions"])
     assert [s.id for s in sessions] == [s["id"] for s in data["sessions"]]
     assert store.goal_from(saved["goal"]).hobby == "Guitar"

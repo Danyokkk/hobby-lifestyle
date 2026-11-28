@@ -93,3 +93,13 @@ def test_secrets_survive_a_round_trip_and_reject_tampering(monkeypatch):
     assert secret.unseal(sealed[:-4] + "AAAA") == ""
     monkeypatch.setenv("APP_SECRET", "another key")
     assert secret.unseal(sealed) == ""  # a different key cannot read it
+
+
+def test_a_new_app_shows_only_real_people():
+    assert store.board_members(exclude="") == []  # no sample people on a fresh database
+    store.create_user("Demo", is_demo=True)
+    assert store.board_members(exclude="") == []  # demo accounts never show
+    ann = store.create_user("Ann", "ann@example.org")
+    assert store.board_members(exclude="") == []  # shows up once her profile is saved
+    store.save_progress(ann.id, {}, Member(ann.id, "Ann", "AN", "Guitar", "Beginner", 0, 0, ""))
+    assert [m.id for m in store.board_members(exclude="")] == [ann.id]
