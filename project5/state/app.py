@@ -182,6 +182,10 @@ class Coach:
 SETUP_ROUTES = ("/onboarding", "/goal", "/profile", "/plans", "/admin")
 # Cookies over https only, when the app runs at an https address.
 SECURE_COOKIE = auth.configured_url().startswith("https://")
+SHARED_REFRESH_SECONDS = 30  # a page change reads the leaderboard and the admin's rules at most this often
+# Reflex hands the browser-kept values back on every page change. Setting one to the value it already
+# has would count as a change and resend everything that depends on it (all the screen text).
+BROWSER_KEPT = frozenset({"session_token", "lang", "tutorial_seen", "invite"})
 
 
 def board_row(user_id: str, profile: Profile, goal: Goal, points: int, streak_days: int) -> Member:
@@ -275,6 +279,12 @@ class AppState(rx.State):
     _gcal_pulled: float = 0.0
     _gcal_busy_at: float = 0.0
     _avatar_seen: str = ""  # the last Google photo taken over (so "use initials" sticks)
+    _shared_at: float = 0.0  # when the leaderboard and rules were last read
+
+    def __setattr__(self, name: str, value):
+        if name in BROWSER_KEPT and name in self.__dict__ and self.__dict__[name] == value:
+            return  # unchanged browser value: see BROWSER_KEPT
+        super().__setattr__(name, value)
 
     # ---------- loading ----------
 
@@ -282,9 +292,8 @@ class AppState(rx.State):
     def load(self):
         """Runs on every page: checks the sign-in, loads the account once, refreshes shared data."""
         self.account_open = False  # a sheet left open does not come back on the next page or reload
-        self.rules = scoring.load()  # the admin may have changed them
         user = store.session_user(self.session_token)
-        params = self.router.page.params
+        params = self.router.url.query_parameters
         if params.get("invite"):
             self.invite = str(params["invite"])[:32]  # used once the visitor is signed in
         if user is None:  # signed out here or on another device, or the session expired
@@ -293,7 +302,7 @@ class AppState(rx.State):
             return rx.redirect("/login")
         if not self.ready or user.id != self._user_id:
             self._open_account(user, dt.date.today())
-        else:
+        elif time.time() - self._shared_at > SHARED_REFRESH_SECONDS:
             self._refresh_shared()
         notes = []
         if self.invite:
@@ -302,7 +311,7 @@ class AppState(rx.State):
             notes.append(rx.toast.success(self._t("Google Calendar connected. Your sessions are on their way there.")))
         elif params.get("calendar") == "error":
             notes.append(rx.toast.error(self._t("Google Calendar did not connect. Please try again.")))
-        path = self.router.page.path.rstrip("/") or "/"
+        path = self.router.url.path.rstrip("/") or "/"
         if not self.goal.target and (path not in SETUP_ROUTES or (path == "/goal" and not self.profile.free_slots)):
             return rx.redirect("/onboarding" if not self.profile.free_slots else "/goal")
         # Ask the browser for its own date, time zone and address.
@@ -319,10 +328,14 @@ class AppState(rx.State):
             local = dt.date.fromisoformat(day)
         except (TypeError, ValueError, IndexError):
             return None
-        self.tz_offset, self.origin = offset, origin
         zone = str(info[3]) if len(info) > 3 else ""
-        if zone and gcal.zone(zone).key == zone:
-            self.tz_name = zone
+        zone = zone if zone and gcal.zone(zone).key == zone else self.tz_name
+        if self.client_synced and local.isoformat() <= self.today_iso and \
+                (offset, origin, zone) == (self.tz_offset, self.origin, self.tz_name):
+            # A page change in an open app: nothing new to save. Google Calendar keeps up through
+            # calendar_tick; the user's own calendar is read again once it is due.
+            return None if self.gcal_on else self._own_calendar_due()
+        self.tz_offset, self.origin, self.tz_name = offset, origin, zone
         if not self.client_synced:
             self.client_synced = True
             self.today_iso = local.isoformat()  # a day starts at the user's own midnight
@@ -333,6 +346,10 @@ class AppState(rx.State):
         self._save()
         if self.gcal_on:
             return AppState.sync_google
+        return self._own_calendar_due()
+
+    def _own_calendar_due(self):
+        """Reads the user's own calendar (iCal link) again once the last read is old enough."""
         if self.ical_url and dt.datetime.now().timestamp() - self.calendar_synced_at > CALENDAR_SYNC_MINUTES * 60:
             self._quiet_sync = True
             return AppState.sync_calendar
@@ -348,7 +365,7 @@ class AppState(rx.State):
         """Fills the state from the saved account (a new account starts empty)."""
         data = user.data
         self._user_id, self.account_email, self.is_demo = user.id, user.email, user.is_demo
-        self.today_iso = today.isoformat()
+        self.today_iso, self.client_synced = today.isoformat(), False  # the browser's own date follows
         try:
             self.profile = store.profile_from(data["profile"])
             self.goal = store.goal_from(data["goal"])
@@ -373,8 +390,8 @@ class AppState(rx.State):
         if data.get("avatar_url") and data.get("avatar_url") != data.get("avatar_seen"):
             self.profile.avatar_url = str(data["avatar_url"])  # a new Google photo, set at sign-in
         self._avatar_seen = str(data.get("avatar_url", ""))
-        if not self.profile.setup_done and self.profile.free_slots and self.goal.target and not user.is_demo:
-            self.profile.setup_done = True  # accounts from before this flag existed
+        if not self.profile.setup_done and self.profile.free_slots and self.goal.target:
+            self.profile.setup_done = True  # the demo, and accounts from before this flag existed
         self.google_on = auth.google_enabled()
         link = store.google_link(user.id)
         self.gcal_on, self.gcal_email = link is not None, link.email if link else ""
@@ -408,8 +425,15 @@ class AppState(rx.State):
         store.save_progress(self._user_id, self._progress(), row)
 
     def _refresh_shared(self):
-        """The leaderboard and Connect: everyone who signed up (no demo accounts)."""
-        self.members = store.board_members(exclude=self._user_id)
+        """The admin's rules, and everyone who signed up for the leaderboard and Connect (no demo accounts).
+        Each is assigned only when it changed, so the screens that use it are not sent again."""
+        self._shared_at = time.time()
+        rules = scoring.load()
+        if rules != self.rules:
+            self.rules = rules
+        members = store.board_members(exclude=self._user_id)
+        if members != self.members:
+            self.members = members
 
     def _take_invite(self):
         """Opened a friend's invite link: you two are friends now."""

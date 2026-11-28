@@ -1,0 +1,23 @@
+name: Keep awake
+
+# Render's free plan puts the app to sleep after 15 minutes without a visit, and the
+# next visitor then waits about a minute for it to start. A light request every
+# 10 minutes keeps it ready. Runs only where the repository variable APP_URL is set
+# (the same one the Deploy workflow checks).
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ping:
+    if: vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Ping the live app
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: curl --fail --silent --show-error --max-time 90 --retry 2 -o /dev/null "${APP_URL%/}/ping"

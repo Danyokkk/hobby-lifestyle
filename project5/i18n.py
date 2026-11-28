@@ -913,6 +913,11 @@ POLISH_RU: dict[str, str] = {
         "В этом месяце занятий нет. План идёт с {first} по {last}: листайте стрелками.",
     "Everything else in the app opens as soon as the plan is ready.":
         "Остальное приложение откроется, как только план будет готов.",
+    "day streak": "дн. подряд",
+    "left": "осталось",
+    "Time left today to keep the streak": "Сколько осталось сегодня, чтобы сохранить серию",
+    "No sign-up: a private copy with sample progress.": "Без регистрации: личная копия с примером прогресса.",
+    "Redo setup": "Пройти настройку заново",
 }
 
 RU: dict[str, str] = {**CONTENT_RU, **UI_RU, **SYNC_RU, **POLISH_RU}

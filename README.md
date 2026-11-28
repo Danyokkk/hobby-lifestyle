@@ -278,6 +278,9 @@ Without `DATABASE_URL` the app uses a SQLite file in `DATA_DIR` (local runs and 
    proxy), and set `PUBLIC_URL` to it; this project runs on `https://hobby.daan1k.xyz`.
 3. **Deploys.** Render deploys every push to main once CI passes, so a failing build never goes
    live. `deploy.yml` then checks that the live app answers.
+   The free plan sleeps after 15 minutes without a visit; `keepalive.yml` pings `/ping` every
+   10 minutes (when `APP_URL` is set) so nobody waits for it to wake up. One always-on free
+   service fits in Render's 750 free hours a month.
 4. **Website.** Set the GitHub Actions variable `APP_URL` to the app's address and run the
    Website workflow: <https://danyokkk.github.io/hobby-lifestyle/> then opens the live app,
    and the project page moves to `about.html`.

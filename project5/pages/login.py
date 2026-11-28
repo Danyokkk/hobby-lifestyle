@@ -82,8 +82,15 @@ def login_page() -> rx.Component:
             rx.el.div(rx.el.span(t("or")), class_name="auth-or"),
             google_button(),
             google_note(),
-            button(t("Try the demo"), icon_name="Play", variant="ghost", size="block", on_click=AuthState.try_demo,
-                   title=t("The demo is a private copy with sample progress. Nothing to sign up for.")),
+            rx.el.button(
+                rx.el.span(icon("Play", 18, "fill"), class_name="demo-cta-icon"),
+                rx.el.span(rx.el.span(t("Try the demo"), class_name="demo-cta-title"),
+                           rx.el.span(t("No sign-up: a private copy with sample progress."),
+                                      class_name="tiny secondary"),
+                           class_name="grow demo-cta-text"),
+                icon("ArrowRight", 18),
+                type="button", on_click=AuthState.try_demo, class_name="demo-cta",
+            ),
             rx.el.nav(
                 rx.el.a(t("Privacy"), href=PRIVACY_URL, target="_blank", rel="noopener"),
                 rx.el.a(t("Terms"), href=TERMS_URL, target="_blank", rel="noopener"),

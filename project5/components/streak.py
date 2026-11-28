@@ -51,8 +51,11 @@ def streak_pill():
     return rx.el.button(
         flame(20, "fire"),
         rx.el.span(AppState.streak, class_name="mono streak-count"),
+        # Words next to the numbers on wide screens; on a phone the pop-up explains them.
+        rx.el.span(t("day streak"), class_name="pill-label"),
         rx.el.span(rx.el.span(class_name="countdown", custom_attrs={"data-countdown": "short"}),
-                   class_name="risk-only small"),
+                   rx.el.span(t("left"), class_name="pill-label"),
+                   class_name="risk-only small", custom_attrs={"title": t("Time left today to keep the streak")}),
         rx.el.span(icon("Snowflake", 14, "fill"), AppState.freezes_left, class_name="freeze-mini mono tiny",
                    custom_attrs={"title": t("Streak freezes left this week")}),
         class_name="streak-pill",
@@ -92,9 +95,11 @@ def countdown_note():
         rx.el.p(icon("CheckCircle", 16, "fill"), t("Today counts. Your streak is safe."),
                 class_name="streak-msg good"),
         rx.el.p(
-            icon("Timer", 16), t("Do one thing before midnight:"), " ",
-            rx.el.strong(rx.el.span(class_name="countdown", custom_attrs={"data-countdown": "long"}),
-                         class_name="mono"),
+            icon("Timer", 16),
+            # One run of text, so a narrow screen wraps it like a sentence and keeps the time in one piece.
+            rx.el.span(t("Do one thing before midnight:"), " ",
+                       rx.el.strong(rx.el.span(class_name="countdown", custom_attrs={"data-countdown": "long"}),
+                                    class_name="mono nowrap")),
             class_name="streak-msg pending",
         ),
     )

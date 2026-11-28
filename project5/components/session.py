@@ -56,39 +56,8 @@ def session_row(session: SessionView) -> rx.Component:
 def session_sheet() -> rx.Component:
     """Opens when a session is tapped, on Today or in the timetable."""
 
-    def body(s: SessionView):
-        return rx.el.div(
-            rx.el.div(
-                rx.el.p(s.day, ", ", s.start, "-", s.end, class_name="mono secondary"),
-                rx.el.h3(s.title),
-                rx.el.p(s.detail, class_name="secondary"),
-                rx.el.p(icon("BookOpenText", 16), s.resource, class_name="row small secondary",
-                        style={"gap": "8px"}),
-                rx.el.div(status_tag(s.status), tag("+", s.points, " ", t("pts"), extra="mono"),
-                          class_name="row", style={"gap": "8px"}),
-                class_name="stack",
-                style={"gap": "8px"},
-            ),
-            rx.el.div(
-                rx.cond(
-                    s.status == "done",
-                    button(t("Undo"), icon_name="ArrowCounterClockwise", on_click=PlanState.sheet_done),
-                    button(t("Done"), icon_name="Check", variant="primary", on_click=PlanState.sheet_done),
-                ),
-                rx.cond(
-                    s.status == "skipped",
-                    button(t("Restore"), icon_name="ArrowCounterClockwise",
-                           on_click=[AppState.restore_session(s.id), PlanState.close_session]),
-                    button(t("Skip"), icon_name="SkipForward", on_click=PlanState.sheet_skip),
-                ),
-                button(t("Next free slot"), icon_name="ArrowsClockwise", on_click=PlanState.reschedule_next),
-                rx.el.a(
-                    icon("GoogleLogo", 18), t("Google Calendar"),
-                    href=s.calendar_url, target="_blank", rel="noopener noreferrer", class_name="btn",
-                    custom_attrs={"aria-label": t("Add to Google Calendar")},
-                ),
-                class_name="actions-grid",  # an even 2 x 2 grid of equal buttons
-            ),
+    def move_section():
+        return rx.fragment(
             rx.el.hr(class_name="divider"),
             rx.el.div(
                 rx.el.label(t("Move to"), class_name="label", html_for="move-to"),
@@ -119,6 +88,45 @@ def session_sheet() -> rx.Component:
                 class_name="field",
             ),
             rx.el.p(t("Only your free time slots are offered."), class_name="tiny muted"),
+        )
+
+    def body(s: SessionView):
+        return rx.el.div(
+            rx.el.div(
+                rx.el.p(s.day, ", ", s.start, "-", s.end, class_name="mono secondary"),
+                rx.el.h3(s.title),
+                rx.el.p(s.detail, class_name="secondary"),
+                rx.el.p(icon("BookOpenText", 16), s.resource, class_name="row small secondary",
+                        style={"gap": "8px"}),
+                rx.el.div(status_tag(s.status), tag("+", s.points, " ", t("pts"), extra="mono"),
+                          class_name="row", style={"gap": "8px"}),
+                class_name="stack",
+                style={"gap": "8px"},
+            ),
+            rx.el.div(
+                rx.cond(
+                    s.status == "done",
+                    button(t("Undo"), icon_name="ArrowCounterClockwise", on_click=PlanState.sheet_done),
+                    button(t("Done"), icon_name="Check", variant="primary", on_click=PlanState.sheet_done),
+                ),
+                # A finished session stays where it happened: no skipping or moving it.
+                rx.cond(
+                    s.status == "skipped",
+                    button(t("Restore"), icon_name="ArrowCounterClockwise",
+                           on_click=[AppState.restore_session(s.id), PlanState.close_session]),
+                    rx.cond(s.status != "done",
+                            button(t("Skip"), icon_name="SkipForward", on_click=PlanState.sheet_skip)),
+                ),
+                rx.cond(s.status != "done",
+                        button(t("Next free slot"), icon_name="ArrowsClockwise", on_click=PlanState.reschedule_next)),
+                rx.el.a(
+                    icon("GoogleLogo", 18), t("Google Calendar"),
+                    href=s.calendar_url, target="_blank", rel="noopener noreferrer", class_name="btn",
+                    custom_attrs={"aria-label": t("Add to Google Calendar")},
+                ),
+                class_name="actions-grid",  # equal buttons, two to a row
+            ),
+            rx.cond(s.status != "done", move_section()),
             class_name="stack-lg",
         )
 

@@ -21,7 +21,7 @@ class AuthState(AppState):
         self.google_on = auth.google_enabled()
         self.google_href = f"{backend_url()}/auth/google"
         self.auth_error = ""
-        params = self.router.page.params
+        params = self.router.url.query_parameters
         if params.get("code"):
             user_id = store.take_handoff(str(params["code"]))
             if user_id:

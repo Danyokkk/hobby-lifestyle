@@ -3,7 +3,8 @@
 // for reduced motion, the app works exactly the same without it.
 //
 // Order on a page change: the page title, then cards top to bottom, each
-// 35 ms after the one above (never more than 0.35 s in all). The top bar,
+// 25 ms after the one above (never more than 0.18 s in all), so a page is
+// complete in about half a second. The top bar,
 // sheets and the celebration are left alone: they stay put or have their
 // own CSS choreography (styles.css), so nothing moves twice.
 (function () {
@@ -38,11 +39,11 @@
     if (!items.length) return;
     items.forEach(function (el) { seen.add(el); });
     gsap.from(items, {
-      y: 10,
+      y: 8,
       opacity: 0,
-      duration: 0.45,
-      ease: "power3.out",
-      stagger: { amount: Math.min(0.35, items.length * 0.035) },
+      duration: 0.3,
+      ease: "power2.out",
+      stagger: { amount: Math.min(0.18, items.length * 0.025) },
       clearProps: "transform,opacity",
     });
   }

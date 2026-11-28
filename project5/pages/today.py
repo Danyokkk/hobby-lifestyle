@@ -31,8 +31,11 @@ def coach_card():
             rx.el.span(c.text, class_name="small secondary"),
             rx.cond(
                 ~AppState.today_done,
-                rx.el.span(icon("Timer", 14), t("Do one thing before midnight:"), " ",
-                           rx.el.span(class_name="countdown mono", custom_attrs={"data-countdown": "long"}),
+                # The words and the time are one run of text: a narrow screen wraps it like a sentence.
+                rx.el.span(icon("Timer", 14),
+                           rx.el.span(t("Do one thing before midnight:"), " ",
+                                      rx.el.span(class_name="countdown mono nowrap",
+                                                 custom_attrs={"data-countdown": "long"})),
                            class_name="risk-only row tiny", style={"gap": "4px"}),
             ),
             class_name="stack grow", style={"gap": "2px", "text-align": "left"},

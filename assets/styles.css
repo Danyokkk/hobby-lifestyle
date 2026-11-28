@@ -3903,3 +3903,95 @@ button.tab {
   width: 8px;
   height: 8px;
 }
+
+/* The weekday names keep their own short row above the month. */
+.month {
+  grid-template-rows: auto;
+}
+
+/* Words next to the numbers in the streak pill, where there is room for them. */
+.pill-label {
+  display: none;
+  margin-left: 4px;
+  font-family: var(--font);
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--text-2);
+}
+
+.streak-risk .streak-pill .pill-label {
+  font-family: var(--font);
+  color: var(--ice);
+}
+
+@media (min-width: 1024px) {
+  .pill-label {
+    display: inline;
+  }
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+/* Try the demo: the way in for a first visit, so it reads as a button, not a footnote. */
+.demo-cta {
+  all: unset;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent);
+  border-radius: var(--r-card);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  cursor: pointer;
+  transition: background 160ms var(--ease), border-color 160ms var(--ease), transform 140ms var(--ease);
+}
+
+.demo-cta:hover {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 15%, transparent);
+}
+
+.demo-cta:active {
+  transform: scale(0.98);
+}
+
+.demo-cta:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.demo-cta-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.demo-cta-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.demo-cta-title {
+  font-weight: 600;
+}
+
+.demo-cta > svg:last-child {
+  flex: none;
+  color: var(--accent);
+  transition: transform 160ms var(--ease);
+}
+
+.demo-cta:hover > svg:last-child {
+  transform: translateX(3px);
+}
