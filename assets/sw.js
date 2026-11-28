@@ -2,7 +2,7 @@
 // open without a network. Live data still comes from the server over the
 // websocket, which the service worker never touches.
 
-const CACHE = "hobby-lifestyle-v10";
+const CACHE = "hobby-lifestyle-v11";
 const SHELL = ["/", "/styles.css", "/pwa.js", "/motion.js", "/streak.js", "/vendor/gsap.min.js", "/manifest.json", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (event) => {
