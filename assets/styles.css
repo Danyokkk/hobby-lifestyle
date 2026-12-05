@@ -3995,3 +3995,148 @@ button.tab {
 .demo-cta:hover > svg:last-child {
   transform: translateX(3px);
 }
+
+/* ---------- responsive layout: use the whole screen at every size ----------
+   Phones: one full-width column with the tab bar. Tablets: still the tab bar, but the content
+   fills the width and splits into two columns. Laptops and monitors: a sidebar that grows a little
+   with the screen, and a content area that fills everything beside it (centred only past 2400 px,
+   so lines on an ultra-wide monitor do not run across the whole room). */
+
+:root {
+  --side-w: 232px;
+  --page-pad: clamp(16px, 4vw, 32px);
+  --column-gap: clamp(20px, 2.4vw, 44px);
+}
+
+.main {
+  width: 100%;
+  max-width: 2400px;
+  margin-inline: auto;
+  padding-inline: var(--page-pad);
+}
+
+/* Tablets and small laptops without the sidebar: the tab bar floats at the bottom, centred. */
+@media (min-width: 720px) and (max-width: 1023px) {
+  .main {
+    padding-top: 32px;
+    gap: 28px;
+  }
+
+  .tabbar {
+    left: 0;
+    right: 0;
+    width: min(620px, calc(100% - 48px));
+    margin-inline: auto;
+  }
+}
+
+@media (min-width: 768px) {
+  .main .grid-2 {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    gap: var(--column-gap);
+    align-items: start;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --side-w: clamp(232px, 13vw, 288px);
+  }
+
+  .sidebar {
+    width: var(--side-w);
+  }
+
+  .main-scroll {
+    padding-left: calc(var(--side-w) + 24px);
+  }
+
+  .main {
+    width: 100%;
+    max-width: 2400px;
+    margin: 0 auto;
+    padding: 40px clamp(28px, 3.2vw, 72px) 64px;
+  }
+
+  .main .grid-2 {
+    grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  }
+}
+
+@media (min-width: 1700px) {
+  .main {
+    gap: 32px;
+  }
+
+  .main .grid-2 {
+    grid-template-columns: minmax(0, 1.7fr) minmax(360px, 1fr);
+  }
+}
+
+/* Phones turned sideways: little height, so the tab bar and padding shrink. */
+@media (max-height: 480px) and (min-width: 600px) {
+  .main {
+    padding-top: 16px;
+    gap: 16px;
+  }
+}
+
+/* Big monitors: the whole interface scales up, so text and controls keep a comfortable size when the
+   screen is 2560 or 3840 px wide instead of looking small in a huge window. Viewport heights (dvh)
+   are not scaled by zoom, so the ones that matter are divided by the same factor. */
+@media (min-width: 2200px) {
+  :root {
+    --z: 1.25;
+  }
+
+  html {
+    zoom: var(--z);
+  }
+}
+
+@media (min-width: 3000px) {
+  :root {
+    --z: 1.6;
+  }
+}
+
+@media (min-width: 2200px) {
+  .shell,
+  .auth-page {
+    height: calc(100dvh / var(--z));
+    min-height: 0;
+  }
+
+  .sheet {
+    max-height: calc(88dvh / var(--z));
+  }
+
+  .messages {
+    max-height: calc(52dvh / var(--z));
+  }
+
+  .convo {
+    max-height: calc(34dvh / var(--z));
+  }
+}
+
+/* Sign-in on a wide screen: a larger card and headline, so the page does not look lost in the window. */
+@media (min-width: 1500px) {
+  .auth-page {
+    grid-template-columns: minmax(0, 560px) minmax(0, 440px);
+    gap: clamp(72px, 8vw, 140px);
+  }
+
+  .auth-intro {
+    max-width: 560px;
+  }
+
+  .auth-card {
+    max-width: 440px;
+  }
+
+  .auth-intro h1 {
+    font-size: 52px;
+  }
+}
