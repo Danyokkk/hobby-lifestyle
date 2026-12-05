@@ -269,7 +269,7 @@ def apply_changes(sessions: list[Session], changes: list[Change], pushed: dict, 
     shown_title(session) is the title as the app shows it (translated), so a
     title is only taken over when the user really renamed the event.
     week_of(date) gives the plan week for a new session. Returns one short
-    note per change ("moved", "skipped", "added") and the updated memory."""
+    note per change ("moved", "removed", "added") and the updated memory."""
     by_id = {s.id: s for s in sessions}
     by_event = {entry["event"]: sid for sid, entry in pushed.items()}
     pushed = dict(pushed)
@@ -278,10 +278,13 @@ def apply_changes(sessions: list[Session], changes: list[Change], pushed: dict, 
         sid = change.session or by_event.get(change.event, "")
         session = by_id.get(sid)
         if change.cancelled:
+            # Only a planned session follows the deletion. A skipped one had its event removed by the app
+            # itself, and a finished one stays in the history.
             if session is not None and session.status == "planned":
-                session.status, session.reminder = "skipped", False
+                sessions.remove(session)
+                by_id.pop(sid, None)
                 pushed.pop(sid, None)
-                notes.append("skipped")
+                notes.append("removed")
             continue
         if not change.date:
             continue  # turned into an all-day event: nothing to place

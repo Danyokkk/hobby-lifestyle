@@ -952,6 +952,17 @@ class AppState(rx.State):
         return rx.toast(self.skip(session_id))
 
     @rx.event
+    def delete_session(self, session_id: str):
+        """Takes a session out of the plan for good (and out of Google Calendar on the next sync).
+        A finished session stays: it is part of the history and the points."""
+        session = self._find(session_id)
+        if session is None or session.status == "done":
+            return None
+        self.sessions = [s for s in self.sessions if s.id != session_id]
+        self._save()
+        return rx.toast(self._t("Session deleted."))
+
+    @rx.event
     def restore_session(self, session_id: str):
         session = self._find(session_id)
         if session is not None:
@@ -1310,12 +1321,12 @@ class AppState(rx.State):
             yield toast
 
     def _sync_toast(self, notes: list[str]):
-        counts = {kind: notes.count(kind) for kind in ("moved", "skipped", "added", "busy")}
+        counts = {kind: notes.count(kind) for kind in ("moved", "removed", "added", "busy")}
         parts = []
         if counts["moved"]:
             parts.append(self._t("moved: {count}").format(count=counts["moved"]))
-        if counts["skipped"]:
-            parts.append(self._t("removed: {count}").format(count=counts["skipped"]))
+        if counts["removed"]:
+            parts.append(self._t("removed: {count}").format(count=counts["removed"]))
         if counts["added"]:
             parts.append(self._t("added: {count}").format(count=counts["added"]))
         if parts:

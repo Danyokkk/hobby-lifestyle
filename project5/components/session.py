@@ -119,6 +119,8 @@ def session_sheet() -> rx.Component:
                 ),
                 rx.cond(s.status != "done",
                         button(t("Next free slot"), icon_name="ArrowsClockwise", on_click=PlanState.reschedule_next)),
+                rx.cond(s.status != "done",
+                        button(t("Delete"), icon_name="Trash", variant="danger", on_click=PlanState.sheet_delete)),
                 rx.el.a(
                     icon("GoogleLogo", 18), t("Google Calendar"),
                     href=s.calendar_url, target="_blank", rel="noopener noreferrer", class_name="btn",

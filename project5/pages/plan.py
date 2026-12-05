@@ -9,7 +9,7 @@ from project5.components.calendar_card import calendar_section
 from project5.components.health import health_card
 from project5.components.icons import icon
 from project5.components.layout import layout
-from project5.components.ui import empty_state, icon_button, link, section, segmented, switch, t, tag
+from project5.components.ui import button, empty_state, icon_button, link, section, segmented, switch, t, tag
 from project5.i18n import DAYS_SHORT
 from project5.state import AppState, PlanState
 from project5.state.plan import DayView, MonthCell, ReminderView
@@ -253,7 +253,25 @@ def plan_page() -> rx.Component:
                 rx.el.p(PlanState.goal_level, " · ", t("due"), " ", PlanState.deadline_label,
                         class_name="small secondary", style={"margin-top": "4px"}),
             ),
-            link("/goal", icon("Plus", 18), t("New goal"), class_name="btn btn-primary"),
+            rx.el.div(
+                rx.cond(
+                    PlanState.confirm_goal_delete,
+                    rx.el.div(
+                        rx.el.p(t("Delete this goal and every session in it? Your points and streak stay."),
+                                class_name="small secondary", style={"max-width": "300px"}),
+                        rx.el.div(
+                            button(t("Cancel"), size="sm", on_click=PlanState.set_confirm_goal_delete(False)),
+                            button(t("Delete goal for good"), size="sm", variant="danger",
+                                   on_click=PlanState.delete_goal),
+                            class_name="row", style={"gap": "8px"},
+                        ),
+                        class_name="stack", style={"gap": "8px", "align-items": "flex-end"},
+                    ),
+                    button(t("Delete goal"), icon_name="Trash", on_click=PlanState.set_confirm_goal_delete(True)),
+                ),
+                link("/goal", icon("Plus", 18), t("New goal"), class_name="btn btn-primary"),
+                class_name="row wrap", style={"gap": "8px", "align-items": "flex-start"},
+            ),
             class_name="page-head wrap",
         ),
         segmented([("week", t("Week")), ("month", t("Month")), ("reminders", t("Reminders"))],

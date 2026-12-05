@@ -4140,3 +4140,9 @@ button.tab {
     font-size: 52px;
   }
 }
+
+/* Delete inside the session sheet: red outline, so it does not compete with Done. */
+.actions-grid .btn-danger {
+  background: transparent;
+  color: var(--error);
+}

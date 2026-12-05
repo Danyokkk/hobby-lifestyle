@@ -155,12 +155,12 @@ def test_changes_in_google_come_back_to_the_plan():
                                        week_of=lambda d: 2)
     by_id = {s.id: s for s in plan}
     assert (by_id["s1"].start, by_id["s1"].minutes) == ("20:00", 60)
-    assert by_id["s2"].status == "skipped" and "s2" not in pushed
+    assert "s2" not in by_id and "s2" not in pushed  # deleted in Google: gone from the plan too
     assert by_id["s3"].title == "Fingerpicking"
     added = next(s for s in plan if s.title == "Jam with Igor")
     assert (added.date, added.start, added.minutes, added.week) == ("2026-11-28", "12:00", 90, 2)
     assert pushed[added.id]["event"] == "abc123"  # pushed back to the same event, not a copy
-    assert sorted(notes) == ["added", "moved", "renamed", "skipped"]
+    assert sorted(notes) == ["added", "moved", "removed", "renamed"]
 
 
 def test_a_finished_session_is_not_undone_from_google():
@@ -218,3 +218,13 @@ def test_a_refused_calendar_carries_googles_reason():
     with pytest.raises(gcal.CalendarError) as caught:
         run(with_google(odd, lambda http: gcal.ensure_calendar(http, "t", "", TZ)))
     assert caught.value.reason == ""
+
+
+def test_a_session_skipped_in_the_app_is_not_removed_when_google_reports_its_event_gone():
+    """Skipping in the app deletes the Google event; the pull that follows must not delete the session."""
+    plan = [session("s1"), session("s2", status="skipped"), session("s3", status="done")]
+    pushed = {"s1": {"event": "e1", "hash": "", "date": "2026-11-24"}}
+    changes = [gcal.Change("e2", "s2", True), gcal.Change("e3", "s3", True)]
+    notes, _ = gcal.apply_changes(plan, changes, pushed, shown_title=lambda s: s.title, done_label="Done",
+                                  week_of=lambda d: 1)
+    assert [s.id for s in plan] == ["s1", "s2", "s3"] and notes == []

@@ -10,7 +10,7 @@ import reflex as rx
 from project5.agents.connector import suggest_people
 from project5.agents.planner import monday_of, open_slots
 from project5.i18n import DAYS_SHORT, MONTHS_LONG, MONTHS_SHORT
-from project5.models import Member
+from project5.models import Goal, Member
 from project5.state.app import AppState, SessionView, day_label, end_time, parse_day, to_view
 
 
@@ -265,6 +265,29 @@ class PlanState(AppState):
         session_id = self.open_session_id
         self.open_session_id = ""
         return AppState.toggle_done(session_id)
+
+    @rx.event
+    def sheet_delete(self):
+        session_id = self.open_session_id
+        self.open_session_id = ""
+        return AppState.delete_session(session_id)
+
+    confirm_goal_delete: bool = False
+
+    @rx.event
+    def set_confirm_goal_delete(self, value: bool):
+        self.confirm_goal_delete = value
+
+    @rx.event
+    def delete_goal(self):
+        """Removes the goal and its whole plan. Points and the streak you earned stay."""
+        self.confirm_goal_delete = False
+        self.earlier_points = self.points - self.rules.practice_points * len(self.practice_days)
+        self.history_days = sorted(set(self.history_days) | {s.date for s in self.sessions if s.status == "done"})
+        self.goal = Goal(self.goal.hobby, "", self.goal.level, "", "")
+        self.plan_weeks, self.milestones, self.sessions, self.resources = 0, [], [], []
+        self._save()
+        return [rx.toast.success(self._t("Goal deleted. Your points and streak stay.")), rx.redirect("/goal")]
 
     @rx.event
     def sheet_skip(self):
