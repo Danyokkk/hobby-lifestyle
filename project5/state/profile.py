@@ -52,6 +52,11 @@ class ProfileState(AppState):
         hobby = value if isinstance(value, str) else value[0]
         if hobby not in HOBBIES or hobby == self.goal.hobby:
             return None
+        if not self.goal.target:
+            # First choice on a new account: only remember the hobby. The goal and the plan come from New goal.
+            self.goal = Goal(hobby, "", self.goal.level, "", "")
+            self._save()
+            return rx.toast.success(f"{self._t('Hobby')}: {self._t(hobby)}")
         today = parse_day(self.today_iso)
         start = monday_of(today)
         new_goal = Goal(
@@ -197,6 +202,12 @@ class ProfileState(AppState):
     @rx.var
     def is_last_step(self) -> bool:
         return self.step == len(ONBOARDING_STEPS) - 1
+
+    @rx.var
+    def identity_line(self) -> str:
+        """'Guitar · Beginner · Kyiv' under the name, leaving out what is not filled in."""
+        parts = [self.goal_hobby, self._t(self.goal.level), self.profile.city]
+        return " · ".join(p for p in parts if p)
 
     @rx.var
     def other_hobbies(self) -> list[str]:

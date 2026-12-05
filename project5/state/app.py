@@ -190,7 +190,7 @@ BROWSER_KEPT = frozenset({"session_token", "lang", "tutorial_seen", "invite"})
 
 def board_row(user_id: str, profile: Profile, goal: Goal, points: int, streak_days: int) -> Member:
     """This user's public row on the leaderboard and in Connect (never their plan or timetable)."""
-    hobbies = [goal.hobby, *[h for h in profile.hobbies if h != goal.hobby]]
+    hobbies = [h for h in dict.fromkeys([goal.hobby, *profile.hobbies]) if h]
     return Member(user_id, profile.name, (profile.name[:2] or "ME").upper(), goal.hobby, goal.level, points,
                   streak_days, profile.city, profile.show_on_leaderboard, hobbies, profile.avatar_url,
                   profile.avatar_color)
@@ -242,7 +242,7 @@ class AppState(rx.State):
     rules: Rules = Rules()
 
     profile: Profile = Profile("", "Moderate", 45, [], [])
-    goal: Goal = Goal("Guitar", "", "Beginner", "", "")
+    goal: Goal = Goal("", "", "Beginner", "", "")
     plan_weeks: int = 0
     milestones: list[Milestone] = []
     sessions: list[Session] = []
@@ -371,7 +371,7 @@ class AppState(rx.State):
             self.goal = store.goal_from(data["goal"])
         except (KeyError, TypeError):
             self.profile = Profile(user.name, "Moderate", 45, [], [])
-            self.goal = Goal("Guitar", "", "Beginner", "", "")
+            self.goal = Goal("", "", "Beginner", "", "")  # no hobby preset: the person picks it
             data = {}
         self.plan_weeks = int(data.get("plan_weeks", 0))
         self.milestones = store.milestones_from(data.get("milestones", []))
@@ -812,7 +812,13 @@ class AppState(rx.State):
 
     @rx.var
     def goal_hobby(self) -> str:
-        return self._t(self.goal.hobby)
+        return self._t(self.goal.hobby) if self.goal.hobby else ""
+
+    @rx.var
+    def side_subtitle(self) -> str:
+        """'Lv 2 · Guitar' under the name; only 'Lv 1' until a hobby is chosen."""
+        parts = [f"{self._t('Lv')} {self.level}", self.goal_hobby]
+        return " · ".join(p for p in parts if p)
 
     @rx.var
     def goal_level(self) -> str:

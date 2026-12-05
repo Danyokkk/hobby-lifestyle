@@ -39,7 +39,7 @@ class ScoresState(AppState):
         """Fresh scores from everyone, and your own hobby and level as the first filter."""
         self._refresh_shared()
         if not self.filters_set:
-            self.hobby_filter = self.goal.hobby
+            self.hobby_filter = self.goal.hobby or "All hobbies"
             self.level_filter = self.goal.level
             self.filters_set = True
 

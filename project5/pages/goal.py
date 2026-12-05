@@ -52,7 +52,7 @@ def form():
                     class_name="input",
                     custom_attrs={"aria-invalid": GoalState.error != ""},
                 ),
-                chip(t("Use example"), False, on_click=GoalState.use_example),
+                rx.cond(GoalState.hobby != "", chip(t("Use example"), False, on_click=GoalState.use_example)),
                 class_name="stack",
                 style={"gap": "8px", "align-items": "flex-start"},
             ),

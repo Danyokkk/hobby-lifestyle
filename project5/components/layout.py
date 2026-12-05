@@ -99,7 +99,7 @@ def sidebar(active: str):
                    size="sm"),
             rx.el.span(
                 rx.el.span(AppState.profile.name, class_name="side-user-name"),
-                rx.el.span(t("Lv"), " ", AppState.level, " · ", AppState.goal_hobby, class_name="tiny muted"),
+                rx.el.span(AppState.side_subtitle, class_name="tiny muted"),
                 class_name="side-user-text",
             ),
             icon("CaretUpDown", 16),

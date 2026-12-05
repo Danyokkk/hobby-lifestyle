@@ -907,6 +907,9 @@ POLISH_RU: dict[str, str] = {
         "Google сообщает, что Calendar API для этого приложения ещё не включён, поэтому в ваш календарь ничего не "
         "отправить. Тот, кто запускает приложение, включает его один раз в Google Cloud (APIs & Services, Library, "
         "Google Calendar API, Enable), затем нажмите «Синхронизировать».",
+    "Pick a hobby first.": "Сначала выберите хобби.",
+    "Pick a hobby above, then write your target": "Выберите хобби выше, затем напишите цель",
+    "Choose a hobby": "Выберите хобби",
     "Sessions this month: {count}": "Занятий в этом месяце: {count}",
     "No sessions yet. Build a plan with New goal.": "Занятий пока нет. Составьте план через «Новая цель».",
     "No sessions this month. Your plan runs {first} to {last}: use the arrows.":

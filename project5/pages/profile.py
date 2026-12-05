@@ -69,7 +69,7 @@ def identity_section():
                 field(
                     t("Hobby"),
                     select(
-                        [(h, t(h)) for h in HOBBIES],
+                        [("", t("Choose a hobby")), *[(h, t(h)) for h in HOBBIES]],
                         ProfileState.goal.hobby,
                         ProfileState.set_profile_hobby,
                         id="profile-hobby",
@@ -285,8 +285,7 @@ def profile_hero():
                 rx.el.div(
                     rx.el.p(t("Profile"), class_name="eyebrow"),
                     rx.el.h1(ProfileState.profile.name),
-                    rx.el.p(ProfileState.goal_hobby, " · ", ProfileState.goal_level, " · ", ProfileState.profile.city,
-                            class_name="small secondary"),
+                    rx.el.p(ProfileState.identity_line, class_name="small secondary"),
                     rx.el.div(
                         rx.cond(
                             ProfileState.profile.avatar_url != "",
@@ -343,8 +342,11 @@ def hobbies_section():
         rx.el.p(t("Connect matches you with people by these. Your plan is for the first one."),
                 class_name="small secondary"),
         rx.el.div(
-            rx.el.span(hobby_icon(ProfileState.goal.hobby, 16), ProfileState.goal_hobby, rx.el.span(t("Plan"),
-                       class_name="tiny muted"), class_name="chip", custom_attrs={"aria-pressed": "true"}),
+            rx.cond(
+                ProfileState.goal.hobby != "",
+                rx.el.span(hobby_icon(ProfileState.goal.hobby, 16), ProfileState.goal_hobby, rx.el.span(t("Plan"),
+                           class_name="tiny muted"), class_name="chip", custom_attrs={"aria-pressed": "true"}),
+            ),
             rx.foreach(ProfileState.other_hobbies, lambda h: rx.el.button(
                 hobby_icon(h, 16), AppState.texts[h], type="button", class_name="chip",
                 on_click=ProfileState.toggle_hobby(h),

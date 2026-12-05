@@ -74,7 +74,7 @@ class ConnectState(AppState):
     invite_url: str = ""
 
     def _my_hobbies(self) -> list[str]:
-        return list(dict.fromkeys([self.goal.hobby, *self.profile.hobbies]))
+        return [h for h in dict.fromkeys([self.goal.hobby, *self.profile.hobbies]) if h]
 
     @rx.event
     def start_page(self):

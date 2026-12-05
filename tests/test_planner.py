@@ -4,7 +4,7 @@ run with `pytest` from the repo root."""
 import datetime as dt
 
 from project5 import seed
-from project5.agents import make_plan
+from project5.agents import make_plan, validate_goal
 from project5.agents.connector import suggest_people
 from project5.agents.planner import DAYS, open_slots, to_minutes
 from project5.models import FreeSlot, Goal, Profile
@@ -97,3 +97,11 @@ def test_seeded_goal_is_in_week_3_of_8():
     assert plan.weeks == 8
     assert (TODAY - start).days // 7 + 1 == 3
     assert any(s.status == "skipped" for s in plan.sessions)  # history is not perfect
+
+
+def test_a_goal_needs_a_hobby_the_person_picked():
+    """New accounts start with no hobby: building a plan without choosing one is refused."""
+    today = dt.date(2026, 11, 28)
+    deadline = (today + dt.timedelta(weeks=8)).isoformat()
+    assert validate_goal(Goal("", "Play 5 songs", "Beginner", "", deadline), today) == "Pick a hobby first."
+    assert validate_goal(Goal("Guitar", "Play 5 songs", "Beginner", "", deadline), today) == ""

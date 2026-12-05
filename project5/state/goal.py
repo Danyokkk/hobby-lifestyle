@@ -39,7 +39,7 @@ PREVIEW_WEEKS = 3
 
 
 class GoalState(AppState):
-    hobby: str = "Guitar"
+    hobby: str = ""  # nothing preset: the person picks it
     target: str = ""
     level: str = "Beginner"
     deadline: str = ""
@@ -53,6 +53,8 @@ class GoalState(AppState):
 
     @rx.var
     def target_placeholder(self) -> str:
+        if not self.hobby:
+            return self._t("Pick a hobby above, then write your target")
         return self._t(EXAMPLE_TARGETS.get(self.hobby, ""))
 
     @rx.var
@@ -110,6 +112,7 @@ class GoalState(AppState):
         self.finished = False
         self.building = False
         self.working = ""
+        self.hobby = self.goal.hobby  # the account's own hobby, or nothing for a new account
         if not self.deadline:
             self.deadline = (parse_day(self.today_iso) + dt.timedelta(weeks=8)).isoformat()
         self.form_key += 1

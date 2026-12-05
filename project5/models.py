@@ -39,7 +39,7 @@ class Profile:
     skills: list[str]  # things they already know, e.g. "Open chords"
     free_slots: list[FreeSlot]
     show_on_leaderboard: bool = True  # also: suggested to others in Connect
-    city: str = "Kyiv"
+    city: str = ""  # typed by the user; nothing is preset
     hobbies: list[str] = dataclasses.field(default_factory=list)  # other hobbies they are into (Connect matches)
     avatar_url: str = ""  # the Google profile photo, if they signed in with Google
     avatar_color: str = ""  # one of AVATAR_COLORS, for the initials avatar

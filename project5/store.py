@@ -343,7 +343,8 @@ def board_members(exclude: str = "") -> list[Member]:
         for row in rows:
             try:
                 fields = {k: v for k, v in json.loads(row["board"]).items() if k in known}
-                out.append(Member(**fields))
+                if fields.get("hobby"):  # no hobby chosen yet: not set up, so not listed
+                    out.append(Member(**fields))
             except (ValueError, TypeError):
                 continue
     return out
