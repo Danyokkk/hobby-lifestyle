@@ -242,7 +242,7 @@ class AppState(rx.State):
     rules: Rules = Rules()
 
     profile: Profile = Profile("", "Moderate", 45, [], [])
-    goal: Goal = Goal("", "", "Beginner", "", "")
+    goal: Goal = Goal("", "", "", "", "")
     plan_weeks: int = 0
     milestones: list[Milestone] = []
     sessions: list[Session] = []
@@ -371,10 +371,10 @@ class AppState(rx.State):
             self.goal = store.goal_from(data["goal"])
         except (KeyError, TypeError):
             self.profile = Profile(user.name, "Moderate", 45, [], [])
-            self.goal = Goal("", "", "Beginner", "", "")  # no hobby preset: the person picks it
+            self.goal = Goal("", "", "", "", "")  # nothing preset: the person picks hobby and level
             data = {}
         if not self.goal.target:
-            self.goal = Goal("", "", self.goal.level, "", "")  # a hobby counts only with a goal; no preset stays
+            self.goal = Goal("", "", "", "", "")  # hobby and level count only with a goal; no preset stays
         self.plan_weeks = int(data.get("plan_weeks", 0))
         self.milestones = store.milestones_from(data.get("milestones", []))
         self.sessions = store.sessions_from(data.get("sessions", []))

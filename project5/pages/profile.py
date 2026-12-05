@@ -65,9 +65,9 @@ def identity_section():
                 ),
                 style={"display": "grid", "grid-template-columns": "1fr 1fr", "gap": "10px"},
             ),
-            rx.el.div(
-                rx.cond(
-                    ProfileState.goal.target != "",
+            rx.cond(
+                ProfileState.goal.target != "",
+                rx.el.div(
                     field(
                         t("Hobby"),
                         select(
@@ -78,19 +78,19 @@ def identity_section():
                         ),
                         html_for="profile-hobby",
                     ),
-                    field(t("Hobby"), rx.el.p(t("You pick it when you set your goal."), class_name="small secondary")),
-                ),
-                field(
-                    t("Level"),
-                    select(
-                        [(lv, t(lv)) for lv in LEVELS],
-                        ProfileState.goal.level,
-                        ProfileState.set_profile_level,
-                        id="profile-level",
+                    field(
+                        t("Level"),
+                        select(
+                            [(lv, t(lv)) for lv in LEVELS],
+                            ProfileState.goal.level,
+                            ProfileState.set_profile_level,
+                            id="profile-level",
+                        ),
+                        html_for="profile-level",
                     ),
-                    html_for="profile-level",
+                    style={"display": "grid", "grid-template-columns": "1fr 1fr", "gap": "10px"},
                 ),
-                style={"display": "grid", "grid-template-columns": "1fr 1fr", "gap": "10px"},
+                rx.el.p(t("You pick your hobby and level when you set your goal."), class_name="small secondary"),
             ),
             error_text(ProfileState.identity_error),
             class_name="soft stack",

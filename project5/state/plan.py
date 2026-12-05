@@ -284,7 +284,7 @@ class PlanState(AppState):
         self.confirm_goal_delete = False
         self.earlier_points = self.points - self.rules.practice_points * len(self.practice_days)
         self.history_days = sorted(set(self.history_days) | {s.date for s in self.sessions if s.status == "done"})
-        self.goal = Goal("", "", self.goal.level, "", "")
+        self.goal = Goal("", "", "", "", "")
         self.plan_weeks, self.milestones, self.sessions, self.resources = 0, [], [], []
         self._save()
         return [rx.toast.success(self._t("Goal deleted. Your points and streak stay.")), rx.redirect("/goal")]

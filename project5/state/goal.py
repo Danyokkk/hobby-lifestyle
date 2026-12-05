@@ -33,7 +33,7 @@ PREVIEW_WEEKS = 3
 class GoalState(AppState):
     hobby: str = ""  # nothing preset: the person picks it
     target: str = ""
-    level: str = "Beginner"
+    level: str = ""  # nothing preset: the person picks it
     deadline: str = ""
     error: str = ""
     building: bool = False
@@ -96,15 +96,14 @@ class GoalState(AppState):
 
     @rx.event
     def start_form(self):
-        """Reset the form each time the page opens; suggest a 2-month deadline."""
+        """Reset the form each time the page opens. Hobby, level and deadline start empty: all personal."""
         self.error = ""
         self.steps = []
         self.finished = False
         self.building = False
         self.working = ""
         self.hobby = self.goal.hobby  # the account's own hobby, or nothing for a new account
-        if not self.deadline:
-            self.deadline = (parse_day(self.today_iso) + dt.timedelta(weeks=8)).isoformat()
+        self.level, self.deadline = "", ""
         self.form_key += 1
 
     @rx.event

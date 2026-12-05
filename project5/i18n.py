@@ -914,8 +914,9 @@ POLISH_RU: dict[str, str] = {
     "Session deleted.": "Занятие удалено.",
     "Goal deleted. Your points and streak stay.": "Цель удалена. Очки и серия сохранены.",
     "Pick a hobby first.": "Сначала выберите хобби.",
+    "Pick your level.": "Выберите свой уровень.",
     "Write your own goal": "Напишите свою цель",
-    "You pick it when you set your goal.": "Вы выберете его, когда поставите цель.",
+    "You pick your hobby and level when you set your goal.": "Хобби и уровень вы выберете, когда поставите цель.",
     "Sessions this month: {count}": "Занятий в этом месяце: {count}",
     "No sessions yet. Build a plan with New goal.": "Занятий пока нет. Составьте план через «Новая цель».",
     "No sessions this month. Your plan runs {first} to {last}: use the arrows.":

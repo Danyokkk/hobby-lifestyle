@@ -105,3 +105,10 @@ def test_a_goal_needs_a_hobby_the_person_picked():
     deadline = (today + dt.timedelta(weeks=8)).isoformat()
     assert validate_goal(Goal("", "Play 5 songs", "Beginner", "", deadline), today) == "Pick a hobby first."
     assert validate_goal(Goal("Guitar", "Play 5 songs", "Beginner", "", deadline), today) == ""
+
+
+def test_a_goal_needs_a_level_and_a_deadline_the_person_picked():
+    today = dt.date(2026, 11, 28)
+    deadline = (today + dt.timedelta(weeks=8)).isoformat()
+    assert validate_goal(Goal("Guitar", "Play 5 songs", "", "", deadline), today) == "Pick your level."
+    assert validate_goal(Goal("Guitar", "Play 5 songs", "Beginner", "", ""), today) == "Pick a deadline date."

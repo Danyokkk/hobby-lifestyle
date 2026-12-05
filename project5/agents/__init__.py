@@ -25,7 +25,7 @@ from project5.agents.connector import suggest_people
 from project5.agents.planner import build_plan, sorted_slots
 from project5.agents.researcher import research
 from project5.i18n import tr
-from project5.models import HOBBIES, AgentStep, Goal, Member, PlanResult, Profile
+from project5.models import HOBBIES, LEVELS, AgentStep, Goal, Member, PlanResult, Profile
 
 
 def validate_goal(goal: Goal, today: dt.date) -> str:
@@ -36,6 +36,8 @@ def validate_goal(goal: Goal, today: dt.date) -> str:
         return "Describe the goal, for example: Play 5 songs on guitar."
     if len(goal.target) > 80:
         return "Keep the goal under 80 characters."
+    if goal.level not in LEVELS:
+        return "Pick your level."
     try:
         deadline = dt.date.fromisoformat(goal.deadline)
     except ValueError:
