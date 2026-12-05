@@ -66,15 +66,19 @@ def identity_section():
                 style={"display": "grid", "grid-template-columns": "1fr 1fr", "gap": "10px"},
             ),
             rx.el.div(
-                field(
-                    t("Hobby"),
-                    select(
-                        [("", t("Choose a hobby")), *[(h, t(h)) for h in HOBBIES]],
-                        ProfileState.goal.hobby,
-                        ProfileState.set_profile_hobby,
-                        id="profile-hobby",
+                rx.cond(
+                    ProfileState.goal.target != "",
+                    field(
+                        t("Hobby"),
+                        select(
+                            [(h, t(h)) for h in HOBBIES],
+                            ProfileState.goal.hobby,
+                            ProfileState.set_profile_hobby,
+                            id="profile-hobby",
+                        ),
+                        html_for="profile-hobby",
                     ),
-                    html_for="profile-hobby",
+                    field(t("Hobby"), rx.el.p(t("You pick it when you set your goal."), class_name="small secondary")),
                 ),
                 field(
                     t("Level"),

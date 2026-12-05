@@ -8,7 +8,7 @@ import reflex as rx
 from project5.components.calendar_card import gcal_setup_note, gcal_status
 from project5.components.icons import HOBBY_ICONS, icon
 from project5.components.layout import layout
-from project5.components.ui import button, chip, error_text, field, link, section, segmented, t
+from project5.components.ui import button, error_text, field, link, section, segmented, t
 from project5.models import HOBBIES, LEVELS
 from project5.state import AppState, GoalState
 
@@ -52,7 +52,6 @@ def form():
                     class_name="input",
                     custom_attrs={"aria-invalid": GoalState.error != ""},
                 ),
-                rx.cond(GoalState.hobby != "", chip(t("Use example"), False, on_click=GoalState.use_example)),
                 class_name="stack",
                 style={"gap": "8px", "align-items": "flex-start"},
             ),

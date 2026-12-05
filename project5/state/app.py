@@ -373,6 +373,8 @@ class AppState(rx.State):
             self.profile = Profile(user.name, "Moderate", 45, [], [])
             self.goal = Goal("", "", "Beginner", "", "")  # no hobby preset: the person picks it
             data = {}
+        if not self.goal.target:
+            self.goal = Goal("", "", self.goal.level, "", "")  # a hobby counts only with a goal; no preset stays
         self.plan_weeks = int(data.get("plan_weeks", 0))
         self.milestones = store.milestones_from(data.get("milestones", []))
         self.sessions = store.sessions_from(data.get("sessions", []))

@@ -52,11 +52,6 @@ class ProfileState(AppState):
         hobby = value if isinstance(value, str) else value[0]
         if hobby not in HOBBIES or hobby == self.goal.hobby:
             return None
-        if not self.goal.target:
-            # First choice on a new account: only remember the hobby. The goal and the plan come from New goal.
-            self.goal = Goal(hobby, "", self.goal.level, "", "")
-            self._save()
-            return rx.toast.success(f"{self._t('Hobby')}: {self._t(hobby)}")
         today = parse_day(self.today_iso)
         start = monday_of(today)
         new_goal = Goal(

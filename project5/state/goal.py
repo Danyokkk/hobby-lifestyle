@@ -18,14 +18,6 @@ from project5.state.app import AppState, end_time, parse_day
 
 log = logging.getLogger(__name__)
 
-EXAMPLE_TARGETS = {
-    "Guitar": "Play 5 songs on guitar",
-    "Running": "Run 5 km without stopping",
-    "Drawing": "Draw a portrait from life",
-    "Chess": "Reach 1200 rating on Lichess",
-}
-
-
 @dataclasses.dataclass
 class WeekPreview:
     """One week of the new plan, for the 'how it was spread out' list."""
@@ -53,9 +45,7 @@ class GoalState(AppState):
 
     @rx.var
     def target_placeholder(self) -> str:
-        if not self.hobby:
-            return self._t("Pick a hobby above, then write your target")
-        return self._t(EXAMPLE_TARGETS.get(self.hobby, ""))
+        return self._t("Write your own goal")
 
     @rx.var
     def min_deadline(self) -> str:
@@ -135,12 +125,6 @@ class GoalState(AppState):
     def set_deadline(self, value: str):
         self.deadline = value
         self.error = ""
-
-    @rx.event
-    def use_example(self):
-        self.target = self._t(EXAMPLE_TARGETS.get(self.hobby, ""))
-        self.error = ""
-        self.form_key += 1
 
     @rx.event(background=True)
     async def build(self):
