@@ -7,7 +7,7 @@ import reflex as rx
 from project5.components.icons import icon
 from project5.components.layout import layout
 from project5.components.ui import avatar, empty_state, field, link, metric, progress, section, select, t
-from project5.models import HOBBIES, LEVELS
+from project5.models import LEVELS
 from project5.rules import POINT_RULES
 from project5.state import AppState, ScoresState
 from project5.state.scores import Row
@@ -113,8 +113,11 @@ def scores_page() -> rx.Component:
             rx.cond(ScoresState.rules.leaderboard, section(
                 t("Leaderboard"),
                 rx.el.div(
-                    field(t("Hobby"), select([(h, t(h)) for h in ("All hobbies", *HOBBIES)], ScoresState.hobby_filter,
-                                             ScoresState.set_hobby_filter, id="lb-hobby"), html_for="lb-hobby"),
+                    field(t("Hobby"), rx.el.div(
+                        rx.el.select(rx.foreach(ScoresState.hobby_options, lambda o: rx.el.option(o[1], value=o[0])),
+                                     value=ScoresState.hobby_filter, on_change=ScoresState.set_hobby_filter,
+                                     id="lb-hobby", class_name="input"),
+                        icon("CaretDown", 16), class_name="select-wrap"), html_for="lb-hobby"),
                     field(t("Level"), select([(lv, t(lv)) for lv in ("All levels", *LEVELS)], ScoresState.level_filter,
                                              ScoresState.set_level_filter, id="lb-level"), html_for="lb-level"),
                     style={"display": "grid", "grid-template-columns": "1fr 1fr", "gap": "12px"},

@@ -13,7 +13,7 @@ import reflex as rx
 from project5.agents import plan_goal, validate_goal
 from project5.agents.planner import monday_of
 from project5.i18n import DAYS_SHORT, MONTHS_SHORT
-from project5.models import AgentStep, Goal
+from project5.models import HOBBY_NAME_MAX, AgentStep, Goal, clean_hobby
 from project5.state.app import AppState, end_time, parse_day
 
 log = logging.getLogger(__name__)
@@ -31,7 +31,9 @@ PREVIEW_WEEKS = 3
 
 
 class GoalState(AppState):
-    hobby: str = ""  # nothing preset: the person picks it
+    hobby: str = ""  # nothing preset: one of ours, or the person's own (own_hobby)
+    own_open: bool = False  # "Your own" is chosen: the name field shows
+    own_hobby: str = ""  # what they typed there
     target: str = ""
     level: str = ""  # nothing preset: the person picks it
     deadline: str = ""
@@ -102,13 +104,25 @@ class GoalState(AppState):
         self.finished = False
         self.building = False
         self.working = ""
-        self.hobby = self.goal.hobby  # the account's own hobby, or nothing for a new account
+        self.hobby, self.own_open, self.own_hobby = "", False, ""
         self.level, self.deadline = "", ""
         self.form_key += 1
 
     @rx.event
     def set_hobby(self, value: str):
-        self.hobby = value
+        self.hobby, self.own_open = value, False
+        self.error = ""
+
+    @rx.event
+    def open_own_hobby(self):
+        self.own_open = True
+        self.hobby = self.own_hobby.strip()
+        self.error = ""
+
+    @rx.event
+    def set_own_hobby(self, value: str):
+        self.own_hobby = value[:HOBBY_NAME_MAX]
+        self.hobby = self.own_hobby.strip()
         self.error = ""
 
     @rx.event
@@ -137,7 +151,7 @@ class GoalState(AppState):
                 return
             today = parse_day(self.today_iso)
             goal = Goal(
-                hobby=self.hobby,
+                hobby=clean_hobby(self.hobby) or self.hobby.strip(),
                 target=self.target.strip(),
                 level=self.level,
                 start_date=monday_of(today).isoformat(),

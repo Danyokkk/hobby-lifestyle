@@ -8,6 +8,7 @@ the web can replace it later: it only has to return a `Research` object.
 from __future__ import annotations
 
 import dataclasses
+from urllib.parse import quote_plus
 
 from project5.models import LEVELS, Goal, Resource
 
@@ -124,10 +125,47 @@ CATALOG: dict[str, Research] = {
 }
 
 
+# A path that works for any hobby someone names themselves. With an AI key the web search and the
+# AI planner make it specific; without one this keeps the plan useful.
+OWN_STAGES = [
+    ("Basics and setup", "Get what you need and learn the core moves slowly."),
+    ("A daily warm-up", "Pick a short routine and repeat it every session."),
+    ("First small project", "Something you can finish in a week, start to end."),
+    ("One technique at a time", "Choose the weakest skill and drill only that."),
+    ("A bigger project", "Combine what you learned into one piece of work."),
+    ("Learn from others", "Copy one example from someone better and note what differs."),
+    ("Polish", "Go back over your work and fix the two roughest parts."),
+    ("Show your result", "Finish, record or share it, and note what to learn next."),
+]
+OWN_TASKS = [
+    ("Warm-up and basics", "Ten minutes of warm-up, then {milestone}."),
+    ("Technique drill", "One skill, slowly, until it feels easy: {milestone}."),
+    ("Project time", "Work on your project: {milestone}."),
+    ("Review", "Look back at the week: what improved, what to try next."),
+]
+
+
+def own_hobby(hobby: str) -> Research:
+    """Learning material for a hobby that is not in the catalog: real search links plus a general path."""
+    query = quote_plus(hobby)
+    return Research(
+        resources=[
+            Resource("Beginner tutorials", "Video", "YouTube",
+                     url=f"https://www.youtube.com/results?search_query={query}+for+beginners"),
+            Resource("Overview", "Article", "Wikipedia",
+                     url=f"https://en.wikipedia.org/wiki/Special:Search?search={query}"),
+            Resource("Community tips", "Article", "Reddit",
+                     url=f"https://www.reddit.com/search/?q={query}"),
+        ],
+        stages=list(OWN_STAGES),
+        tasks=list(OWN_TASKS),
+    )
+
+
 def research(goal: Goal) -> Research:
     """Return the learning material for the goal's hobby, starting at the
     user's level: higher levels skip the earliest stages."""
-    base = CATALOG.get(goal.hobby, CATALOG["Guitar"])
+    base = CATALOG.get(goal.hobby) or own_hobby(goal.hobby)
     skip = LEVELS.index(goal.level) if goal.level in LEVELS else 0
     return Research(
         resources=list(base.resources),

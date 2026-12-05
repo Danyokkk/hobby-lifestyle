@@ -17,6 +17,24 @@ FITNESS_LEVELS: tuple[str, ...] = ("Light", "Moderate", "Active")
 HOBBIES: tuple[str, ...] = ("Guitar", "Running", "Drawing", "Chess")
 SESSION_LENGTHS: tuple[int, ...] = (20, 30, 45, 60)
 AVATAR_COLORS: tuple[str, ...] = ("ember", "ocean", "forest", "grape", "rose", "sand")
+HOBBY_NAME_MAX = 32
+
+
+def clean_hobby(text: str) -> str:
+    """A hobby as the app stores it: one of HOBBIES, or the person's own name for it.
+
+    Spaces are tidied and the first letter is made upper case, so "pottery" and "Pottery " are the same
+    hobby (and match each other in Connect). A name that is one of ours in other case becomes ours.
+    Returns "" when the text cannot be a hobby name: empty, too long, or no letters at all."""
+    name = " ".join(str(text or "").split())
+    if not name or len(name) > HOBBY_NAME_MAX or not any(ch.isalpha() for ch in name):
+        return ""
+    if any(not (ch.isalnum() or ch in " -'&.+/") for ch in name):
+        return ""
+    for known in HOBBIES:
+        if name.casefold() == known.casefold():
+            return known
+    return name[0].upper() + name[1:]
 
 
 @dataclasses.dataclass
@@ -51,7 +69,7 @@ class Profile:
 class Goal:
     """A measurable hobby target with a deadline."""
 
-    hobby: str  # one of HOBBIES
+    hobby: str  # one of HOBBIES, or the person's own (see clean_hobby)
     target: str  # "Play 5 songs on guitar"
     level: str  # one of LEVELS, the level the user starts from
     start_date: str  # ISO date, always a Monday

@@ -46,14 +46,6 @@ CALENDAR_SYNC_MINUTES = 15  # read the user's own calendar again after this long
 GOOGLE_PULL_SECONDS = 45  # look for changes made in Google Calendar this often while the app is open
 GOOGLE_RETRY_SECONDS = 60  # after a failed round, try again after this long
 
-DEFAULT_HOBBY_TARGETS = {
-    "Guitar": "Play 5 songs on guitar",
-    "Running": "Run 10 km under 50 minutes",
-    "Drawing": "Draw 20 perspective sketches",
-    "Chess": "Reach 1400 rapid rating",
-}
-
-
 def session_points(session: Session, rules: Rules | None = None) -> int:
     """The admin's base points for showing up, plus 1 for every N minutes."""
     return scoring.session_points(session.minutes, rules or Rules())
@@ -839,8 +831,8 @@ class AppState(rx.State):
 
     @rx.var
     def resource_views(self) -> list[ResourceView]:
-        # Web results are already in the user's language; only the built-in list is translated.
-        return [ResourceView(self._t(r.kind), r.source, r.title if r.url else self._t(r.title), r.url, r.note)
+        # Web results are already in the user's language; _t leaves any title it does not know as it is.
+        return [ResourceView(self._t(r.kind), r.source, self._t(r.title), r.url, r.note)
                 for r in self.resources]
 
     @rx.var

@@ -25,13 +25,15 @@ from project5.agents.connector import suggest_people
 from project5.agents.planner import build_plan, sorted_slots
 from project5.agents.researcher import research
 from project5.i18n import tr
-from project5.models import HOBBIES, LEVELS, AgentStep, Goal, Member, PlanResult, Profile
+from project5.models import LEVELS, AgentStep, Goal, Member, PlanResult, Profile, clean_hobby
 
 
 def validate_goal(goal: Goal, today: dt.date) -> str:
     """Return a readable problem with the goal, or '' when it is fine."""
-    if goal.hobby not in HOBBIES:
+    if not goal.hobby.strip():
         return "Pick a hobby first."
+    if clean_hobby(goal.hobby) != goal.hobby:
+        return "Name your hobby with letters, up to 32 characters."
     if not goal.target.strip():
         return "Describe the goal, for example: Play 5 songs on guitar."
     if len(goal.target) > 80:

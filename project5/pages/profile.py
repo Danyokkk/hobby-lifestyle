@@ -24,7 +24,7 @@ from project5.components.ui import (
     switch,
     t,
 )
-from project5.models import AVATAR_COLORS, DAYS, FITNESS_LEVELS, HOBBIES, LEVELS, SESSION_LENGTHS, FreeSlot
+from project5.models import AVATAR_COLORS, DAYS, FITNESS_LEVELS, LEVELS, SESSION_LENGTHS, FreeSlot
 from project5.state import AppState, ProfileState
 
 FITNESS_HELP = {
@@ -70,13 +70,12 @@ def identity_section():
                 rx.el.div(
                     field(
                         t("Hobby"),
-                        select(
-                            [(h, t(h)) for h in HOBBIES],
-                            ProfileState.goal.hobby,
-                            ProfileState.set_profile_hobby,
-                            id="profile-hobby",
+                        rx.el.div(
+                            rx.el.span(hobby_icon(ProfileState.goal.hobby, 16), ProfileState.goal_hobby,
+                                       class_name="row", style={"gap": "8px", "font-weight": "500"}),
+                            link("/goal", t("Change with a new goal"), class_name="tiny secondary"),
+                            class_name="stack", style={"gap": "4px", "padding-top": "6px"},
                         ),
-                        html_for="profile-hobby",
                     ),
                     field(
                         t("Level"),

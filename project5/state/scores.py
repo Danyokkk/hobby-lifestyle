@@ -6,6 +6,7 @@ import dataclasses
 
 import reflex as rx
 
+from project5.models import HOBBIES
 from project5.rules import POINT_RULES
 from project5.state.app import AppState
 
@@ -42,6 +43,13 @@ class ScoresState(AppState):
             self.hobby_filter = self.goal.hobby or "All hobbies"
             self.level_filter = self.goal.level
             self.filters_set = True
+
+    @rx.var
+    def hobby_options(self) -> list[list[str]]:
+        """[value, label] for the leaderboard's hobby filter: ours, then anyone's own hobbies."""
+        own = sorted({m.hobby for m in self.members if m.hobby and m.hobby not in HOBBIES}
+                     | ({self.goal.hobby} if self.goal.hobby and self.goal.hobby not in HOBBIES else set()))
+        return [[h, self._t(h)] for h in ("All hobbies", *HOBBIES, *own)]
 
     @rx.event
     def set_hobby_filter(self, value: str):

@@ -112,3 +112,28 @@ def test_a_goal_needs_a_level_and_a_deadline_the_person_picked():
     deadline = (today + dt.timedelta(weeks=8)).isoformat()
     assert validate_goal(Goal("Guitar", "Play 5 songs", "", "", deadline), today) == "Pick your level."
     assert validate_goal(Goal("Guitar", "Play 5 songs", "Beginner", "", ""), today) == "Pick a deadline date."
+
+
+def test_hobby_names_are_cleaned_and_ours_are_recognised():
+    from project5.models import clean_hobby
+
+    assert clean_hobby("  pottery   ") == "Pottery"
+    assert clean_hobby("GUITAR") == "Guitar"  # one of ours, whatever the case
+    assert clean_hobby("Гончарное дело") == "Гончарное дело"
+    assert clean_hobby("Rock & roll") == "Rock & roll"
+    assert clean_hobby("") == clean_hobby("123") == clean_hobby("<b>x</b>") == clean_hobby("x" * 40) == ""
+
+
+def test_your_own_hobby_gets_a_full_plan_with_working_links():
+    """A hobby that is not in the catalog still gets milestones, sessions and real search links."""
+    result = make_plan(seed.profile(), guitar_goal(hobby="Pottery"), seed.members(), TODAY)
+    assert result.ok and result.plan is not None
+    assert result.plan.sessions and len(result.plan.milestones) == result.plan.weeks
+    assert all(r.url.startswith("https://") and "Pottery" in r.url for r in result.plan.resources)
+    assert not any("chord" in s.title.lower() for s in result.plan.sessions)  # not the guitar path
+
+
+def test_a_badly_named_hobby_is_refused():
+    deadline = (TODAY + dt.timedelta(weeks=8)).isoformat()
+    assert validate_goal(Goal("<b>", "Make a bowl", "Beginner", "", deadline), TODAY) == \
+        "Name your hobby with letters, up to 32 characters."

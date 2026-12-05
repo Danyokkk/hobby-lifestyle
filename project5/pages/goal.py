@@ -17,20 +17,45 @@ ROLE_ICONS = {"Researcher": "MagnifyingGlass", "Planner": "CalendarPlus", "Check
 
 
 def hobby_picker():
+    """Our four hobbies, or "Your own": then a field for any hobby the person names."""
     return rx.el.div(
-        *[
+        rx.el.div(
+            *[
+                rx.el.button(
+                    icon(HOBBY_ICONS[h], 18), t(h),
+                    class_name="chip", type="button",
+                    on_click=GoalState.set_hobby(h),
+                    custom_attrs={"aria-pressed": ~GoalState.own_open & (GoalState.hobby == h)},
+                )
+                for h in HOBBIES
+            ],
             rx.el.button(
-                icon(HOBBY_ICONS[h], 18), t(h),
+                icon("Plus", 18), t("Your own"),
                 class_name="chip", type="button",
-                on_click=GoalState.set_hobby(h),
-                custom_attrs={"aria-pressed": GoalState.hobby == h},
-            )
-            for h in HOBBIES
-        ],
-        class_name="row wrap",
-        style={"gap": "8px"},
-        role="group",
-        custom_attrs={"aria-label": "Hobby"},
+                on_click=GoalState.open_own_hobby,
+                custom_attrs={"aria-pressed": GoalState.own_open},
+            ),
+            class_name="row wrap",
+            style={"gap": "8px"},
+            role="group",
+            custom_attrs={"aria-label": "Hobby"},
+        ),
+        rx.cond(
+            GoalState.own_open,
+            rx.el.input(
+                id="own-hobby",
+                key=GoalState.form_key,
+                default_value=GoalState.own_hobby,
+                on_change=GoalState.set_own_hobby,
+                placeholder=t("Name your hobby, for example Pottery or Piano"),
+                max_length=32,
+                auto_focus=True,
+                class_name="input",
+                custom_attrs={"aria-label": t("Your own hobby")},
+            ),
+        ),
+        class_name="stack",
+        style={"gap": "10px"},
     )
 
 

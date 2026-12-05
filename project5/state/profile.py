@@ -3,14 +3,11 @@ free slots, fitness, skills, session length, privacy."""
 
 from __future__ import annotations
 
-import datetime as dt
-
 import reflex as rx
 
-from project5.agents import make_plan
-from project5.agents.planner import monday_of, to_minutes
-from project5.models import AVATAR_COLORS, DAYS, HOBBIES, LEVELS, FreeSlot, Goal
-from project5.state.app import DEFAULT_HOBBY_TARGETS, AppState, parse_day
+from project5.agents.planner import to_minutes
+from project5.models import AVATAR_COLORS, DAYS, HOBBIES, LEVELS, FreeSlot
+from project5.state.app import AppState
 
 ONBOARDING_STEPS = ("Free time", "Fitness", "Skills", "Session length")
 
@@ -46,33 +43,6 @@ class ProfileState(AppState):
         if cleaned:
             self.profile.city = cleaned[:32]
             self._save()
-
-    @rx.event
-    def set_profile_hobby(self, value: str | list[str]):
-        hobby = value if isinstance(value, str) else value[0]
-        if hobby not in HOBBIES or hobby == self.goal.hobby:
-            return None
-        today = parse_day(self.today_iso)
-        start = monday_of(today)
-        new_goal = Goal(
-            hobby=hobby,
-            target=DEFAULT_HOBBY_TARGETS.get(hobby, "Play 5 songs on guitar"),
-            level=self.goal.level,
-            start_date=start.isoformat(),
-            deadline=(start + dt.timedelta(weeks=8, days=-1)).isoformat(),
-        )
-        res = make_plan(self.profile, new_goal, self.members, today)
-        if res.ok and res.plan is not None:
-            # Points and streak days from the old plan stay yours.
-            self.earlier_points = self.points - self.rules.practice_points * len(self.practice_days)
-            self.history_days = sorted(set(self.history_days) | {s.date for s in self.sessions if s.status == "done"})
-            self.plan_weeks = res.plan.weeks
-            self.milestones = res.plan.milestones
-            self.sessions = res.plan.sessions
-            self.resources = res.plan.resources
-        self.goal = new_goal
-        self._save()
-        return rx.toast.success(f"{self._t('Hobby')}: {self._t(hobby)}")
 
     @rx.event
     def set_profile_level(self, value: str | list[str]):
