@@ -1,0 +1,376 @@
+{
+ "catalog": {
+  "Guitar": {
+   "resources": [
+    {
+     "title": "Beginner course, grade 1",
+     "kind": "Video",
+     "source": "JustinGuitar",
+     "url": ""
+    },
+    {
+     "title": "One-minute chord changes",
+     "kind": "Drill",
+     "source": "JustinGuitar",
+     "url": ""
+    },
+    {
+     "title": "Chord sheets with strumming patterns",
+     "kind": "Article",
+     "source": "Ultimate Guitar",
+     "url": ""
+    },
+    {
+     "title": "Metronome and tuner",
+     "kind": "App",
+     "source": "Soundbrenner",
+     "url": ""
+    }
+   ],
+   "stages": [
+    [
+     "Open chords and clean strumming",
+     "G, C, D and Em ringing clearly, down-strums only."
+    ],
+    [
+     "Song 1 with four chord changes",
+     "Change chords on the beat without stopping."
+    ],
+    [
+     "Song 2 and faster changes",
+     "One-minute changes drill every session."
+    ],
+    [
+     "Strumming pattern D-D-U-U-D-U",
+     "Keep the hand moving, even on missed strings."
+    ],
+    [
+     "Songs 3 and 4 at full tempo",
+     "Play along with the recording."
+    ],
+    [
+     "F chord and song 5",
+     "Small barre first, then the full shape."
+    ],
+    [
+     "Run-throughs without stopping",
+     "Mistakes are fine, stopping is not."
+    ],
+    [
+     "Play all songs start to finish",
+     "Record a full set and listen back."
+    ]
+   ],
+   "tasks": [
+    [
+     "Chord changes",
+     "Two-minute changes on the hardest pair, then {milestone}."
+    ],
+    [
+     "Song practice",
+     "Section by section: {milestone}."
+    ],
+    [
+     "Strumming with metronome",
+     "Metronome at {tempo} bpm, then 10 bpm faster."
+    ],
+    [
+     "Play-through",
+     "One recorded take. Note the two roughest spots."
+    ]
+   ]
+  },
+  "Running": {
+   "resources": [
+    {
+     "title": "Couch to 5K plan",
+     "kind": "Article",
+     "source": "NHS",
+     "url": ""
+    },
+    {
+     "title": "Easy-pace heart rate guide",
+     "kind": "Article",
+     "source": "Runner's World",
+     "url": ""
+    },
+    {
+     "title": "Ten-minute mobility routine",
+     "kind": "Video",
+     "source": "Yoga with Adriene",
+     "url": ""
+    },
+    {
+     "title": "Interval timer",
+     "kind": "App",
+     "source": "Strava",
+     "url": ""
+    }
+   ],
+   "stages": [
+    [
+     "Run 1 min, walk 90 s",
+     "Six rounds at a pace you can talk at."
+    ],
+    [
+     "Run 3 min, walk 90 s",
+     "Keep it easy, the walking is part of it."
+    ],
+    [
+     "Run 5 min, walk 2 min",
+     "Three rounds, steady breathing."
+    ],
+    [
+     "Run 8 min twice",
+     "One walk break in the middle."
+    ],
+    [
+     "Run 20 minutes",
+     "No walk breaks, slow is fine."
+    ],
+    [
+     "Run 25 minutes",
+     "Add strides at the end."
+    ],
+    [
+     "Run 4 km",
+     "Hold an even pace."
+    ],
+    [
+     "Run 5 km without stopping",
+     "Start slower than you think."
+    ]
+   ],
+   "tasks": [
+    [
+     "Easy run",
+     "{milestone}"
+    ],
+    [
+     "Intervals",
+     "Warm up 5 min, then {milestone}"
+    ],
+    [
+     "Mobility and strength",
+     "Hips, calves and a short plank series."
+    ],
+    [
+     "Long easy run",
+     "Slightly longer than last week: {milestone}"
+    ]
+   ]
+  },
+  "Drawing": {
+   "resources": [
+    {
+     "title": "Lesson 1: lines, ellipses, boxes",
+     "kind": "Article",
+     "source": "Drawabox",
+     "url": ""
+    },
+    {
+     "title": "Figure drawing fundamentals",
+     "kind": "Video",
+     "source": "Proko",
+     "url": ""
+    },
+    {
+     "title": "Timed gesture references",
+     "kind": "App",
+     "source": "Line of Action",
+     "url": ""
+    },
+    {
+     "title": "Drawing the Head and Hands",
+     "kind": "Book",
+     "source": "Andrew Loomis",
+     "url": ""
+    }
+   ],
+   "stages": [
+    [
+     "Confident lines and ellipses",
+     "Ghost each line before drawing it."
+    ],
+    [
+     "Boxes in two-point perspective",
+     "Twenty boxes, check with extended lines."
+    ],
+    [
+     "Light and shadow on simple forms",
+     "Sphere, cylinder, cube with one light."
+    ],
+    [
+     "Gesture drawing",
+     "30-second poses, capture the line of action."
+    ],
+    [
+     "Proportions of the head",
+     "Loomis head from three angles."
+    ],
+    [
+     "Hands and simple objects",
+     "Break shapes down into boxes first."
+    ],
+    [
+     "Still life from observation",
+     "Three objects, one light source."
+    ],
+    [
+     "Finished portfolio piece",
+     "Plan, sketch, render, sign."
+    ]
+   ],
+   "tasks": [
+    [
+     "Warm-up lines",
+     "Five minutes of lines and ellipses, then {milestone}."
+    ],
+    [
+     "Study",
+     "{milestone}"
+    ],
+    [
+     "Observation sketch",
+     "Draw something on your desk, focus on {milestone}."
+    ],
+    [
+     "Timed gestures",
+     "Twenty 30-second poses, then five 2-minute poses."
+    ]
+   ]
+  },
+  "Chess": {
+   "resources": [
+    {
+     "title": "Puzzle training by theme",
+     "kind": "App",
+     "source": "Lichess",
+     "url": ""
+    },
+    {
+     "title": "Opening principles",
+     "kind": "Article",
+     "source": "Chess.com",
+     "url": ""
+    },
+    {
+     "title": "Logical Chess: Move by Move",
+     "kind": "Book",
+     "source": "Irving Chernev",
+     "url": ""
+    },
+    {
+     "title": "Endgame practice",
+     "kind": "Drill",
+     "source": "Lichess",
+     "url": ""
+    }
+   ],
+   "stages": [
+    [
+     "Opening principles",
+     "Centre, develop, castle: no early queen moves."
+    ],
+    [
+     "Forks and pins",
+     "Thirty themed puzzles, untimed."
+    ],
+    [
+     "King and pawn endgames",
+     "Opposition and the square rule."
+    ],
+    [
+     "Choose one opening as White",
+     "Learn the first six moves and the ideas."
+    ],
+    [
+     "Discovered attacks and skewers",
+     "Themed puzzles, then mixed."
+    ],
+    [
+     "Rook endgames",
+     "Lucena and Philidor positions."
+    ],
+    [
+     "Calculation",
+     "Write down three candidate moves before moving."
+    ],
+    [
+     "Rated games with review",
+     "Play, then find your biggest mistake."
+    ]
+   ],
+   "tasks": [
+    [
+     "Tactics puzzles",
+     "Twenty puzzles: {milestone}."
+    ],
+    [
+     "Opening review",
+     "Replay three model games, then {milestone}."
+    ],
+    [
+     "Rapid game and review",
+     "One 15+10 game, review it without an engine first."
+    ],
+    [
+     "Endgame drill",
+     "{milestone}"
+    ]
+   ]
+  }
+ },
+ "ownStages": [
+  [
+   "Basics and setup",
+   "Get what you need and learn the core moves slowly."
+  ],
+  [
+   "A daily warm-up",
+   "Pick a short routine and repeat it every session."
+  ],
+  [
+   "First small project",
+   "Something you can finish in a week, start to end."
+  ],
+  [
+   "One technique at a time",
+   "Choose the weakest skill and drill only that."
+  ],
+  [
+   "A bigger project",
+   "Combine what you learned into one piece of work."
+  ],
+  [
+   "Learn from others",
+   "Copy one example from someone better and note what differs."
+  ],
+  [
+   "Polish",
+   "Go back over your work and fix the two roughest parts."
+  ],
+  [
+   "Show your result",
+   "Finish, record or share it, and note what to learn next."
+  ]
+ ],
+ "ownTasks": [
+  [
+   "Warm-up and basics",
+   "Ten minutes of warm-up, then {milestone}."
+  ],
+  [
+   "Technique drill",
+   "One skill, slowly, until it feels easy: {milestone}."
+  ],
+  [
+   "Project time",
+   "Work on your project: {milestone}."
+  ],
+  [
+   "Review",
+   "Look back at the week: what improved, what to try next."
+  ]
+ ]
+}

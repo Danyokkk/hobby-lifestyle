@@ -1,0 +1,8 @@
+pnpm-lock.yaml
+.next
+node_modules
+docs/research
+project5
+assets
+reflex.lock
+*.md

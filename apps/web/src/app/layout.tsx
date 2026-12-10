@@ -1,0 +1,50 @@
+import type { Metadata, Viewport } from "next";
+import { JetBrains_Mono, Onest } from "next/font/google";
+import { Toaster } from "sonner";
+import { BRAND } from "@hobby/config";
+import "./globals.css";
+
+const onest = Onest({ subsets: ["latin", "cyrillic"], variable: "--font-onest", display: "swap" });
+const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap" });
+
+export const metadata: Metadata = {
+  metadataBase: new URL(BRAND.url),
+  title: { default: `${BRAND.name}: learn any hobby with an AI coach`, template: `%s · ${BRAND.name}` },
+  description: BRAND.tagline,
+  applicationName: BRAND.name,
+  openGraph: { title: BRAND.name, description: BRAND.tagline, url: BRAND.url, siteName: BRAND.name, type: "website" },
+  icons: { icon: "/icon.svg" },
+};
+
+export const viewport: Viewport = {
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#ffffff" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a0a0a" },
+  ],
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+};
+
+// Sets the theme before the first paint (no flash): saved choice, else the system setting.
+const themeScript = `try{var t=localStorage.getItem('theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d)}catch(e){}`;
+
+export default function RootLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" className={`${onest.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
+      <body className="min-h-dvh antialiased">
+        {children}
+        <Toaster
+          position="bottom-center"
+          toastOptions={{
+            className:
+              "!rounded-2xl !border !border-line !bg-surface !text-ink !shadow-[var(--shadow-float)] !font-sans",
+          }}
+        />
+      </body>
+    </html>
+  );
+}

@@ -1,0 +1,345 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { usePathname, useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { DropdownMenu as DM } from "radix-ui";
+import { ChevronsLeft, LogOut, Moon, Plus, Settings, Shield, Sun, type LucideIcon } from "lucide-react";
+import { BRAND } from "@hobby/config";
+import { signOut } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
+import { AnimatedIcon, FlameIcon } from "@/components/ui/animated-icon";
+import { Avatar, Kbd, Tip } from "@/components/ui/primitives";
+import { NAV } from "./nav";
+import { CommandPalette } from "./command";
+import { Logo } from "./logo";
+
+export type ShellUser = {
+  name: string;
+  email: string;
+  image: string | null;
+  isDemo: boolean;
+  isAdmin: boolean;
+  color: string;
+  level: number;
+  progress: number;
+  streak: number;
+  streakToday: boolean;
+};
+
+export function useTheme() {
+  const [dark, setDark] = React.useState(false);
+  React.useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
+  const toggle = React.useCallback(() => {
+    const next = !document.documentElement.classList.contains("dark");
+    document.documentElement.classList.toggle("dark", next);
+    localStorage.setItem("theme", next ? "dark" : "light");
+    setDark(next);
+  }, []);
+  return { dark, toggle };
+}
+
+export function Shell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = React.useState(false);
+  const [paletteOpen, setPaletteOpen] = React.useState(false);
+
+  React.useEffect(() => setCollapsed(localStorage.getItem("sidebar") === "collapsed"), []);
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  const toggleCollapsed = () => {
+    setCollapsed((c) => {
+      localStorage.setItem("sidebar", c ? "open" : "collapsed");
+      return !c;
+    });
+  };
+
+  return (
+    <div className="min-h-dvh bg-bg" style={{ ["--side-w" as string]: collapsed ? "76px" : "248px" }}>
+      {/* Sidebar (desktop) */}
+      <motion.aside
+        className="fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-line bg-surface lg:flex"
+        animate={{ width: collapsed ? 76 : 248 }}
+        transition={{ type: "spring", stiffness: 380, damping: 36 }}
+      >
+        <div className={cn("flex h-16 items-center gap-2.5 px-5", collapsed && "justify-center px-0")}>
+          <Link href="/today" className="flex items-center gap-2.5" aria-label={BRAND.name}>
+            <Logo size={30} />
+            {!collapsed && <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">{BRAND.name}</span>}
+          </Link>
+        </div>
+
+        <div className={cn("px-3 pb-2", collapsed && "px-2")}>
+          <Link
+            href="/new"
+            data-tour="new-goal"
+            className={cn(
+              "group flex h-10 items-center gap-2 rounded-full bg-ink px-4 text-[14px] font-medium text-on-ink transition hover:bg-ink/85",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <motion.span whileHover={{ rotate: 90 }} transition={{ type: "spring", stiffness: 400 }}>
+              <Plus className="size-[18px]" />
+            </motion.span>
+            {!collapsed && "New goal"}
+          </Link>
+        </div>
+
+        <nav className={cn("mt-2 flex flex-1 flex-col gap-0.5 px-3", collapsed && "px-2")}>
+          {NAV.map((item) => (
+            <SideLink key={item.href} item={item} active={pathname.startsWith(item.href)} collapsed={collapsed} />
+          ))}
+          <button
+            onClick={() => setPaletteOpen(true)}
+            className={cn(
+              "mt-3 flex h-10 items-center gap-3 rounded-full px-3.5 text-[14px] text-muted transition hover:bg-wash hover:text-ink",
+              collapsed && "justify-center px-0",
+            )}
+          >
+            <span className="grid size-5 place-items-center text-[13px]">⌘</span>
+            {!collapsed && (
+              <>
+                <span className="flex-1 text-left">Search and commands</span>
+                <Kbd>K</Kbd>
+              </>
+            )}
+          </button>
+        </nav>
+
+        <div className={cn("space-y-2 p-3", collapsed && "p-2")}>
+          {!collapsed && (
+            <Link href="/stats" className="block rounded-2xl border border-line bg-surface-2 p-3 transition hover:border-line-strong">
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="flex items-center gap-1.5 font-medium text-ink">
+                  <FlameIcon lit={user.streakToday} size={18} /> {user.streak} day{user.streak === 1 ? "" : "s"}
+                </span>
+                <span className="text-muted">Level {user.level}</span>
+              </div>
+              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-wash">
+                <motion.div
+                  className="h-full rounded-full bg-accent"
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.round(user.progress * 100)}%` }}
+                  transition={{ duration: 1, ease: [0.22, 0.7, 0.2, 1] }}
+                />
+              </div>
+            </Link>
+          )}
+          <UserMenu user={user} collapsed={collapsed} />
+          <button
+            onClick={toggleCollapsed}
+            className={cn(
+              "flex h-9 w-full items-center gap-2 rounded-full px-3 text-[13px] text-faint transition hover:bg-wash hover:text-ink",
+              collapsed && "justify-center px-0",
+            )}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            <motion.span animate={{ rotate: collapsed ? 180 : 0 }}>
+              <ChevronsLeft className="size-4" />
+            </motion.span>
+            {!collapsed && "Collapse"}
+          </button>
+        </div>
+      </motion.aside>
+
+      {/* Mobile top bar */}
+      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b border-line bg-surface/85 px-4 backdrop-blur-xl lg:hidden">
+        <Link href="/today" className="flex items-center gap-2">
+          <Logo size={26} />
+          <span className="text-[15px] font-semibold text-ink">{BRAND.short}</span>
+        </Link>
+        <div className="flex items-center gap-2">
+          <span className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-medium text-ink">
+            <FlameIcon lit={user.streakToday} size={16} /> {user.streak}
+          </span>
+          <UserMenu user={user} collapsed compact />
+        </div>
+      </header>
+
+      <main className="min-h-dvh pb-28 lg:pb-10 lg:pl-[var(--side-w)] lg:transition-[padding] lg:duration-300">
+        {user.isDemo && (
+          <div className="border-b border-accent-line bg-accent-wash px-4 py-2 text-center text-[13px] text-accent-deep">
+            You are exploring a demo account: everything works, and it is removed after 7 days.{" "}
+            <Link href="/login?mode=signup" className="font-semibold underline underline-offset-2">
+              Create your own
+            </Link>
+          </div>
+        )}
+        <div className="mx-auto w-full max-w-[1480px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">{children}</div>
+      </main>
+
+      {/* Mobile tab bar */}
+      <nav className="fixed inset-x-3 bottom-3 z-40 flex h-16 items-center justify-around rounded-[22px] border border-line bg-surface/90 px-2 shadow-[var(--shadow-float)] backdrop-blur-xl lg:hidden">
+        {NAV.filter((n) => n.mobile).map((item) => {
+          const active = pathname.startsWith(item.href);
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn("relative flex w-16 flex-col items-center gap-0.5 py-1 text-[11px]", active ? "text-ink" : "text-faint")}
+            >
+              {active && (
+                <motion.span layoutId="tab-pill" className="absolute inset-x-2 -top-1 h-1 rounded-full bg-accent" />
+              )}
+              <item.icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.8} />
+              {item.label}
+            </Link>
+          );
+        })}
+      </nav>
+
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+    </div>
+  );
+}
+
+function SideLink({
+  item,
+  active,
+  collapsed,
+}: {
+  item: { href: string; label: string; icon: LucideIcon; motion: string; tour?: string };
+  active: boolean;
+  collapsed: boolean;
+}) {
+  const link = (
+    <motion.div initial="rest" whileHover="hover" animate="rest">
+      <Link
+        href={item.href}
+        data-tour={item.tour}
+        className={cn(
+          "relative flex h-10 items-center gap-3 rounded-full px-3.5 text-[14px] font-medium transition-colors",
+          active ? "text-on-ink" : "text-body hover:bg-wash hover:text-ink",
+          collapsed && "justify-center px-0",
+        )}
+      >
+        {active && (
+          <motion.span
+            layoutId="side-active"
+            className="absolute inset-0 rounded-full bg-ink"
+            transition={{ type: "spring", stiffness: 480, damping: 38 }}
+          />
+        )}
+        <span className="relative">
+          <AnimatedIcon icon={item.icon} motion={item.motion as "bounce"} />
+        </span>
+        {!collapsed && <span className="relative">{item.label}</span>}
+      </Link>
+    </motion.div>
+  );
+  return collapsed ? (
+    <Tip content={item.label} side="right">
+      {link}
+    </Tip>
+  ) : (
+    link
+  );
+}
+
+function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: boolean; compact?: boolean }) {
+  const router = useRouter();
+  const { dark, toggle } = useTheme();
+  return (
+    <DM.Root>
+      <DM.Trigger asChild>
+        <button
+          className={cn(
+            "flex w-full items-center gap-2.5 rounded-full p-1.5 text-left transition hover:bg-wash",
+            (collapsed || compact) && "w-auto justify-center",
+          )}
+        >
+          <Avatar name={user.name} image={user.image} color={user.color} size={compact ? 30 : 34} />
+          {!collapsed && !compact && (
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-medium text-ink">{user.name}</span>
+              <span className="block truncate text-[12px] text-faint">{user.email}</span>
+            </span>
+          )}
+        </button>
+      </DM.Trigger>
+      <DM.Portal>
+        <DM.Content
+          side={compact ? "bottom" : "top"}
+          align={compact ? "end" : "start"}
+          sideOffset={8}
+          className="z-[70] min-w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow-float)]"
+        >
+          <MenuItem onSelect={() => router.push("/settings")} icon={Settings}>
+            Settings
+          </MenuItem>
+          <MenuItem onSelect={toggle} icon={dark ? Sun : Moon}>
+            {dark ? "Light theme" : "Dark theme"}
+          </MenuItem>
+          {user.isAdmin && (
+            <MenuItem onSelect={() => router.push("/admin")} icon={Shield}>
+              Admin
+            </MenuItem>
+          )}
+          <DM.Separator className="my-1 h-px bg-line" />
+          <MenuItem
+            onSelect={async () => {
+              await signOut();
+              router.push("/");
+              router.refresh();
+            }}
+            icon={LogOut}
+          >
+            Sign out
+          </MenuItem>
+        </DM.Content>
+      </DM.Portal>
+    </DM.Root>
+  );
+}
+
+function MenuItem({ children, icon: Icon, onSelect }: { children: React.ReactNode; icon: LucideIcon; onSelect: () => void }) {
+  return (
+    <DM.Item
+      onSelect={onSelect}
+      className="flex h-9 cursor-pointer items-center gap-2.5 rounded-xl px-3 text-[14px] text-body outline-none data-[highlighted]:bg-wash data-[highlighted]:text-ink"
+    >
+      <Icon className="size-4" /> {children}
+    </DM.Item>
+  );
+}
+
+export function PageHeader({
+  eyebrow,
+  title,
+  subtitle,
+  actions,
+}: {
+  eyebrow?: string;
+  title: React.ReactNode;
+  subtitle?: React.ReactNode;
+  actions?: React.ReactNode;
+}) {
+  return (
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+      <div className="min-w-0">
+        {eyebrow && <div className="eyebrow mb-2">{eyebrow}</div>}
+        <motion.h1
+          className="title"
+          initial={{ opacity: 0, y: 10, filter: "blur(6px)" }}
+          animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+          transition={{ duration: 0.5, ease: [0.22, 0.7, 0.2, 1] }}
+        >
+          {title}
+        </motion.h1>
+        {subtitle && <p className="mt-2 max-w-2xl text-[15px] text-muted">{subtitle}</p>}
+      </div>
+      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+    </div>
+  );
+}
+
+export const Presence = AnimatePresence;

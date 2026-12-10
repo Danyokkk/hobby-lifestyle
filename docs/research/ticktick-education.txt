@@ -1,0 +1,84 @@
+{
+ "title": "Educational Discount - TickTick",
+ "fonts": [
+  "AppestInter"
+ ],
+ "h1": [],
+ "colors": [
+  "rgb(255, 142, 10)"
+ ],
+ "scripts": [
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/polyfills-c67a75d1b6f99dc8.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/webpack-0fcbe10c95191b08.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/framework-560765ab0625ba27.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/main-c11c04736008e3b3.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/pages/_app-f2f2b06c5951fa7e.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/75fc9c18-16094ab146eff2f8.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/2852872c-fe35ba375b89b572.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/29107295-b133b9f0bd8c6f37.js"
+ ]
+}
+
+Features
+Download
+Pricing
+Resources
+Sign In
+Sign Up for Free
+Education Discount
+
+Eligible students, faculty, and staff can get 25% off one year of TickTick Premium, only US$37.99 after discount.
+
+Apply Now
+Three Easy Steps
+Apply for and Use Your Education Discount
+01
+Sign up or log in
+
+Sign up or log in to your TickTick account.
+
+02
+Submit your application
+
+Click "Apply Now" and submit the required educational documents for review.
+
+03
+Check email and upgrade
+
+Once approved, you will receive an email with an exclusive link. Click it to purchase Premium at 25% off.
+
+Learn more
+
+Products
+
+Get Started
+Download
+Pricing
+Education
+Gift Cards
+
+Support
+
+Help Center
+FAQ
+Contact Us
+
+Resources
+
+URL Scheme
+Referral Program
+Integrations
+
+About
+
+About Us
+Press
+
+Legal
+
+Terms
+Privacy
+License
+Security
+English
+© 2026 TickTick Team

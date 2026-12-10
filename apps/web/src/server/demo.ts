@@ -1,0 +1,130 @@
+import "server-only";
+import { and, eq, lt, sql } from "drizzle-orm";
+import { XP } from "@hobby/config";
+import { db, goal, habit, habitLog, milestone, newId, practice, profile, skill, user, xpEvent } from "@hobby/db";
+import { addDays, isoDate, weekStart } from "@/lib/utils";
+import { builtinDraft, steps, type GoalInput } from "./planner";
+
+/**
+ * Fills a fresh demo account with three weeks of believable history (sessions done and skipped,
+ * habit ticks, a streak, XP) plus the weeks ahead, so every screen has something to show.
+ */
+export async function seedDemo(userId: string) {
+  const today = isoDate();
+  const start = addDays(weekStart(today), -14);
+  const input: GoalInput = {
+    hobby: "Guitar",
+    target: "Play 5 songs around a campfire",
+    level: "Beginner",
+    deadline: addDays(start, 8 * 7 - 1),
+    minutes: 30,
+    perWeek: 3,
+    freeSlots: [
+      { day: 0, start: "19:00", end: "21:00" },
+      { day: 2, start: "19:00", end: "21:00" },
+      { day: 5, start: "10:30", end: "12:00" },
+    ],
+    startDate: start,
+  };
+  const draft = builtinDraft(input, 8);
+  const goalId = newId("goal");
+  const days = [0, 2, 5];
+  const rows: (typeof practice.$inferInsert)[] = [];
+  for (const w of draft.weeks) {
+    w.sessions.forEach((s, i) => {
+      const date = addDays(start, (w.week - 1) * 7 + days[i % days.length]!);
+      const past = date < today;
+      const skipped = past && w.week === 2 && i === 1;
+      rows.push({
+        id: newId("ps"),
+        userId,
+        goalId,
+        week: w.week,
+        date,
+        start: days[i % days.length] === 5 ? "10:30" : "19:00",
+        minutes: 30,
+        title: s.title,
+        detail: s.detail,
+        steps: steps(s),
+        resources: s.resources,
+        status: past ? (skipped ? "skipped" : "done") : "planned",
+        doneAt: past && !skipped ? new Date(date + "T20:00:00") : null,
+        focusSeconds: past && !skipped ? 30 * 60 : 0,
+      });
+    });
+  }
+  // Two hobbies make the stats and calendar livelier.
+  const runId = newId("goal");
+  const runDraft = builtinDraft({ ...input, hobby: "Running", target: "Run 5 km without stopping", perWeek: 2, minutes: 25 }, 8);
+  for (const w of runDraft.weeks) {
+    w.sessions.forEach((s, i) => {
+      const date = addDays(start, (w.week - 1) * 7 + (i === 0 ? 1 : 6));
+      const past = date < today;
+      rows.push({
+        id: newId("ps"),
+        userId,
+        goalId: runId,
+        week: w.week,
+        date,
+        start: i === 0 ? "07:15" : "09:00",
+        minutes: 25,
+        title: s.title,
+        detail: s.detail,
+        steps: steps(s),
+        resources: s.resources,
+        status: past ? "done" : "planned",
+        doneAt: past ? new Date(date + "T08:00:00") : null,
+      });
+    });
+  }
+
+  await db().transaction(async (tx) => {
+    await tx.insert(goal).values([
+      { id: goalId, userId, hobby: "Guitar", emoji: "🎸", color: "#EE6A35", target: input.target, level: input.level, startDate: start, deadline: input.deadline, weeks: 8, summary: draft.summary, source: "builtin" },
+      { id: runId, userId, hobby: "Running", emoji: "🏃", color: "#16A34A", target: "Run 5 km without stopping", level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
+    ]);
+    await tx.insert(milestone).values([
+      ...draft.weeks.map((w) => ({ id: newId("ms"), goalId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
+      ...runDraft.weeks.map((w) => ({ id: newId("ms"), goalId: runId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
+    ]);
+    await tx.insert(practice).values(rows);
+    await tx.insert(skill).values(
+      draft.skills.map((t, i) => ({ id: newId("sk"), userId, goalId, title: t, position: i, stage: i < 2 ? "mastered" : i < 4 ? "practicing" : "todo" })),
+    );
+    const h1 = newId("hb");
+    const h2 = newId("hb");
+    await tx.insert(habit).values([
+      { id: h1, userId, goalId, title: "Pick up the guitar for 5 minutes", emoji: "🎸", color: "#EE6A35", perWeek: 7 },
+      { id: h2, userId, title: "Stretch after work", emoji: "🧘", color: "#16A34A", perWeek: 5 },
+    ]);
+    const logs: { habitId: string; date: string }[] = [];
+    for (let d = 1; d <= 18; d++) {
+      const date = addDays(today, -d);
+      logs.push({ habitId: h1, date });
+      if (d % 3 !== 0) logs.push({ habitId: h2, date });
+    }
+    await tx.insert(habitLog).values(logs);
+    const doneCount = rows.filter((r) => r.status === "done").length;
+    const xp = doneCount * (XP.session + 28) + logs.length * XP.habit + 50;
+    await tx.update(profile).set({ xp, onboarded: true, sessionMinutes: 30, freeSlots: input.freeSlots, avatarColor: "#EE6A35" }).where(eq(profile.userId, userId));
+    await tx.insert(xpEvent).values([
+      { id: newId("xp"), userId, kind: "session", points: XP.session + 30, label: "Song practice" },
+      { id: newId("xp"), userId, kind: "habit", points: XP.habit, label: "Pick up the guitar for 5 minutes" },
+    ]);
+  });
+}
+
+/** Demo accounts older than 7 days are removed (with everything they made). */
+export async function removeOldDemos() {
+  const cutoff = new Date(Date.now() - 7 * 86_400_000);
+  const gone = await db()
+    .delete(user)
+    .where(and(eq(user.isDemo, true), lt(user.createdAt, cutoff)))
+    .returning({ id: user.id });
+  return gone.length;
+}
+
+export async function countDemos() {
+  const [r] = await db().select({ n: sql<number>`count(*)::int` }).from(user).where(eq(user.isDemo, true));
+  return r?.n ?? 0;
+}

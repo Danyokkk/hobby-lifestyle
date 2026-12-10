@@ -1,0 +1,17 @@
+# Local development database for Hobby Lifestyle 2.0 (production uses Supabase).
+#   docker compose -f infra/docker-compose.yml up -d
+#   DATABASE_URL=postgresql://hobby:hobby@localhost:54329/hobby
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: hobby
+      POSTGRES_PASSWORD: hobby
+      POSTGRES_DB: hobby
+    ports:
+      - "54329:5432"
+    volumes:
+      - hobby-pg:/var/lib/postgresql/data
+    restart: unless-stopped
+volumes:
+  hobby-pg:

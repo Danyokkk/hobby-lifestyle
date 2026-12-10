@@ -1,0 +1,299 @@
+import "server-only";
+import { z } from "zod";
+import { hobbyStyle } from "@hobby/config";
+import type { FreeSlot, LessonStep, Resource } from "@hobby/db";
+import { addDays, daysBetween, isoDate, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
+import catalogJson from "./catalog.json";
+import { AIError, aiSettings, streamResponse } from "../ai/openai";
+
+/* ------------------------------------------------------------------ Types */
+
+export type GoalInput = {
+  hobby: string;
+  target: string;
+  level: string;
+  deadline: string; // ISO date
+  minutes: number; // per session
+  perWeek: number; // sessions per week
+  freeSlots: FreeSlot[];
+  startDate?: string;
+};
+
+const stepSchema = z.object({
+  title: z.string().min(1).max(120),
+  minutes: z.number().int().min(1).max(180),
+  tip: z.string().max(240).optional(),
+});
+const resourceSchema = z.object({
+  title: z.string().min(1).max(140),
+  url: z.string().max(400).default(""),
+  kind: z.string().max(30).default("Video"),
+  source: z.string().max(60).default(""),
+});
+export const sessionDraftSchema = z.object({
+  title: z.string().min(1).max(90),
+  detail: z.string().max(400).default(""),
+  steps: z.array(stepSchema).max(8).default([]),
+  resources: z.array(resourceSchema).max(4).default([]),
+});
+export const weekDraftSchema = z.object({
+  week: z.number().int().min(1),
+  milestone: z.object({ title: z.string().min(1).max(100), detail: z.string().max(300).default("") }),
+  sessions: z.array(sessionDraftSchema).min(1).max(7),
+});
+export type WeekDraft = z.infer<typeof weekDraftSchema>;
+export type SessionDraft = z.infer<typeof sessionDraftSchema>;
+
+export type PlanDraft = {
+  summary: string;
+  weeks: WeekDraft[];
+  skills: string[];
+  habits: { title: string; emoji: string; perWeek: number }[];
+};
+
+export type ScheduledSession = SessionDraft & { week: number; date: string; start: string; minutes: number };
+
+/* ------------------------------------------------------------------ Built-in knowledge */
+
+type CatalogEntry = {
+  resources: { title: string; kind: string; source: string; url: string }[];
+  stages: [string, string][];
+  tasks: [string, string][];
+};
+const catalog = catalogJson as unknown as {
+  catalog: Record<string, CatalogEntry>;
+  ownStages: [string, string][];
+  ownTasks: [string, string][];
+};
+
+function searchUrl(kind: string, q: string): string {
+  const enc = encodeURIComponent(q);
+  if (kind === "Video") return `https://www.youtube.com/results?search_query=${enc}`;
+  return `https://www.google.com/search?q=${enc}`;
+}
+
+export function weeksBetween(start: string, deadline: string): number {
+  return Math.max(1, Math.min(26, Math.ceil((daysBetween(start, deadline) + 1) / 7)));
+}
+
+/** A complete plan from the built-in knowledge: instant and works without the AI. */
+export function builtinDraft(input: GoalInput, weeks: number): PlanDraft {
+  const entry = catalog.catalog[hobbyStyle(input.hobby).name] ?? null;
+  const stages = entry?.stages ?? catalog.ownStages;
+  const tasks = entry?.tasks ?? catalog.ownTasks;
+  const resources: Resource[] = (entry?.resources ?? []).map((r) => ({
+    ...r,
+    url: r.url || searchUrl(r.kind, `${r.source} ${r.title}`),
+  }));
+  if (!resources.length) {
+    resources.push(
+      { title: `${input.hobby} for beginners`, kind: "Video", source: "YouTube", url: searchUrl("Video", `${input.hobby} beginner tutorial`) },
+      { title: `${input.hobby} community tips`, kind: "Article", source: "Reddit", url: `https://www.reddit.com/search/?q=${encodeURIComponent(input.hobby + " beginner tips")}` },
+    );
+  }
+  const out: WeekDraft[] = [];
+  for (let w = 1; w <= weeks; w++) {
+    const [title, detail] = stages[Math.min(stages.length - 1, Math.floor(((w - 1) * stages.length) / weeks))] ?? [
+      "Practice",
+      "",
+    ];
+    const sessions: SessionDraft[] = [];
+    for (let i = 0; i < input.perWeek; i++) {
+      const [tTitle, tDetail] = tasks[(w + i) % tasks.length] ?? ["Practice", "{milestone}"];
+      const body = tDetail.replace("{milestone}", title.toLowerCase()).replace("{tempo}", String(60 + w * 4));
+      const warm = Math.max(3, Math.round(input.minutes * 0.15));
+      const cool = Math.max(2, Math.round(input.minutes * 0.1));
+      const main = Math.max(5, input.minutes - warm - cool);
+      sessions.push({
+        title: tTitle,
+        detail: body,
+        steps: [
+          { title: "Warm up", minutes: warm, tip: "Start slow and loose; this is where good form begins." },
+          { title: body.length > 70 ? tTitle : body, minutes: main, tip: detail },
+          { title: "Note what felt hard", minutes: cool, tip: "One sentence is enough; it shapes the next session." },
+        ],
+        resources: resources.slice((w + i) % Math.max(1, resources.length), ((w + i) % Math.max(1, resources.length)) + 1),
+      });
+    }
+    out.push({ week: w, milestone: { title, detail }, sessions });
+  }
+  return {
+    summary: `${weeks} weeks to "${input.target}": ${input.perWeek} sessions a week, ${input.minutes} minutes each, building from ${stages[0]?.[0]?.toLowerCase() ?? "the basics"} to ${stages[stages.length - 1]?.[0]?.toLowerCase() ?? "your goal"}.`,
+    weeks: out,
+    skills: stages.slice(0, 8).map(([t]) => t),
+    habits: [{ title: `Touch your ${input.hobby.toLowerCase()} for 5 minutes`, emoji: hobbyStyle(input.hobby).emoji, perWeek: 5 }],
+  };
+}
+
+/* ------------------------------------------------------------------ Scheduling */
+
+const DEFAULT_SLOTS: FreeSlot[] = [
+  { day: 0, start: "18:30", end: "20:30" },
+  { day: 2, start: "18:30", end: "20:30" },
+  { day: 4, start: "18:30", end: "20:30" },
+  { day: 5, start: "10:00", end: "12:00" },
+  { day: 6, start: "10:00", end: "12:00" },
+  { day: 1, start: "18:30", end: "20:30" },
+  { day: 3, start: "18:30", end: "20:30" },
+];
+
+/** Picks `perWeek` slots spread over the week (longest first, then the most evenly spaced days). */
+function pickSlots(free: FreeSlot[], perWeek: number, minutes: number): FreeSlot[] {
+  const fitting = (free.length ? free : DEFAULT_SLOTS).filter(
+    (s) => timeToMinutes(s.end) - timeToMinutes(s.start) >= Math.min(minutes, 30),
+  );
+  const pool = fitting.length ? fitting : DEFAULT_SLOTS;
+  const byDay = new Map<number, FreeSlot>();
+  for (const s of pool) if (!byDay.has(s.day)) byDay.set(s.day, s);
+  const days = [...byDay.keys()].sort((a, b) => a - b);
+  const want = Math.min(perWeek, 7);
+  const chosen: FreeSlot[] = [];
+  if (days.length <= want) {
+    chosen.push(...days.map((d) => byDay.get(d)!));
+    // Fewer free days than sessions: reuse days (second slot of the day if any).
+    for (const s of pool) if (chosen.length < want && !chosen.includes(s)) chosen.push(s);
+  } else {
+    for (let i = 0; i < want; i++) chosen.push(byDay.get(days[Math.floor((i * days.length) / want)]!)!);
+  }
+  return chosen.sort((a, b) => a.day - b.day || timeToMinutes(a.start) - timeToMinutes(b.start));
+}
+
+/** Gives every drafted session a real date and time inside the user's free time. */
+export function schedule(draft: PlanDraft, input: GoalInput, start: string): ScheduledSession[] {
+  const today = isoDate();
+  const slots = pickSlots(input.freeSlots, input.perWeek, input.minutes);
+  const monday = weekStart(start);
+  const out: ScheduledSession[] = [];
+  for (const week of draft.weeks) {
+    const base = addDays(monday, (week.week - 1) * 7);
+    week.sessions.forEach((s, i) => {
+      const slot = slots[i % slots.length]!;
+      let date = addDays(base, slot.day);
+      // The first week starts today: sessions already in the past move to the next free day.
+      if (date < today) date = addDays(date, 7 * Math.ceil(daysBetween(date, today) / 7));
+      if (date > input.deadline) return;
+      out.push({ ...s, week: week.week, date, start: slot.start, minutes: input.minutes });
+    });
+  }
+  return out.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+}
+
+/* ------------------------------------------------------------------ AI curriculum (streamed) */
+
+const PLANNER_INSTRUCTIONS = `You are the planner of Hobby Lifestyle, an AI hobby coach.
+Design a progressive, realistic curriculum that takes this learner from their level to their goal by the deadline.
+Write in the same language as the goal. Be concrete: real exercises, drills, songs, techniques, numbers (tempo, reps, distances, minutes).
+
+Output format: JSON Lines. One compact JSON object per line, no markdown, no code fences, nothing else.
+Line 1: {"type":"summary","text":"<2 sentences: the approach and what they will be able to do>"}
+Then exactly one line per week, in order:
+{"type":"week","week":<n>,"milestone":{"title":"<what they can do by the end of the week, max 8 words>","detail":"<how to know it is done>"},"sessions":[{"title":"<max 6 words>","detail":"<one sentence focus>","steps":[{"title":"<step>","minutes":<int>,"tip":"<coaching cue>"}],"resources":[{"title":"<specific tutorial or video name>","url":"","kind":"Video|Article|Drill|App|Book","source":"<creator or site>"}]}]}
+Then one final line: {"type":"extras","skills":["<6-10 concrete skills from first to last>"],"habits":[{"title":"<tiny daily habit>","emoji":"<one emoji>","perWeek":<3-7>}]}
+
+Rules: each week has exactly the requested number of sessions; step minutes add up to the session length; 2-5 steps per session;
+difficulty grows week by week; include rest/review naturally; resources must be well-known, real (e.g. JustinGuitar, Proko, NHS Couch to 5K); leave url empty.`;
+
+export type PlanEvent =
+  | { type: "status"; text: string }
+  | { type: "summary"; text: string }
+  | { type: "week"; week: WeekDraft }
+  | { type: "fallback"; reason: string };
+
+/**
+ * Streams the AI curriculum week by week. Weeks the AI misses or gets wrong are filled from the
+ * built-in plan, so the result is always complete.
+ */
+export async function* aiDraft(input: GoalInput, weeks: number, signal?: AbortSignal): AsyncGenerator<PlanEvent, PlanDraft> {
+  const fallback = builtinDraft(input, weeks);
+  const draft: PlanDraft = { summary: fallback.summary, weeks: [], skills: fallback.skills, habits: fallback.habits };
+  const s = await aiSettings();
+  if (!s.key) {
+    yield { type: "fallback", reason: "AI not configured" };
+    for (const w of fallback.weeks) yield { type: "week", week: w };
+    return fallback;
+  }
+  const prompt = `Hobby: ${input.hobby}
+Goal: ${input.target}
+Current level: ${input.level}
+Weeks: ${weeks} (today ${isoDate()}, deadline ${input.deadline})
+Sessions per week: ${input.perWeek}
+Minutes per session: ${input.minutes}`;
+  let buffer = "";
+  const seen = new Set<number>();
+  const handleLine = function* (line: string): Generator<PlanEvent> {
+    const trimmed = line.trim().replace(/^```(json)?/, "").replace(/```$/, "").trim();
+    if (!trimmed.startsWith("{")) return;
+    let obj: Record<string, unknown>;
+    try {
+      obj = JSON.parse(trimmed) as Record<string, unknown>;
+    } catch {
+      return;
+    }
+    if (obj.type === "summary" && typeof obj.text === "string") {
+      draft.summary = obj.text.slice(0, 500);
+      yield { type: "summary", text: draft.summary };
+    } else if (obj.type === "week") {
+      const parsed = weekDraftSchema.safeParse(obj);
+      if (parsed.success && parsed.data.week <= weeks && !seen.has(parsed.data.week)) {
+        const w = parsed.data;
+        w.sessions = w.sessions.slice(0, input.perWeek);
+        while (w.sessions.length < input.perWeek)
+          w.sessions.push(fallback.weeks[w.week - 1]!.sessions[w.sessions.length % input.perWeek]!);
+        w.sessions = w.sessions.map((sess) => ({
+          ...sess,
+          resources: sess.resources.map((r) => ({ ...r, url: r.url || searchUrl(r.kind, `${r.source} ${r.title}`) })),
+        }));
+        seen.add(w.week);
+        draft.weeks.push(w);
+        yield { type: "week", week: w };
+      }
+    } else if (obj.type === "extras") {
+      const skills = z.array(z.string().max(80)).max(12).safeParse(obj.skills);
+      if (skills.success && skills.data.length) draft.skills = skills.data;
+      const habits = z
+        .array(z.object({ title: z.string().max(80), emoji: z.string().max(8), perWeek: z.number().int().min(1).max(7) }))
+        .max(3)
+        .safeParse(obj.habits);
+      if (habits.success && habits.data.length) draft.habits = habits.data;
+    }
+  };
+  try {
+    yield { type: "status", text: "Designing your curriculum" };
+    for await (const e of streamResponse({
+      instructions: PLANNER_INSTRUCTIONS,
+      input: prompt,
+      effort: s.plannerEffort,
+      signal,
+    })) {
+      if (e.type !== "delta") continue;
+      buffer += e.text;
+      let nl: number;
+      while ((nl = buffer.indexOf("\n")) >= 0) {
+        const line = buffer.slice(0, nl);
+        buffer = buffer.slice(nl + 1);
+        yield* handleLine(line);
+      }
+    }
+    if (buffer.trim()) yield* handleLine(buffer);
+  } catch (err) {
+    yield { type: "fallback", reason: err instanceof AIError ? err.message : "The AI stopped early" };
+  }
+  for (const w of fallback.weeks) {
+    if (!seen.has(w.week)) {
+      draft.weeks.push(w);
+      yield { type: "week", week: w };
+    }
+  }
+  draft.weeks.sort((a, b) => a.week - b.week);
+  return draft;
+}
+
+export function steps(s: SessionDraft): LessonStep[] {
+  return s.steps.map((x) => ({ title: x.title, minutes: x.minutes, ...(x.tip ? { tip: x.tip } : {}) }));
+}
+
+export function defaultDeadline(weeks = 8): string {
+  const d = parseIso(isoDate());
+  d.setDate(d.getDate() + weeks * 7 - 1);
+  return isoDate(d);
+}

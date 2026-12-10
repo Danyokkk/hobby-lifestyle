@@ -1,0 +1,109 @@
+{
+ "title": "Integrations - TickTick",
+ "fonts": [
+  "AppestInter",
+  "PingFangSC-Regular",
+  "Arial"
+ ],
+ "h1": [],
+ "colors": [
+  "rgb(255, 255, 255)",
+  "rgb(71, 114, 250)"
+ ],
+ "scripts": [
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/polyfills-c67a75d1b6f99dc8.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/webpack-0fcbe10c95191b08.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/framework-560765ab0625ba27.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/main-c11c04736008e3b3.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/pages/_app-f2f2b06c5951fa7e.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/75fc9c18-16094ab146eff2f8.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/2852872c-fe35ba375b89b572.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/29107295-b133b9f0bd8c6f37.js"
+ ]
+}
+
+Features
+Download
+Pricing
+Resources
+Sign In
+Sign Up for Free
+Get more done by integrating your tools
+TickTick connects with daily apps you love to boost your productivity at work and life up to a new level.
+Stay connected to automate your TickTick experience with tools you use every day
+Zapier
+
+Automate workflows by connecting your web apps to save time for your busy schedule.
+
+Learn More
+More Functions
+Try
+IFTTT
+
+If This Then That - Your apps and devices work better together in a more connected world.
+
+Gmail
+
+Save time and do more with your inbox.
+
+Spark
+
+Conquer tasks coming to your Spark inbox
+
+Telegram
+
+Create tasks from Telegram messages.
+
+Shortcuts
+
+Create your personal shortcuts with a tap or by asking Siri to get more things done with apps in Apple.
+
+Outlook
+
+Stay on top of your most important emails.
+
+Slack
+
+Productive teamwork happens in Slack channels, no matter where you or the team are.
+
+Chatmind
+
+Chat-guided mind mapping powered by AI
+
+Can't find your beloved apps to integrate with TickTick?
+No worries, tell us your favorites and we'll invite them here.
+My Suggestion
+
+Products
+
+Get Started
+Download
+Pricing
+Education
+Gift Cards
+
+Support
+
+Help Center
+FAQ
+Contact Us
+
+Resources
+
+URL Scheme
+Referral Program
+Integrations
+
+About
+
+About Us
+Press
+
+Legal
+
+Terms
+Privacy
+License
+Security
+English
+© 2026 TickTick Team

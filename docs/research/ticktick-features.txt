@@ -1,0 +1,142 @@
+{
+ "title": "Features - TickTick",
+ "fonts": [
+  "AppestInter",
+  "Arial"
+ ],
+ "h1": [
+  {
+   "t": "Boost Your Productivity\nwith\nFeatures\nPomodoro",
+   "size": "96px",
+   "weight": "600"
+  }
+ ],
+ "colors": [],
+ "scripts": [
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/polyfills-c67a75d1b6f99dc8.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/webpack-0fcbe10c95191b08.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/framework-560765ab0625ba27.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/main-c11c04736008e3b3.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/pages/_app-f2f2b06c5951fa7e.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/75fc9c18-16094ab146eff2f8.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/2852872c-fe35ba375b89b572.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/5675-c2a7d802bb8a425c.js"
+ ]
+}
+
+Features
+Download
+Pricing
+Resources
+Sign In
+Sign Up for Free
+Boost Your Productivity
+with
+Features
+Pomodoro
+A perfect balance between powerful features and ease of use to keep you focused on your goals.
+Capture tasks quickly
+Adding tasks has never been easier
+Integrations
+Quickly add tasks by @我的滴答清单 on Weibo, using the plugin in your email, or right-clicking any text in your browser.
+Widgets
+After adding the widget to your phone's home screen, you can not only view your tasks but also quickly add new ones.
+Desktop Shortcut
+With a global shortcut, add tasks instantly, no matter what you're working on.
+Google Calendar
+Achieve integration with Google Calendar. Tasks can be added there as well, keeping your productivity flowing wherever you are.
+NLP
+Utilize NLP for task time setting. Just type in your information, and it will be identified instantly.
+Voice Input
+When typing isn't convenient, just add tasks with voice, and it will automatically convert to text.
+Effortless task management
+Handle your work and personal tasks
+List
+Manage tasks with lists to keep your plans organized.
+Filter
+Use smart filters to focus on what matters most.
+Tag
+Add tags to easily categorize and manage your tasks.
+Powerful reminder features
+Never miss any important tasks
+Notification
+Set reminders for any time. Choose multiple alert times and end-time notifications, and pin them to your lock screen (iOS only).
+Constant Reminder
+After enabling Constant Reminder, notifications will keep ringing until you complete the task.
+Email Reminder
+Besides app notifications, you can also get email reminders. Never miss any important ones.
+Repeat Reminder
+Set flexible recurring rules (weekly, monthly, yearly, or custom) so you never miss a deadline.
+Location Reminder
+Some tasks need specific locations. When there, TickTick will remind you. (iOS only).
+Daily Reminder
+Set a daily reminder to review your tasks and plan your day ahead.
+Schedule your day
+Visualize your schedule on the Calendar
+Yearly
+Monthly
+Weekly
+Agenda
+Multi-Day
+Multi-Week
+The Monthly View offers a clear overview of the entire month. Easily plan ahead and overview your schedule.
+Multiple view modes
+Find the best way to manage your tasks
+List
+In the list view, content is organized into three columns for a clear structure. The first column is for category lists, making task management easy. The second shows tasks and their schedules, while the third provides task details where you can add notes, images, and use Markdown for rich text formatting.
+Kanban
+In the kanban view, tasks are organized into columns based on your chosen grouping, making it easy to see different types at a glance. For example, with custom grouping, you can view what the product, design, development, and operations teams need to do today, along with progress details and statuses.
+Timeline
+The timeline view is a lighter project management tool compared to Gantt charts. Tasks are displayed according to their set durations, allowing you to see how long each task will take at a glance. You can also easily adjust task durations or start times by dragging, enabling flexible project scheduling and effortless plan optimization.
+Powerful productivity tools
+Manage your time more effectively
+Habit Tracker
+Detailed statistics and feedback help you develop good habits.
+Pomodoro
+Break down complex tasks using the Pomodoro, stay focused, and conquer procrastination.
+Eisenhower Matrix
+Focus on what matters most to maximize your productivity.
+Countdown
+Keep track of important dates and upcoming events, and make every moment worth remembering.
+Explore more features
+Keyboard ShortcutsUse shortcuts and command menus to navigate quickly.
+CollaborationShare lists with friends and colleagues, assign tasks, and improve collaboration.
+IntegrationSubscribe to calendars and integrate with other apps like Notion. Manage all matters in TickTick.
+StatisticsTrack tasks, focus duration, and habit logs to get a comprehensive view of your progress.
+ThemeChoose from 40+ themes to personalize your workspace.
+List BackgroundCustomize backgrounds for each list with multiple styles, making task management more colorful.
+Time ZonePlan your schedule by local time zone when traveling for business or leisure.
+
+Products
+
+Get Started
+Download
+Pricing
+Education
+Gift Cards
+
+Support
+
+Help Center
+FAQ
+Contact Us
+
+Resources
+
+URL Scheme
+Referral Program
+Integrations
+
+About
+
+About Us
+Press
+
+Legal
+
+Terms
+Privacy
+License
+Security
+English
+© 2026 TickTick Team

@@ -1,0 +1,25 @@
+{
+  "name": "hobby-lifestyle",
+  "private": true,
+  "description": "Hobby Lifestyle: an AI coach that turns any hobby goal into a plan, lessons and a calendar.",
+  "license": "MIT",
+  "packageManager": "pnpm@12.28.0",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "turbo run dev --filter=web",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "db:generate": "pnpm --filter @hobby/db generate",
+    "db:migrate": "pnpm --filter @hobby/db migrate",
+    "db:import-legacy": "pnpm --filter @hobby/db import-legacy"
+  },
+  "devDependencies": {
+    "prettier": "^3.6.2",
+    "turbo": "^2.11.14",
+    "typescript": "^5.9.3"
+  }
+}

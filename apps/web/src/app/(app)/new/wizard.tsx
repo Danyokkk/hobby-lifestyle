@@ -1,0 +1,441 @@
+"use client";
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { ArrowLeft, ArrowRight, Check, Plus, Sparkles, Wand2 } from "lucide-react";
+import { HOBBIES, LEVELS } from "@hobby/config";
+import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/primitives";
+import { VoiceButton } from "@/components/voice/voice-button";
+import { bigCelebration } from "@/lib/celebrate";
+import { addDays, cn, DAY_NAMES, isoDate } from "@/lib/utils";
+import { ease } from "@/lib/motion";
+
+type Slot = { day: number; start: string; end: string };
+const PARTS = [
+  { key: "morning", label: "Morning", start: "07:00", end: "09:00", emoji: "🌅" },
+  { key: "midday", label: "Midday", start: "12:00", end: "14:00", emoji: "☀️" },
+  { key: "evening", label: "Evening", start: "18:30", end: "21:00", emoji: "🌙" },
+] as const;
+
+type WeekView = {
+  week: number;
+  milestone: { title: string; detail: string };
+  sessions: { title: string; detail: string; steps: { title: string; minutes: number }[] }[];
+};
+
+const STEPS = ["Hobby", "Goal", "Level", "Time", "Plan"] as const;
+
+export function NewGoalWizard({ firstName, firstTime }: { firstName: string; firstTime: boolean }) {
+  const router = useRouter();
+  const [step, setStep] = React.useState(0);
+  const [dir, setDir] = React.useState(1);
+  const [hobby, setHobby] = React.useState("");
+  const [ownOpen, setOwnOpen] = React.useState(false);
+  const [own, setOwn] = React.useState("");
+  const [target, setTarget] = React.useState("");
+  const [level, setLevel] = React.useState("");
+  const [deadline, setDeadline] = React.useState("");
+  const [minutes, setMinutes] = React.useState<number | null>(null);
+  const [perWeek, setPerWeek] = React.useState<number | null>(null);
+  const [free, setFree] = React.useState<Set<string>>(new Set());
+
+  const chosenHobby = ownOpen ? own.trim() : hobby;
+  const canNext = [
+    chosenHobby.length > 0 && chosenHobby.length <= 32,
+    target.trim().length >= 3,
+    level !== "" && deadline > isoDate(),
+    minutes !== null && perWeek !== null,
+    true,
+  ][step];
+
+  const go = (n: number) => {
+    setDir(n > step ? 1 : -1);
+    setStep(n);
+  };
+
+  const slots: Slot[] = [...free].map((k) => {
+    const [d, part] = k.split(":");
+    const p = PARTS.find((x) => x.key === part)!;
+    return { day: Number(d), start: p.start, end: p.end };
+  });
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="mb-8">
+        <div className="eyebrow mb-2">{firstTime ? `Welcome${firstName ? `, ${firstName}` : ""}` : "New goal"}</div>
+        <h1 className="title">{["What do you want to learn?", "What is the goal?", "Where are you starting?", "When can you practise?", "Your plan"][step]}</h1>
+        <div className="mt-6 flex gap-2">
+          {STEPS.map((s, i) => (
+            <div key={s} className="h-1.5 flex-1 overflow-hidden rounded-full bg-wash">
+              <motion.div className="h-full bg-accent" initial={false} animate={{ width: i <= step ? "100%" : "0%" }} transition={{ duration: 0.4, ease }} />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <div className="relative min-h-[420px]">
+        <AnimatePresence mode="wait" custom={dir}>
+          <motion.div
+            key={step}
+            custom={dir}
+            initial={{ opacity: 0, x: dir * 40, filter: "blur(6px)" }}
+            animate={{ opacity: 1, x: 0, filter: "blur(0px)" }}
+            exit={{ opacity: 0, x: dir * -40, filter: "blur(6px)" }}
+            transition={{ duration: 0.32, ease }}
+          >
+            {step === 0 && (
+              <div>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+                  {HOBBIES.map((h, i) => {
+                    const active = !ownOpen && hobby === h.name;
+                    return (
+                      <motion.button
+                        key={h.name}
+                        type="button"
+                        initial={{ opacity: 0, y: 12 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: i * 0.03 }}
+                        whileHover={{ y: -3 }}
+                        whileTap={{ scale: 0.96 }}
+                        onClick={() => {
+                          setOwnOpen(false);
+                          setHobby(h.name);
+                        }}
+                        className={cn(
+                          "relative flex flex-col items-center gap-2 rounded-[20px] border p-4 transition-colors",
+                          active ? "border-ink bg-ink text-on-ink" : "border-line bg-surface hover:border-line-strong",
+                        )}
+                      >
+                        <motion.span className="text-[30px]" animate={active ? { rotate: [0, -12, 10, 0], scale: [1, 1.2, 1] } : {}} transition={{ duration: 0.5 }}>
+                          {h.emoji}
+                        </motion.span>
+                        <span className="text-[14px] font-medium">{h.name}</span>
+                      </motion.button>
+                    );
+                  })}
+                </div>
+                <div className="mt-4">
+                  {ownOpen ? (
+                    <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2">
+                      <Input autoFocus value={own} maxLength={32} onChange={(e) => setOwn(e.target.value)} placeholder="Name your hobby (e.g. any skill you want)" />
+                      <Button variant="ghost" onClick={() => setOwnOpen(false)}>
+                        Cancel
+                      </Button>
+                    </motion.div>
+                  ) : (
+                    <Button variant="outline" onClick={() => setOwnOpen(true)}>
+                      <Plus /> Your own hobby
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {step === 1 && (
+              <div>
+                <p className="mb-4 text-muted">
+                  Say it the way you would tell a friend. Your coach turns it into weekly milestones and lessons.
+                </p>
+                <div className="relative">
+                  <Textarea
+                    autoFocus
+                    value={target}
+                    onChange={(e) => setTarget(e.target.value)}
+                    maxLength={200}
+                    className="min-h-32 pr-16 text-[18px]"
+                    placeholder="Write your own goal"
+                  />
+                  <div className="absolute bottom-3 right-3">
+                    <VoiceButton size="lg" onInterim={(t) => setTarget(t)} onText={(t) => setTarget(t)} />
+                  </div>
+                </div>
+                <p className="mt-2 text-[13px] text-faint">Tip: press the mic and just talk.</p>
+              </div>
+            )}
+
+            {step === 2 && (
+              <div className="space-y-8">
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {LEVELS.map((l, i) => (
+                    <motion.button
+                      key={l}
+                      type="button"
+                      whileTap={{ scale: 0.98 }}
+                      onClick={() => setLevel(l)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-[20px] border p-4 text-left transition-colors",
+                        level === l ? "border-ink bg-ink text-on-ink" : "border-line hover:border-line-strong",
+                      )}
+                    >
+                      <span className="flex gap-0.5">
+                        {[0, 1, 2, 3].map((b) => (
+                          <span key={b} className={cn("w-1.5 rounded-full", b <= i ? (level === l ? "bg-accent" : "bg-ink") : "bg-line-strong")} style={{ height: 8 + b * 4 }} />
+                        ))}
+                      </span>
+                      <span className="font-medium">{l}</span>
+                    </motion.button>
+                  ))}
+                </div>
+                <div>
+                  <div className="mb-3 text-[15px] font-medium text-ink">By when?</div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      ["4 weeks", 27],
+                      ["8 weeks", 55],
+                      ["3 months", 89],
+                    ].map(([label, d]) => {
+                      const value = addDays(isoDate(), d as number);
+                      return (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => setDeadline(value)}
+                          className={cn(
+                            "h-10 rounded-full border px-4 text-[14px] transition",
+                            deadline === value ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink",
+                          )}
+                        >
+                          {label}
+                        </button>
+                      );
+                    })}
+                    <Input type="date" min={addDays(isoDate(), 1)} value={deadline} onChange={(e) => setDeadline(e.target.value)} className="h-10 w-auto" />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="space-y-8">
+                <div className="grid gap-6 sm:grid-cols-2">
+                  <div>
+                    <div className="mb-3 text-[15px] font-medium text-ink">Minutes per session</div>
+                    <div className="flex flex-wrap gap-2">
+                      {[15, 20, 30, 45, 60, 90].map((m) => (
+                        <button key={m} type="button" onClick={() => setMinutes(m)} className={cn("h-10 min-w-14 rounded-full border px-3 text-[14px] tabular transition", minutes === m ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink")}>
+                          {m}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  <div>
+                    <div className="mb-3 text-[15px] font-medium text-ink">Sessions per week</div>
+                    <div className="flex flex-wrap gap-2">
+                      {[1, 2, 3, 4, 5, 6, 7].map((n) => (
+                        <button key={n} type="button" onClick={() => setPerWeek(n)} className={cn("size-10 rounded-full border text-[14px] tabular transition", perWeek === n ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink")}>
+                          {n}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1 text-[15px] font-medium text-ink">When are you usually free?</div>
+                  <p className="mb-3 text-[13px] text-muted">Tap the times that work. Sessions go there, and into Google Calendar if it is connected.</p>
+                  <div className="overflow-x-auto">
+                    <div className="grid min-w-[560px] grid-cols-[90px_repeat(7,1fr)] gap-1.5">
+                      <div />
+                      {DAY_NAMES.map((d) => (
+                        <div key={d} className="pb-1 text-center text-[12px] font-medium text-muted">
+                          {d}
+                        </div>
+                      ))}
+                      {PARTS.map((p) => (
+                        <React.Fragment key={p.key}>
+                          <div className="flex items-center gap-1.5 text-[13px] text-body">
+                            <span>{p.emoji}</span>
+                            {p.label}
+                          </div>
+                          {DAY_NAMES.map((_, d) => {
+                            const k = `${d}:${p.key}`;
+                            const on = free.has(k);
+                            return (
+                              <motion.button
+                                key={k}
+                                type="button"
+                                whileTap={{ scale: 0.9 }}
+                                onClick={() =>
+                                  setFree((s) => {
+                                    const n = new Set(s);
+                                    if (n.has(k)) n.delete(k);
+                                    else n.add(k);
+                                    return n;
+                                  })
+                                }
+                                className={cn("h-11 rounded-xl border transition-colors", on ? "border-accent bg-accent" : "border-line bg-surface-2 hover:border-line-strong")}
+                                aria-label={`${DAY_NAMES[d]} ${p.label}`}
+                              >
+                                {on && <Check className="mx-auto size-4 text-white" />}
+                              </motion.button>
+                            );
+                          })}
+                        </React.Fragment>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {step === 4 && (
+              <Generate
+                payload={{ hobby: chosenHobby, target: target.trim(), level, deadline, minutes: minutes!, perWeek: perWeek!, freeSlots: slots }}
+                onDone={(goalId) => router.push(`/goals/${goalId}?new=1`)}
+              />
+            )}
+          </motion.div>
+        </AnimatePresence>
+      </div>
+
+      {step < 4 && (
+        <div className="mt-8 flex items-center justify-between border-t border-line pt-6">
+          <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
+            <ArrowLeft /> Back
+          </Button>
+          <Button variant={step === 3 ? "accent" : "primary"} size="lg" disabled={!canNext} onClick={() => go(step + 1)}>
+            {step === 3 ? (
+              <>
+                <Wand2 /> Build my plan
+              </>
+            ) : (
+              <>
+                Continue <ArrowRight />
+              </>
+            )}
+          </Button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Generate({
+  payload,
+  onDone,
+}: {
+  payload: { hobby: string; target: string; level: string; deadline: string; minutes: number; perWeek: number; freeSlots: Slot[] };
+  onDone: (goalId: string) => void;
+}) {
+  const [summary, setSummary] = React.useState("");
+  const [weeks, setWeeks] = React.useState<WeekView[]>([]);
+  const [status, setStatus] = React.useState("Reading your goal");
+  const [saved, setSaved] = React.useState<{ goalId: string; sessions: number; weeks: number; ms: number } | null>(null);
+  const [error, setError] = React.useState("");
+  const [fallback, setFallback] = React.useState(false);
+  const started = React.useRef(false);
+
+  React.useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    const ctrl = new AbortController();
+    (async () => {
+      try {
+        const res = await fetch("/api/plan", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({ ...payload, useAi: true }),
+          signal: ctrl.signal,
+        });
+        if (!res.ok || !res.body) {
+          const j = (await res.json().catch(() => ({}))) as { error?: string };
+          setError(j.error ?? "Could not build the plan.");
+          return;
+        }
+        const reader = res.body.getReader();
+        const dec = new TextDecoder();
+        let buf = "";
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buf += dec.decode(value, { stream: true });
+          let i: number;
+          while ((i = buf.indexOf("\n")) >= 0) {
+            const line = buf.slice(0, i);
+            buf = buf.slice(i + 1);
+            if (!line.trim()) continue;
+            const ev = JSON.parse(line) as { type: string; text?: string; week?: WeekView; message?: string; goalId?: string; sessions?: number; weeks?: number; ms?: number };
+            if (ev.type === "status") setStatus(ev.text ?? "");
+            if (ev.type === "summary") setSummary(ev.text ?? "");
+            if (ev.type === "week" && ev.week) {
+              setStatus(`Writing week ${ev.week.week}`);
+              setWeeks((w) => [...w, ev.week!]);
+            }
+            if (ev.type === "fallback") setFallback(true);
+            if (ev.type === "error") setError(ev.message ?? "Could not build the plan.");
+            if (ev.type === "saved" && ev.goalId) {
+              setSaved({ goalId: ev.goalId, sessions: ev.sessions ?? 0, weeks: ev.weeks ?? 0, ms: ev.ms ?? 0 });
+              bigCelebration();
+            }
+          }
+        }
+      } catch (e) {
+        if ((e as Error).name !== "AbortError") setError("The connection dropped. Try again.");
+      }
+    })();
+    return () => ctrl.abort();
+  }, [payload]);
+
+  return (
+    <div>
+      <div className="flex items-center gap-4 rounded-[24px] border border-line bg-surface p-5">
+        <motion.div
+          className="orb relative grid size-14 shrink-0 place-items-center rounded-full"
+          animate={saved ? { scale: [1, 1.15, 1] } : { scale: [1, 1.06, 1], rotate: [0, 8, -8, 0] }}
+          transition={{ duration: saved ? 0.5 : 2.2, repeat: saved ? 0 : Infinity }}
+        >
+          {saved ? <Check className="size-6 text-white" /> : <Sparkles className="size-6 text-white" />}
+        </motion.div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[17px] font-semibold text-ink">
+            {saved ? `Your plan is ready: ${saved.sessions} sessions over ${saved.weeks} weeks` : error ? "Something went wrong" : `${status}…`}
+          </div>
+          <div className="text-[14px] text-muted">
+            {saved
+              ? `Built in ${(saved.ms / 1000).toFixed(1)} s${fallback ? " (from the built-in coach)" : " by your AI coach"}. Every session has a time, steps and tutorials.`
+              : error || `${payload.target} · ${payload.perWeek}× ${payload.minutes} min a week`}
+          </div>
+        </div>
+        {saved && (
+          <Button variant="accent" onClick={() => onDone(saved.goalId)}>
+            Open my plan <ArrowRight />
+          </Button>
+        )}
+      </div>
+
+      {summary && (
+        <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-5 text-[16px] leading-relaxed text-body">
+          {summary}
+        </motion.p>
+      )}
+
+      <div className="mt-5 grid gap-3">
+        <AnimatePresence>
+          {weeks.map((w) => (
+            <motion.div
+              key={w.week}
+              initial={{ opacity: 0, y: 16, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{ duration: 0.4, ease }}
+              className="card flex gap-4 p-4"
+            >
+              <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-wash text-[13px] font-bold text-accent-deep">W{w.week}</div>
+              <div className="min-w-0">
+                <div className="font-semibold text-ink">{w.milestone.title}</div>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {w.sessions.map((s, i) => (
+                    <span key={i} className="rounded-full bg-wash px-2.5 py-0.5 text-[12px] text-body">
+                      {s.title}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+        {!saved && !error &&
+          Array.from({ length: Math.max(0, 2 - weeks.length) }).map((_, i) => <div key={i} className="skeleton h-[76px]" />)}
+      </div>
+    </div>
+  );
+}

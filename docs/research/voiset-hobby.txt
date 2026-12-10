@@ -1,0 +1,231 @@
+{
+ "title": "Hobby Tracker That Finds Time for What You Love | Voiset",
+ "fonts": [
+  "Arial",
+  "Poppins",
+  "Unbounded"
+ ],
+ "h1": [
+  {
+   "t": "The hobby tracker that finds time for what you love",
+   "size": "42px",
+   "weight": "400"
+  }
+ ],
+ "colors": [
+  "rgb(245, 245, 245)",
+  "rgba(26, 42, 57, 0)",
+  "rgb(255, 255, 255)",
+  "rgb(119, 139, 238)"
+ ],
+ "scripts": [
+  "https://policy.app.cookieinformation.com/uc.js?language=EN&gcmEnabledByConsentLibrary=false",
+  "https://www.googletagmanager.com/gtag/js?id=G-E9T7LDF9G5&gtg_health=1",
+  "https://bzrcdn.openai.com/sdk/oaiq.min.js",
+  "https://connect.facebook.net/signals/config/374643455618126?v=2.9.445&r=stable&domain=www.voiset.io&hme=cbe7cb90d14413a5ea42d5ead2d4fe3200a23595a0c28682455313c8c8b9fe96&ex_mb=________________________________4AAAgAAAOQAAGAIAAHAAAAAAAAeAAoABBIA",
+  "https://connect.facebook.net/en_US/fbevents.js",
+  "https://ajax.googleapis.com/ajax/libs/webfont/1.6.26/webfont.js",
+  "https://cdn.intellimize.co/snippet/117282655.js",
+  "https://static.hotjar.com/c/hotjar-5206048.js?sv=6"
+ ]
+}
+
+Features
+Personal
+Business
+Prices
+Get started
+Login
+The hobby tracker that finds time for what you love
+
+“Starting Monday” never comes, because work, study, or family eat that Monday first. Say your goal out loud: Voiset records it, finds a free slot in the same calendar as your work and family, and reminds you when it’s time.
+
+With Voiset, there is time for everything in your day:
+
+Flexible planning and time management are no longer an effort: Voiset helps you manage everything and enjoy every day.
+
+For hobbies
+
+If you keep skipping your hobby because you forget about it or can't find the time, Voiset fixes that.
+
+For your personal life
+
+As an AI personal planner, Voiset arranges a personalized daily schedule that fits your needs across work, rest, and the hobbies you love.
+
+For spontaneity
+
+Effective time management is not about strict limits that make you feel stressed. Proper time optimization leaves room for spontaneity. Caught an idea on the go? Capture it with AI smart notes and Voiset turns it into a plan.
+
+For planning
+
+Automatic day planning in Voiset helps you spend less time building an efficient schedule. Voiset finds the best time for your activities and sends reminders for each event, even across a shared family calendar and planner.
+
+Running and Fitness
+
+Turn your passion for running and fitness into a well-organized, stress-free experience with Voiset. Voiset’s smart scheduling helps you find the best times for your workouts, ensuring they fit seamlessly into your daily routine. Plus, with personalized reminders, you'll never miss a run or gym session again.
+
+3 easy steps for organizing sports hobbies
+
+Build healthy routines without stress or overthinking. Voiset helps you stay consistent, organized, and inspired.
+
+Set a goal
+
+For example, 15 minutes of jogging every morning.
+
+Add this task to your schedule
+
+You can prioritize it as high, medium, or low.
+
+Scheduling and reminders
+
+Voiset plans every day with your morning run in mind. It reminds you, motivates you, and keeps you on track.
+
+Cooking
+
+Elevate your culinary skills and enjoy your cooking hobby with the help of Voiset. Easily create grocery lists and save your favorite recipes using voice commands, so you never lose track of ingredients or ideas. Whether experimenting with new recipes or preparing your favorite dishes, Voiset helps you stay organized and efficient in the kitchen, making your cooking experience more enjoyable and stress-free.
+
+Stay consistent with your cooking goals without daily stress
+
+Turn meal planning into a simple habit. Voiset helps you set your goals, plan your week, and gently reminds you to cook, shop, and enjoy your meals on time.
+
+Make a meal plan with your goals in mind
+
+Determine start times for cooking and eating, and make a grocery list for the week
+
+Add your preferences to the app
+
+Decide how often you want to restock groceries and what times you prefer to cook.
+
+Trust Voiset
+
+It reminds you when to shop, cook, and eat.
+
+Build habits, not just hobbies
+
+Consistency is the key to progress, whether you’re learning guitar, going to the gym, or reading every day. Set recurring tasks in Voiset to stay on track with your passions. Your AI assistant will remind, prioritize, and keep your hobby routine alive without the mental load.
+
+Reading
+
+Use voice commands to quickly add book titles to your reading list and set reminders for dedicated reading time, ensuring you never miss a moment to relax with a good book. Voiset can also help you track your reading progress, set reading goals, and organize your thoughts or reviews through smart notes. Whether exploring new genres or revisiting your favorite classics, Voiset keeps your reading experience organized and enjoyable, so you can immerse yourself fully in the world of books.
+
+Build a steady reading habit, one chapter at a time
+
+Choose your reading goal, set a comfortable pace, and let Voiset remind you when it’s time to read. No pressure, just gentle support to help you finish more books and enjoy the process.
+
+Set your goal
+
+For example, develop a daily reading habit and read 20 books in a year.
+
+Add a task to the schedule
+
+Think about how much time you are willing to devote to reading. Then, add a challenge to read for a certain amount of time each day.
+
+Track your progress
+
+If you see that you only read one book in a month, you can increase your reading time. If you're ahead of schedule, even better.
+
+Music Practice and Learning
+
+Easily schedule practice sessions, voice-record new song ideas, or set reminders for upcoming lessons. Voiset helps you organize your music goals, track your progress, and keep notes on techniques or tips, all in one place. Let Voiset support your musical journey, helping you grow as a musician while keeping your practice routine efficient and enjoyable.
+
+Stay consistent with music practice and see real progress
+
+Set up your practice sessions for instruments, vocals, or theory. Voiset will organize your routine, send reminders, and help you build the discipline to master new skills day by day.
+
+Set a practice goal
+
+For example, 7 hours per week, 1 hour daily.
+
+Keep track of your practice
+
+Determine if you are satisfied with your progress. If not, add practice time to your schedule.
+
+Get reminders
+
+Practice becomes a fixed part of your week, and the rest of your free time is planned around it.
+
+Writing, journaling, and blogging
+
+Turn your thoughts into words effortlessly with Voiset. Whether you're journaling daily reflections, brainstorming ideas for your next blog post, or writing a novel, Voiset helps you capture inspiration as it strikes. Use voice input to quickly jot down ideas, create reminders for writing sessions, and organize your notes. Voiset’s smart features allow you to schedule dedicated writing time and track your progress, ensuring consistency and productivity.
+
+Build a writing habit and keep your thoughts organized
+
+Whether you’re journaling or running a blog, Voiset helps you stay consistent. Set writing goals, get gentle reminders, and keep your notes, drafts, and ideas structured in one place.
+
+Set goals
+
+Maybe you want to blog every day? Or write one post a week?
+
+Add a task to your schedule
+
+If it's hard to fit writing into your schedule, trust Voiset. It will analyze your workload and find the best time to create.
+
+Motivate yourself with notifications
+
+Voiset will send you reminders and help you develop a writing habit.
+
+Painting
+
+Whether you're a professional artist or just love painting as a hobby, Voiset helps you manage your time and inspiration efficiently. Use Voiset to set aside time slots for painting sessions, track your progress on projects, and keep notes of new ideas or techniques you want to try. Capture inspiration on the go with voice memos and turn them into organized tasks or reminders.
+
+Explore Voiset Today
+Stay inspired and make time for your art
+
+Turn painting into a regular part of your week with flexible planning. Schedule creative sessions, track your progress, and collect ideas or reference images, all in one organized space.
+
+Define the goals
+
+Do you want to paint every day, or just a couple of times a month?
+
+Add sessions to your schedule
+
+Voiset will find the best time in your schedule to be creative.
+
+Celebrate your progress
+
+You'll be able to track your progress and see your skills improve week by week.
+
+Want to make time for your hobbies even in your busiest schedule?
+
+Voiset is one of the best habit tracker apps that knows the secret to productivity. Not only are your professional activities important to it, but also your hobbies. It is objective and focused on making your life better and you happier. And you are just one click away from allowing yourself to balance all areas of your life. Do it today!
+
+Get started - it's free
+Features
+AI scheduling
+Voice assistant
+AI notes
+AI task manager
+Voiset MCP
+ChatGPT plugin
+Booking
+Personal
+Hobby tracking
+For students
+ADHD friendly planner
+Calendar and planner for family
+AI personal planner
+Business
+Accounting agencies
+For hospitality owners
+For repair and installation firms
+For real estate agents
+For small businesses
+For self-employed
+For freelancers
+Resources
+Blog
+Our mission
+Voiset Creator Program
+Affiliate programme
+Help Center
+Contact us
+Compare Voiset
+Motion Alternatives
+Todoist Alternatives
+Akiflow Alternatives
+Feel free to contact us  
+contact@voiset.io
+Copyright © 2026. Union Smart Technology. All Rights Reserved.
+Terms of use
+Privacy Policy
+Powered by Union Smart Technology

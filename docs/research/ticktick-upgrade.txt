@@ -1,0 +1,212 @@
+{
+ "title": "Upgrade - TickTick",
+ "fonts": [
+  "AppestInter",
+  "Arial"
+ ],
+ "h1": [
+  {
+   "t": "Smarter Tools, Better Productivity",
+   "size": "46px",
+   "weight": "700"
+  }
+ ],
+ "colors": [
+  "rgba(25, 25, 25, 0.04)",
+  "rgb(255, 119, 46)",
+  "rgb(255, 142, 10)"
+ ],
+ "scripts": [
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/polyfills-c67a75d1b6f99dc8.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/webpack-0fcbe10c95191b08.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/framework-560765ab0625ba27.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/main-c11c04736008e3b3.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/pages/_app-f2f2b06c5951fa7e.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/75fc9c18-16094ab146eff2f8.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/2852872c-fe35ba375b89b572.js",
+  "https://d107mjio2rjf74.cloudfront.net/sites/_next/static/chunks/29107295-b133b9f0bd8c6f37.js"
+ ]
+}
+
+Features
+Download
+Pricing
+Resources
+Sign In
+Sign Up for Free
+Smarter Tools, Better Productivity
+All in TickTick Premium
+All Platforms
+Multiple Calendar Views
+Enjoy 10x Capacity
+Free
+
+Easily manage your daily life
+
+US$0
+Get Started
+
+Includes:
+
+9 Lists, 99 Tasks per list
+List & Kanban Views
+NLP
+Task Reminders
+Cross-Platform Sync
+Premium
+
+Maximize your productivity
+
+US$49.99
+/Year
+Upgrade Now
+
+All basic features, plus:
+
+299 Lists, 999 Tasks per list
+Multiple Calendar Views
+Task Duration
+Email Reminder
+AI Features
+Themes
+And more
+Choose Plan for You
+Compare All Features
+Free
+
+Easily manage your daily life
+
+US$0
+Get Started
+Premium
+
+Maximize your productivity
+
+US$49.99
+/Year
+Upgrade Now
+Essentials
+List Count
+9
+299
+Task & Note Count
+99 per list
+999 per list
+Attachment Count
+1 per day
+199 per day
+Checklist Item Count
+19 per task
+199 per task
+Task Reminders
+2
+5
+Member Count
+2
+29
+Habit Count
+5
+299
+Countdown Count
+5
+299
+Task
+Priority
+Tag
+Subtask
+Recurring Task
+Comment
+Template
+Duration
+Constant Reminder
+Checklist Item Reminder
+List/Task Activities
+Filter
+AI Features
+MCP Servers
+AI Assistant
+AI Voice Capture
+Recording Summary
+Features
+Calendar View
+Timeline View
+Integrations
+Eisenhower Matrix
+Basic
+Unlimited
+Widgets
+Basic
+Unlimited
+Themes
+Basic
+Unlimited
+Statistics
+Basic
+Unlimited
+And more
+FAQs
+How do I request a refund?
+
+If you purchased Premium via Google Play, PayPal, or Stripe, you can request a refund within 14 days of purchase. Refunds are unavailable after 14 days. Learn more
+
+
+
+
+If you purchased Premium via the Apple App Store, please contact Apple Support to request a refund directly. Learn more
+
+How do I cancel my subscription?
+
+If you subscribed via Google Play, Stripe, or PayPal, you can cancel your subscription on the TickTick web app.
+
+
+
+
+If you subscribed via the Apple App Store, you can manage or cancel your subscription directly through your Apple account settings. Learn more
+
+Will my data be lost after Premium expires?
+
+Your data security is our top priority. After your Premium subscription expires, all your data will be fully retained. You can continue using TickTick as a free user, though Premium features will no longer be available.
+
+Still have questions?
+
+Please visit our Help Center at https://help.ticktick.com or contact us at support@ticktick.com.
+
+Get TickTick Premium
+Unlock All Premium Features
+Upgrade Now
+
+Annual plan for US$49.99 (less than US$4.17/month)
+
+Products
+
+Get Started
+Download
+Pricing
+Education
+Gift Cards
+
+Support
+
+Help Center
+FAQ
+Contact Us
+
+Resources
+
+URL Scheme
+Referral Program
+Integrations
+
+About
+
+About Us
+Press
+
+Legal
+
+Terms
+Privacy
+License
+Security
+English
+© 2026 TickTick Team

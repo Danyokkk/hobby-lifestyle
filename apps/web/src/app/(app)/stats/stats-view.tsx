@@ -1,0 +1,136 @@
+"use client";
+import * as React from "react";
+import { motion } from "motion/react";
+import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import type { stats } from "@/server/data";
+import { PageHeader } from "@/components/shell/shell";
+import { Ring } from "@/components/ui/primitives";
+import { FlameIcon } from "@/components/ui/animated-icon";
+import { addDays, isoDate, minutesLabel, parseIso } from "@/lib/utils";
+
+type S = Awaited<ReturnType<typeof stats>>;
+
+function Counter({ to, suffix = "" }: { to: number; suffix?: string }) {
+  const [v, setV] = React.useState(0);
+  React.useEffect(() => {
+    let raf = 0;
+    const start = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / 900);
+      setV(Math.round(to * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [to]);
+  return (
+    <span className="tabular">
+      {v}
+      {suffix}
+    </span>
+  );
+}
+
+export function StatsView({ s }: { s: S }) {
+  const today = isoDate();
+  const days = new Set(s.days);
+  const cells = Array.from({ length: 20 * 7 }, (_, k) => addDays(today, -(20 * 7 - 1 - k)));
+  const chart = s.weeks.map((w) => ({ label: parseIso(w.week).toLocaleDateString(undefined, { day: "numeric", month: "short" }), minutes: w.minutes }));
+  const totalByHobby = s.byHobby.reduce((a, b) => a + b.minutes, 0) || 1;
+
+  return (
+    <div>
+      <PageHeader eyebrow="Stats" title="Your progress" subtitle="Every minute you practise, counted." />
+      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {[
+          { k: "Practised", v: <Counter to={Math.round(s.totalMinutes / 60)} suffix=" h" />, sub: minutesLabel(s.totalMinutes) },
+          { k: "Sessions done", v: <Counter to={s.sessionsDone} />, sub: `${Math.round(s.completion * 100)}% of planned` },
+          { k: "Current streak", v: <span className="flex items-center gap-2"><FlameIcon lit={s.streak.today} size={30} /><Counter to={s.streak.current} /></span>, sub: `Best ${s.streak.best} days` },
+          { k: "Total XP", v: <Counter to={s.xp} />, sub: `Level ${s.level.level}` },
+        ].map((c, i) => (
+          <motion.div key={c.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className="card p-5">
+            <div className="text-[13px] text-muted">{c.k}</div>
+            <div className="mt-2 text-[38px] font-bold leading-none tracking-[-0.04em] text-ink">{c.v}</div>
+            <div className="mt-2 text-[13px] text-faint">{c.sub}</div>
+          </motion.div>
+        ))}
+      </div>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="card p-5">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="text-[17px] font-semibold">Minutes per week</h2>
+            <span className="text-[13px] text-faint">last 12 weeks</span>
+          </div>
+          <div className="h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={chart} margin={{ left: -18, right: 0, top: 6, bottom: 0 }}>
+                <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--faint)", fontSize: 11 }} />
+                <YAxis tickLine={false} axisLine={false} tick={{ fill: "var(--faint)", fontSize: 11 }} />
+                <Tooltip cursor={{ fill: "var(--wash)" }} contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 14, fontSize: 13 }} labelStyle={{ color: "var(--ink)" }} formatter={(v) => [`${v} min`, "Practised"]} />
+                <Bar dataKey="minutes" fill="var(--accent)" radius={[8, 8, 3, 3]} animationDuration={900} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div className="card p-5">
+          <h2 className="mb-4 text-[17px] font-semibold">By hobby</h2>
+          <div className="flex items-center gap-5">
+            <Ring value={s.completion} size={110} stroke={10}>
+              <div className="text-center">
+                <div className="text-[24px] font-bold text-ink">{Math.round(s.completion * 100)}%</div>
+                <div className="text-[11px] text-faint">done</div>
+              </div>
+            </Ring>
+            <div className="min-w-0 flex-1 space-y-3">
+              {s.byHobby.length ? (
+                s.byHobby.map((h) => (
+                  <div key={h.hobby}>
+                    <div className="flex justify-between text-[13px]">
+                      <span className="font-medium text-ink">{h.hobby}</span>
+                      <span className="text-muted">{minutesLabel(h.minutes)}</span>
+                    </div>
+                    <div className="mt-1 h-2 overflow-hidden rounded-full bg-wash">
+                      <motion.div className="h-full rounded-full" style={{ background: h.color }} initial={{ width: 0 }} animate={{ width: `${(h.minutes / totalByHobby) * 100}%` }} transition={{ duration: 1 }} />
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="text-[14px] text-muted">Finish a session to see it here.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="card p-5">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="text-[17px] font-semibold">Practice heatmap</h2>
+            <span className="text-[13px] text-faint">20 weeks</span>
+          </div>
+          <div className="grid grid-flow-col grid-rows-7 gap-1 overflow-x-auto no-scrollbar">
+            {cells.map((d, k) => (
+              <motion.span key={d} title={d} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: k * 0.003 }} className="size-[14px] rounded-[4px]" style={{ background: days.has(d) ? "var(--accent)" : "var(--wash)" }} />
+            ))}
+          </div>
+        </div>
+        <div className="card p-5">
+          <h2 className="mb-3 text-[17px] font-semibold">Recent XP</h2>
+          <div className="space-y-2">
+            {s.recentXp.map((x) => (
+              <div key={x.id} className="flex items-center justify-between gap-3 text-[14px]">
+                <span className="truncate text-body">{x.label || x.kind}</span>
+                <span className={x.points >= 0 ? "font-semibold text-accent-deep" : "text-faint"}>
+                  {x.points >= 0 ? "+" : ""}
+                  {x.points}
+                </span>
+              </div>
+            ))}
+            {!s.recentXp.length && <p className="text-[14px] text-muted">No XP yet.</p>}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

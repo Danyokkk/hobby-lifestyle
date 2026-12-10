@@ -1,0 +1,73 @@
+import { z } from "zod";
+import { currentUser } from "@/lib/session";
+import { aiDraft, builtinDraft, weeksBetween, type GoalInput } from "@/server/planner";
+import { saveDraftAsGoal } from "@/server/data";
+import { isoDate } from "@/lib/utils";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 300;
+
+const body = z.object({
+  hobby: z.string().trim().min(1).max(40),
+  target: z.string().trim().min(3).max(200),
+  level: z.string().trim().min(1).max(40),
+  deadline: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  minutes: z.number().int().min(10).max(180),
+  perWeek: z.number().int().min(1).max(7),
+  freeSlots: z
+    .array(z.object({ day: z.number().int().min(0).max(6), start: z.string(), end: z.string() }))
+    .max(30)
+    .default([]),
+  useAi: z.boolean().default(true),
+});
+
+/**
+ * Builds a plan and streams it to the browser as JSON lines while it is being written:
+ * {"type":"status"|"summary"|"week"|"fallback"|"saved"|"error", ...}
+ */
+export async function POST(req: Request) {
+  const u = await currentUser();
+  if (!u) return Response.json({ error: "Sign in first." }, { status: 401 });
+  const parsed = body.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) return Response.json({ error: "Some answers are missing." }, { status: 400 });
+  const input: GoalInput = { ...parsed.data, startDate: isoDate() };
+  if (input.deadline <= input.startDate!) return Response.json({ error: "Pick a deadline after today." }, { status: 400 });
+  const weeks = weeksBetween(input.startDate!, input.deadline);
+
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = (obj: unknown) => controller.enqueue(encoder.encode(JSON.stringify(obj) + "\n"));
+      const started = Date.now();
+      try {
+        let draft;
+        let source: "ai" | "builtin" = "ai";
+        if (parsed.data.useAi) {
+          const gen = aiDraft(input, weeks, req.signal);
+          for (;;) {
+            const next = await gen.next();
+            if (next.done) {
+              draft = next.value;
+              break;
+            }
+            if (next.value.type === "fallback") source = "builtin";
+            send(next.value);
+          }
+        } else {
+          draft = builtinDraft(input, weeks);
+          source = "builtin";
+          for (const w of draft.weeks) send({ type: "week", week: w });
+        }
+        const saved = await saveDraftAsGoal(u.id, input, draft, source);
+        send({ type: "saved", ...saved, source, ms: Date.now() - started });
+      } catch (err) {
+        send({ type: "error", message: err instanceof Error ? err.message : "Could not build the plan." });
+      } finally {
+        controller.close();
+      }
+    },
+  });
+  return new Response(stream, {
+    headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
+  });
+}

@@ -1,0 +1,159 @@
+import "server-only";
+import { env } from "@hobby/config/env";
+import { getSetting } from "../settings";
+
+/**
+ * A small, dependency-free client for the OpenAI Responses API with streaming.
+ * Any OpenAI-compatible gateway works through OPENAI_BASE_URL (or the admin's provider setting),
+ * which is how other models (Claude, Gemini via a gateway) can power the assistant.
+ */
+
+export type InputItem =
+  | { role: "user" | "assistant" | "system" | "developer"; content: string }
+  | { type: "function_call"; call_id: string; name: string; arguments: string }
+  | { type: "function_call_output"; call_id: string; output: string };
+
+export type ToolDef = {
+  type: "function";
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+  strict?: boolean;
+};
+
+export type FunctionCall = { call_id: string; name: string; arguments: string };
+
+export type StreamEvent =
+  | { type: "delta"; text: string }
+  | { type: "call"; call: FunctionCall }
+  | { type: "done"; id: string; usage?: { input_tokens?: number; output_tokens?: number } };
+
+export class AIError extends Error {}
+
+export async function aiSettings() {
+  const e = env();
+  const [model, assistantEffort, plannerEffort, baseUrl] = await Promise.all([
+    getSetting<string>("ai.model", e.MODEL),
+    getSetting<string>("ai.assistantEffort", e.ASSISTANT_REASONING_EFFORT),
+    getSetting<string>("ai.plannerEffort", e.PLANNER_REASONING_EFFORT),
+    getSetting<string>("ai.baseUrl", e.OPENAI_BASE_URL),
+  ]);
+  return {
+    model,
+    assistantEffort,
+    plannerEffort,
+    baseUrl: (baseUrl || "https://api.openai.com/v1").replace(/\/$/, ""),
+    key: e.OPENAI_API_KEY,
+  };
+}
+
+export async function* streamResponse(opts: {
+  instructions: string;
+  input: InputItem[] | string;
+  tools?: ToolDef[];
+  effort?: string;
+  maxOutputTokens?: number;
+  signal?: AbortSignal;
+}): AsyncGenerator<StreamEvent> {
+  const s = await aiSettings();
+  if (!s.key) throw new AIError("The AI is not configured (OPENAI_API_KEY is empty).");
+  const body: Record<string, unknown> = {
+    model: s.model,
+    instructions: opts.instructions,
+    input: opts.input,
+    stream: true,
+    store: false,
+  };
+  if (opts.tools?.length) body.tools = opts.tools;
+  if (opts.effort) body.reasoning = { effort: opts.effort };
+  if (opts.maxOutputTokens) body.max_output_tokens = opts.maxOutputTokens;
+
+  const res = await fetch(`${s.baseUrl}/responses`, {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${s.key}` },
+    body: JSON.stringify(body),
+    signal: opts.signal,
+  });
+  if (!res.ok || !res.body) {
+    const text = await res.text().catch(() => "");
+    let message = `The AI service answered ${res.status}.`;
+    try {
+      message = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? message;
+    } catch {
+      /* not JSON */
+    }
+    throw new AIError(res.status === 429 ? "The AI service is busy right now; try again in a moment." : message);
+  }
+
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let idx: number;
+    while ((idx = buffer.indexOf("\n\n")) >= 0) {
+      const chunk = buffer.slice(0, idx);
+      buffer = buffer.slice(idx + 2);
+      const data = chunk
+        .split("\n")
+        .filter((l) => l.startsWith("data:"))
+        .map((l) => l.slice(5).trim())
+        .join("");
+      if (!data || data === "[DONE]") continue;
+      let event: Record<string, unknown>;
+      try {
+        event = JSON.parse(data) as Record<string, unknown>;
+      } catch {
+        continue;
+      }
+      const type = event.type as string;
+      if (type === "response.output_text.delta") {
+        yield { type: "delta", text: String(event.delta ?? "") };
+      } else if (type === "response.output_item.done") {
+        const item = event.item as Record<string, unknown> | undefined;
+        if (item?.type === "function_call") {
+          yield {
+            type: "call",
+            call: {
+              call_id: String(item.call_id),
+              name: String(item.name),
+              arguments: String(item.arguments ?? "{}"),
+            },
+          };
+        }
+      } else if (type === "response.completed") {
+        const r = event.response as { id: string; usage?: { input_tokens?: number; output_tokens?: number } };
+        yield { type: "done", id: r.id, usage: r.usage };
+      } else if (type === "response.failed" || type === "error") {
+        const err = (event.response as { error?: { message?: string } } | undefined)?.error?.message;
+        throw new AIError(err || String((event as { message?: string }).message || "The AI could not answer."));
+      }
+    }
+  }
+}
+
+/** Convenience: the whole text of one non-tool answer. */
+export async function completeText(opts: Parameters<typeof streamResponse>[0]): Promise<string> {
+  let text = "";
+  for await (const e of streamResponse(opts)) if (e.type === "delta") text += e.text;
+  return text;
+}
+
+/** Speech to text (voice notes, dictation fallback when the browser has no speech recognition). */
+export async function transcribe(audio: Blob, filename = "speech.webm"): Promise<string> {
+  const s = await aiSettings();
+  if (!s.key) throw new AIError("The AI is not configured.");
+  const form = new FormData();
+  form.append("file", audio, filename);
+  form.append("model", env().TRANSCRIBE_MODEL);
+  const res = await fetch(`${s.baseUrl}/audio/transcriptions`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${s.key}` },
+    body: form,
+  });
+  if (!res.ok) throw new AIError(`Transcription failed (${res.status}).`);
+  const json = (await res.json()) as { text?: string };
+  return json.text ?? "";
+}

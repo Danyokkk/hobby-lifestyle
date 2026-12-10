@@ -1,0 +1,228 @@
+"use client";
+import * as React from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { motion } from "motion/react";
+import { toast } from "sonner";
+import { Archive, CalendarDays, Check, Flag, Play, Trash2 } from "lucide-react";
+import type { goalDetail, SessionWithGoal } from "@/server/data";
+import { archiveGoalAction, deleteGoalAction, moveSkillAction } from "@/app/actions";
+import { PageHeader } from "@/components/shell/shell";
+import { Button } from "@/components/ui/button";
+import { Badge, Segmented } from "@/components/ui/primitives";
+import { SessionSheet, formatDay } from "@/components/app/session-sheet";
+import { bigCelebration } from "@/lib/celebrate";
+import { cn, daysBetween, isoDate } from "@/lib/utils";
+
+type Detail = NonNullable<Awaited<ReturnType<typeof goalDetail>>>;
+const STAGES = [
+  { key: "todo", label: "To learn", emoji: "📚" },
+  { key: "practicing", label: "Practising", emoji: "🔁" },
+  { key: "mastered", label: "Mastered", emoji: "🏆" },
+] as const;
+
+export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) {
+  const router = useRouter();
+  const { goal, milestones, sessions } = detail;
+  const [tab, setTab] = React.useState<"plan" | "skills" | "sessions">("plan");
+  const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
+  const [skills, setSkills] = React.useState(detail.skills);
+  const [confirm, setConfirm] = React.useState(false);
+  React.useEffect(() => setSkills(detail.skills), [detail.skills]);
+  React.useEffect(() => {
+    if (fresh) {
+      bigCelebration();
+      router.replace(`/goals/${goal.id}`, { scroll: false });
+    }
+  }, [fresh, goal.id, router]);
+
+  const today = isoDate();
+  const done = sessions.filter((s) => s.status === "done").length;
+  const pct = sessions.length ? done / sessions.length : 0;
+  const g = { hobby: goal.hobby, emoji: goal.emoji, color: goal.color, status: goal.status };
+  const currentWeek = Math.max(1, Math.min(goal.weeks, Math.floor(daysBetween(goal.startDate, today) / 7) + 1));
+
+  return (
+    <div>
+      <PageHeader
+        eyebrow={`${goal.emoji} ${goal.hobby} · ${goal.level}`}
+        title={goal.target}
+        subtitle={goal.summary}
+        actions={
+          <>
+            <Button variant="outline" onClick={() => router.push(`/calendar?view=month&date=${today}`)}>
+              <CalendarDays /> Calendar
+            </Button>
+            {confirm ? (
+              <>
+                <Button variant="danger" onClick={async () => { await deleteGoalAction(goal.id); toast("Goal deleted"); router.push("/goals"); }}>
+                  Delete for good
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirm(false)}>Keep</Button>
+              </>
+            ) : (
+              <>
+                <Button variant="ghost" onClick={async () => { await archiveGoalAction(goal.id); toast("Goal archived"); router.push("/goals"); }}>
+                  <Archive /> Archive
+                </Button>
+                <Button variant="ghost" onClick={() => setConfirm(true)}>
+                  <Trash2 /> Delete
+                </Button>
+              </>
+            )}
+          </>
+        }
+      />
+
+      <div className="mb-6 grid gap-4 sm:grid-cols-4">
+        {[
+          ["Progress", `${Math.round(pct * 100)}%`],
+          ["Sessions done", `${done} / ${sessions.length}`],
+          ["Week", `${currentWeek} of ${goal.weeks}`],
+          ["Deadline", formatDay(goal.deadline).split(",").slice(-1)[0]?.trim() ?? goal.deadline],
+        ].map(([k, v], i) => (
+          <motion.div key={k} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="card p-4">
+            <div className="text-[12px] text-faint">{k}</div>
+            <div className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-ink tabular">{v}</div>
+          </motion.div>
+        ))}
+      </div>
+
+      <Segmented
+        className="mb-6"
+        value={tab}
+        onChange={setTab}
+        layoutId="goal-tab"
+        options={[
+          { value: "plan", label: "Milestones" },
+          { value: "skills", label: "Skill board" },
+          { value: "sessions", label: "Sessions" },
+        ]}
+      />
+
+      {tab === "plan" && (
+        <div className="relative pl-8">
+          <div className="absolute bottom-3 left-[13px] top-3 w-0.5 bg-line" />
+          <motion.div className="absolute left-[13px] top-3 w-0.5 origin-top" style={{ background: goal.color }} initial={{ height: 0 }} animate={{ height: `${(milestones.filter((m) => m.done).length / Math.max(1, milestones.length)) * 100}%` }} transition={{ duration: 1.2 }} />
+          <div className="space-y-4">
+            {milestones.map((m, i) => {
+              const weekSessions = sessions.filter((s) => s.week === m.week);
+              const isNow = m.week === currentWeek;
+              return (
+                <motion.div key={m.id} initial={{ opacity: 0, x: -8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.04 }} className="relative">
+                  <span className={cn("absolute -left-8 top-4 grid size-7 place-items-center rounded-full border-2 bg-surface text-[11px] font-bold", m.done ? "text-white" : isNow ? "text-ink" : "text-faint")} style={{ borderColor: m.done || isNow ? goal.color : "var(--line-strong)", background: m.done ? goal.color : undefined }}>
+                    {m.done ? <Check className="size-3.5" strokeWidth={3} /> : m.week}
+                  </span>
+                  <div className={cn("card p-5", isNow && "border-line-heavy shadow-[0_0_0_4px_var(--wash)]")}>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-[13px] text-faint">Week {m.week}</span>
+                      {isNow && <Badge tone="accent">This week</Badge>}
+                      {m.done && <Badge tone="green"><Flag /> Reached</Badge>}
+                    </div>
+                    <div className="mt-1 text-[17px] font-semibold text-ink">{m.title}</div>
+                    {m.detail && <p className="mt-1 text-[14px] text-muted">{m.detail}</p>}
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {weekSessions.map((s) => (
+                        <button key={s.id} onClick={() => setOpen({ s, g })} className={cn("rounded-full border px-3 py-1 text-[12px] transition hover:border-line-strong", s.status === "done" ? "border-transparent bg-green-bg text-green" : s.status === "skipped" ? "border-line text-faint line-through" : "border-line text-body")}>
+                          {s.status === "done" ? "✓ " : ""}
+                          {s.title} · {formatDay(s.date).split(",")[0]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </motion.div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {tab === "skills" && (
+        <div className="grid gap-4 lg:grid-cols-3">
+          {STAGES.map((st) => (
+            <div
+              key={st.key}
+              className="rounded-[20px] border border-line bg-surface-2 p-3"
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={async (e) => {
+                const id = e.dataTransfer.getData("text/plain");
+                if (!id) return;
+                setSkills((list) => list.map((s) => (s.id === id ? { ...s, stage: st.key } : s)));
+                if (st.key === "mastered") {
+                  bigCelebration();
+                  toast("+25 XP", { description: "Skill mastered" });
+                }
+                await moveSkillAction(id, st.key);
+                router.refresh();
+              }}
+            >
+              <div className="mb-3 flex items-center justify-between px-1">
+                <span className="text-[14px] font-semibold text-ink">
+                  {st.emoji} {st.label}
+                </span>
+                <span className="text-[12px] text-faint">{skills.filter((s) => s.stage === st.key).length}</span>
+              </div>
+              <div className="min-h-32 space-y-2">
+                {skills
+                  .filter((s) => s.stage === st.key)
+                  .map((s) => (
+                    <motion.div
+                      layout
+                      layoutId={`skill-${s.id}`}
+                      key={s.id}
+                      draggable
+                      onDragStart={(e) => (e as unknown as React.DragEvent).dataTransfer?.setData("text/plain", s.id)}
+                      className="cursor-grab rounded-2xl border border-line bg-surface p-3 text-[14px] text-ink shadow-sm active:cursor-grabbing"
+                    >
+                      {s.title}
+                      <div className="mt-2 flex gap-1">
+                        {STAGES.filter((x) => x.key !== st.key).map((x) => (
+                          <button
+                            key={x.key}
+                            onClick={async () => {
+                              setSkills((list) => list.map((k) => (k.id === s.id ? { ...k, stage: x.key } : k)));
+                              if (x.key === "mastered") bigCelebration();
+                              await moveSkillAction(s.id, x.key);
+                              router.refresh();
+                            }}
+                            className="rounded-full bg-wash px-2 py-0.5 text-[11px] text-muted transition hover:bg-line hover:text-ink"
+                          >
+                            → {x.label}
+                          </button>
+                        ))}
+                      </div>
+                    </motion.div>
+                  ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {tab === "sessions" && (
+        <div className="space-y-2">
+          {sessions.map((s) => (
+            <button key={s.id} onClick={() => setOpen({ s, g })} className="card flex w-full items-center gap-4 p-4 text-left transition hover:border-line-strong">
+              <span className="w-28 shrink-0 text-[13px] text-muted">{formatDay(s.date).split(",").slice(0, 2).join(",")}</span>
+              <span className="min-w-0 flex-1">
+                <span className={cn("block truncate font-medium text-ink", s.status === "done" && "line-through")}>{s.title}</span>
+                <span className="text-[13px] text-faint">
+                  Week {s.week} · {s.start} · {s.minutes} min
+                </span>
+              </span>
+              {s.status === "planned" && s.date >= today ? (
+                <Link href={`/lesson/${s.id}`} onClick={(e) => e.stopPropagation()} className="grid size-9 place-items-center rounded-full bg-wash text-ink transition hover:bg-accent hover:text-white">
+                  <Play className="size-4 fill-current" />
+                </Link>
+              ) : (
+                <Badge tone={s.status === "done" ? "green" : s.status === "skipped" ? "amber" : "neutral"}>{s.status === "planned" ? "missed" : s.status}</Badge>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <SessionSheet row={open} open={!!open} onOpenChange={(v) => !v && setOpen(null)} />
+    </div>
+  );
+}

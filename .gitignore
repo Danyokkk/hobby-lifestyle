@@ -28,8 +28,19 @@ learning/
 .vscode/
 
 # Admin rules and calendar feeds written by the app
-data/
+/data/
 
 # Instructions for AI coding agents (kept locally, not part of the product)
 AGENTS.md
 CLAUDE.md
+
+# Node / Next.js (apps/web, packages/*)
+node_modules/
+.next/
+.turbo/
+out/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+next-env.d.ts

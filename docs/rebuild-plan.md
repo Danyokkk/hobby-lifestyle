@@ -1,0 +1,57 @@
+# Hobby Lifestyle 2.0: rebuild plan (sponsor showcase, Saturday 12 Dec 2026)
+
+Goal: replace the Python/Reflex app with a Next.js + TypeScript app that beats TickTick and Voiset on hobbies
+(see `docs/research/competitors.md`), keeps every existing account, and runs on the VPS at https://hobby.daan1k.xyz.
+
+## Decisions
+- **Stack:** pnpm + Turborepo monorepo, TypeScript strict, Next.js 16 (App Router), React 19, Tailwind v4, shadcn/ui-style
+  components written in the repo, Motion for animation, Drizzle ORM on the existing Supabase Postgres, Better Auth
+  (email and password, Google, passkeys, demo account), zod env schema, Vitest, Playwright, ESLint, Prettier, GitHub Actions.
+- **Data:** the new app lives in its own Postgres schema `hl` in the same Supabase database. The old app keeps running
+  until the switch. A one-time migration copies every account (passwords keep working: the old scrypt hashes are
+  verified as they are), goal, plan, session, points and Google Calendar connection.
+- **AI:** the OpenAI Responses API, called directly with streaming (key access: `gpt-6-luna`, `gpt-transcribe`). Speed comes
+  from low reasoning effort for chat, streaming every word, a curriculum-only model call, and the dates and times scheduled by code.
+  A provider setting (OpenAI-compatible base URL and model) lets the admin point it at another gateway.
+- **Look:** the "professional configuration": Onest and JetBrains Mono, a monochrome ink scale, hairline borders, 20px+
+  radii, black pill primary buttons, motion tokens (ease `cubic-bezier(.22,.7,.2,1)`, 120/200/280 ms). It adds
+  **Hobby orange** (`#EE6A35`, deep `#D9541E`) as the single accent for progress, streaks, XP and active states. Light and dark
+  themes follow the system, with a toggle.
+- **Demo network:** the venue's WatchGuard filter blocks `daan1k.xyz`. Two fixes are planned:
+  (1) ask the network admin to allow `hobby.daan1k.xyz` (the best fix), and (2) a backup address on `*.pages.dev`
+  (a Cloudflare proxy to the VPS; that domain passes the filter), tested from the venue network.
+
+## What ships (P0 = must be in the demo)
+| # | Area | Content | P |
+|---|---|---|---|
+| 1 | Landing | Hero with animated hobby orbit, scroll-driven story (say it, plan, calendar, lesson, streak, AI tools), comparison with TickTick and Voiset, "Developed by daan1k" chrome-shimmer credit linking daan1k.xyz | P0 |
+| 2 | Auth | Email and password, Google, passkey, one-click demo account, old accounts migrated | P0 |
+| 3 | Onboarding | Hobby (built-in or your own), goal by voice or text, level, deadline, free time on a week grid, plan **streamed live**, celebration | P0 |
+| 4 | Today | Next session hero with "Start lesson", streak flame, XP ring, habits check-in, goal countdown, AI tip | P0 |
+| 5 | Calendar | Day, week, month and agenda views; drag to reschedule in the week view; session sheet (reschedule, skip, delete, notes) | P0 |
+| 6 | Lesson mode | Full-screen live lesson: steps you tick off, focus timer (Pomodoro), tutorial links, voice notes, finish with confetti and XP | P0 |
+| 7 | Habits | Daily or weekly habits linked to a goal, streak heatmap, satisfying check animation | P0 |
+| 8 | Stats | Minutes per week, completion, heatmap, per-hobby breakdown, levels | P0 |
+| 9 | Assistant | Floating animated orb on every page, streaming chat, **voice dictation**, acts in the app (tools), page-aware, starts guided tours | P0 |
+| 10 | Learning loop | Every chat logged (disclosed, with opt-out in Settings), thumbs up/down, an automatic reviewer turns chats into knowledge and insights the assistant reuses | P0 |
+| 11 | Admin | Live conversation feed, metrics, knowledge base (approve, disable, edit), review runs, insights, users, model settings | P0 |
+| 12 | Google Calendar | One-click connect (or already connected through Google sign-in), dedicated "Hobby Lifestyle" calendar, two-way sync, status and "Sync now" | P0 |
+| 13 | Connections | MCP server at `/api/mcp` (OAuth for ChatGPT and Claude connectors, API keys for others), copy-paste setup for ChatGPT, Claude, Gemini, Cursor and OpenClaw, `hobby` CLI | P0 |
+| 14 | Live tutorials | Guided spotlight tours of each screen; the assistant can start them ("show me how") | P0 |
+| 15 | Shell | Sidebar (collapses to icons), mobile tab bar, ⌘K command palette, notifications, theme toggle, EN/RU | P0/P1 |
+| 16 | Community | XP leaderboard (opt-in) | P1 |
+| 17 | Skill board | Kanban of skills: To learn, Practising, Mastered (TickTick's kanban made hobby-specific) | P1 |
+
+## Build order (two days)
+1. **Foundation:** monorepo, config and env schema, design tokens and base components, DB schema and migration to `hl`,
+   Better Auth, app shell, landing skeleton, Dockerfile.
+2. **Core loop:** onboarding with streamed plan, Today, Calendar, Session sheet, Lesson mode, XP and streaks, Habits, Stats.
+3. **AI:** assistant (stream, tools, voice), logging, reviewer job, admin panel.
+4. **Integrations:** Google Calendar sync, MCP server, API keys, CLI, Connections page.
+5. **Wow layer:** landing animations, tours, celebrations, animated icons, empty states, dark-mode pass.
+6. **Ship:** migrate old data, deploy to the VPS, backup address, tests (Vitest and a Playwright smoke test of the demo
+   path), README and screenshots.
+
+## Kept from the old app
+The planner's knowledge (hobbies, stages, tasks, resources), the scrypt account hashes, the Google OAuth client and
+redirect URI (`/auth/google/callback`), and the VPS layout (`/opt/hobby-lifestyle`, port 8080, `/ping`, auto-deploy after CI).

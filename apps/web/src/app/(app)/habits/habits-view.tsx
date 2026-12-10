@@ -1,0 +1,145 @@
+"use client";
+import * as React from "react";
+import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
+import { Flame, Plus, Trash2 } from "lucide-react";
+import type { HabitWithDays } from "@/server/data";
+import { createHabitAction, deleteHabitAction, toggleHabitAction } from "@/app/actions";
+import { PageHeader } from "@/components/shell/shell";
+import { Button } from "@/components/ui/button";
+import { Empty, Input } from "@/components/ui/primitives";
+import { CheckBurst, FlameIcon } from "@/components/ui/animated-icon";
+import { burst, originOf, rewardToast } from "@/lib/celebrate";
+import { addDays, cn, DAY_NAMES, isoDate, weekStart } from "@/lib/utils";
+import { streakOf } from "./streak";
+
+const EMOJIS = ["✅", "🎸", "🏃", "✏️", "📚", "🧘", "🍳", "🎹", "💧", "🌱", "📷", "♟️"];
+
+export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
+  const router = useRouter();
+  const [title, setTitle] = React.useState("");
+  const [emoji, setEmoji] = React.useState("✅");
+  const [perWeek, setPerWeek] = React.useState(7);
+  const [adding, setAdding] = React.useState(false);
+  const today = isoDate();
+  const monday = weekStart(today);
+
+  return (
+    <div>
+      <PageHeader eyebrow="Habits" title="Small things, every day" subtitle="Tiny habits keep your hobby alive between sessions. Each tick is +10 XP and keeps your streak burning." />
+
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!title.trim()) return;
+          setAdding(true);
+          await createHabitAction({ title: title.trim(), emoji, perWeek });
+          setTitle("");
+          setAdding(false);
+          router.refresh();
+        }}
+        className="card mb-6 flex flex-wrap items-center gap-3 p-3"
+      >
+        <div className="flex gap-1">
+          {EMOJIS.slice(0, 6).map((em) => (
+            <button key={em} type="button" onClick={() => setEmoji(em)} className={cn("grid size-9 place-items-center rounded-xl text-[18px] transition", emoji === em ? "bg-ink" : "hover:bg-wash")}>
+              {em}
+            </button>
+          ))}
+        </div>
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New habit, e.g. 5 minutes of scales" className="h-10 min-w-48 flex-1" />
+        <select value={perWeek} onChange={(e) => setPerWeek(Number(e.target.value))} className="h-10 rounded-full border border-line-strong bg-surface px-3 text-[14px] text-ink">
+          {[7, 6, 5, 4, 3, 2, 1].map((n) => (
+            <option key={n} value={n}>
+              {n === 7 ? "Every day" : `${n}× a week`}
+            </option>
+          ))}
+        </select>
+        <Button type="submit" loading={adding} disabled={!title.trim()}>
+          <Plus /> Add
+        </Button>
+      </form>
+
+      {habits.length ? (
+        <div className="grid gap-4 xl:grid-cols-2">
+          <AnimatePresence>
+            {habits.map((h, i) => (
+              <HabitCard key={h.id} h={h} i={i} monday={monday} today={today} onChange={() => router.refresh()} />
+            ))}
+          </AnimatePresence>
+        </div>
+      ) : (
+        <Empty icon={<Flame />} title="No habits yet. Add one above: the smaller, the better." />
+      )}
+    </div>
+  );
+}
+
+function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: number; monday: string; today: string; onChange: () => void }) {
+  const [days, setDays] = React.useState(new Set(h.days));
+  React.useEffect(() => setDays(new Set(h.days)), [h.days]);
+  const streak = streakOf(days, today);
+  const weekDone = Array.from({ length: 7 }, (_, d) => addDays(monday, d)).filter((d) => days.has(d)).length;
+  const cells = Array.from({ length: 140 }, (_, k) => addDays(today, -(139 - k)));
+
+  const toggle = async (date: string, el: Element | null) => {
+    const on = !days.has(date);
+    setDays((s) => {
+      const n = new Set(s);
+      if (on) n.add(date);
+      else n.delete(date);
+      return n;
+    });
+    if (on) burst(originOf(el), 0.5);
+    const r = await toggleHabitAction(h.id, date);
+    if (r?.reward) rewardToast(r.reward, h.title);
+    onChange();
+  };
+
+  return (
+    <motion.div layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ delay: i * 0.04 }} className="card p-5">
+      <div className="flex items-start gap-3">
+        <span className="grid size-11 place-items-center rounded-2xl bg-wash text-[22px]">{h.emoji}</span>
+        <div className="min-w-0 flex-1">
+          <div className="font-semibold text-ink">{h.title}</div>
+          <div className="text-[13px] text-muted">
+            {h.perWeek === 7 ? "Every day" : `${h.perWeek}× a week`} · {weekDone}/{h.perWeek} this week
+          </div>
+        </div>
+        <div className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-semibold text-ink">
+          <FlameIcon lit={days.has(today)} size={16} /> {streak}
+        </div>
+        <button onClick={async () => { await deleteHabitAction(h.id); onChange(); }} className="grid size-8 place-items-center rounded-full text-faint transition hover:bg-wash hover:text-red" aria-label="Delete habit">
+          <Trash2 className="size-4" />
+        </button>
+      </div>
+
+      <div className="mt-4 grid grid-cols-7 gap-2">
+        {Array.from({ length: 7 }, (_, d) => {
+          const date = addDays(monday, d);
+          const future = date > today;
+          return (
+            <button key={date} disabled={future} onClick={(e) => toggle(date, e.currentTarget)} className="flex flex-col items-center gap-1.5 disabled:opacity-30">
+              <CheckBurst checked={days.has(date)} color={h.color} size={30} />
+              <span className={cn("text-[11px]", date === today ? "font-semibold text-ink" : "text-faint")}>{DAY_NAMES[d]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="mt-5 grid grid-flow-col grid-rows-7 gap-[3px] overflow-x-auto no-scrollbar">
+        {cells.map((d, k) => (
+          <motion.span
+            key={d}
+            title={d}
+            initial={{ opacity: 0, scale: 0.4 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.15 + k * 0.002 }}
+            className="size-[11px] rounded-[3px]"
+            style={{ background: days.has(d) ? h.color : "var(--wash)" }}
+          />
+        ))}
+      </div>
+    </motion.div>
+  );
+}
