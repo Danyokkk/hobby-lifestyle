@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, gte, inArray, lte } from "drizzle-orm";
+import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { env } from "@hobby/config/env";
 import { account, db, goal, googleLink, practice, profile } from "@hobby/db";
 import { addDays, isoDate, minutesToTime, timeToMinutes } from "@/lib/utils";
@@ -174,13 +174,22 @@ export async function syncUser(userId: string): Promise<{ pushed: number; pulled
         break;
       }
     }
-    const ids = seen.map((e) => e.extendedProperties?.private?.hlSessionId).filter((x): x is string => Boolean(x));
-    const rows = ids.length ? await db().select().from(practice).where(and(eq(practice.userId, userId), inArray(practice.id, ids))) : [];
+    // Our events carry hlSessionId; events made by Hobby Lifestyle 1.0 carry hl_session and are
+    // matched by their event id (imported sessions keep it in gcalEventId).
+    const ours = seen.filter((e) => e.extendedProperties?.private?.hlSessionId || e.extendedProperties?.private?.hl_session);
+    const ids = ours.map((e) => e.extendedProperties?.private?.hlSessionId).filter((x): x is string => Boolean(x));
+    const eventIds = ours.map((e) => e.id);
+    const rows = ours.length
+      ? await db()
+          .select()
+          .from(practice)
+          .where(and(eq(practice.userId, userId), or(ids.length ? inArray(practice.id, ids) : undefined, inArray(practice.gcalEventId, eventIds))))
+      : [];
     const byId = new Map(rows.map((r) => [r.id, r]));
-    for (const ev of seen) {
+    const byEvent = new Map(rows.filter((r) => r.gcalEventId).map((r) => [r.gcalEventId!, r]));
+    for (const ev of ours) {
       const sid = ev.extendedProperties?.private?.hlSessionId;
-      if (!sid) continue;
-      const s = byId.get(sid);
+      const s = (sid ? byId.get(sid) : undefined) ?? byEvent.get(ev.id);
       if (ev.status === "cancelled") {
         // Deleted in Google: a planned session leaves the plan (done ones stay as history).
         if (s && s.status === "planned" && s.gcalEventId === ev.id) {

@@ -32,3 +32,14 @@ requirements-dev.txt
 Dockerfile
 compose.yaml
 .DS_Store
+
+# Node (Hobby Lifestyle 2.0)
+**/node_modules
+**/.next
+**/.turbo
+**/dist
+**/*.tsbuildinfo
+apps/web/.env*
+coverage
+playwright-report
+test-results
