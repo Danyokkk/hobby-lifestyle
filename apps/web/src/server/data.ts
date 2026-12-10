@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
 import { XP, hobbyStyle, levelFor } from "@hobby/config";
 import {
   db,
@@ -44,15 +44,17 @@ export async function awardXp(userId: string, kind: string, points: number, labe
 /** Days (ISO) with any practice done or habit ticked, newest first, for the last `days` days. */
 export async function activeDays(userId: string, days = 120): Promise<Set<string>> {
   const from = addDays(isoDate(), -days);
-  const done = await db()
-    .select({ date: practice.date })
-    .from(practice)
-    .where(and(eq(practice.userId, userId), eq(practice.status, "done"), gte(practice.date, from)));
-  const ticks = await db()
-    .select({ date: habitLog.date })
-    .from(habitLog)
-    .innerJoin(habit, eq(habit.id, habitLog.habitId))
-    .where(and(eq(habit.userId, userId), gte(habitLog.date, from)));
+  const [done, ticks] = await Promise.all([
+    db()
+      .select({ date: practice.date })
+      .from(practice)
+      .where(and(eq(practice.userId, userId), eq(practice.status, "done"), gte(practice.date, from))),
+    db()
+      .select({ date: habitLog.date })
+      .from(habitLog)
+      .innerJoin(habit, eq(habit.id, habitLog.habitId))
+      .where(and(eq(habit.userId, userId), gte(habitLog.date, from))),
+  ]);
   return new Set([...done.map((d) => d.date), ...ticks.map((t) => t.date)]);
 }
 
@@ -288,17 +290,18 @@ export async function addSession(
 
 export async function habitsWithLogs(userId: string, days = 84) {
   const from = addDays(isoDate(), -days);
-  const hs = await db()
-    .select()
-    .from(habit)
-    .where(and(eq(habit.userId, userId), eq(habit.archived, false)))
-    .orderBy(asc(habit.createdAt));
-  const logs = hs.length
-    ? await db()
-        .select()
-        .from(habitLog)
-        .where(and(inArray(habitLog.habitId, hs.map((h) => h.id)), gte(habitLog.date, from)))
-    : [];
+  const [hs, logs] = await Promise.all([
+    db()
+      .select()
+      .from(habit)
+      .where(and(eq(habit.userId, userId), eq(habit.archived, false)))
+      .orderBy(asc(habit.createdAt)),
+    db()
+      .select({ habitId: habitLog.habitId, date: habitLog.date })
+      .from(habitLog)
+      .innerJoin(habit, eq(habit.id, habitLog.habitId))
+      .where(and(eq(habit.userId, userId), gte(habitLog.date, from))),
+  ]);
   return hs.map((h) => ({ ...h, days: logs.filter((l) => l.habitId === h.id).map((l) => l.date) }));
 }
 
@@ -359,29 +362,29 @@ export async function moveSkill(userId: string, skillId: string, stage: "todo" |
 
 export async function dashboard(userId: string) {
   const today = isoDate();
-  const [p] = await db().select().from(profile).where(eq(profile.userId, userId));
-  const [goals, upcoming, habits, days] = await Promise.all([
+  const weekFrom = weekStart(today);
+  // One round of parallel queries: the database is a network hop away.
+  const [[p], goals, counts, upcoming, thisWeek, habits, days] = await Promise.all([
+    db().select().from(profile).where(eq(profile.userId, userId)),
     goalsOf(userId),
+    db()
+      .select({
+        goalId: practice.goalId,
+        total: sql<number>`count(*)::int`,
+        done: sql<number>`count(*) filter (where ${practice.status} = 'done')::int`,
+      })
+      .from(practice)
+      .where(eq(practice.userId, userId))
+      .groupBy(practice.goalId),
     sessionsBetween(userId, addDays(today, -1), addDays(today, 14)),
+    sessionsBetween(userId, weekFrom, addDays(weekFrom, 6)),
     habitsWithLogs(userId, 42),
     activeDays(userId),
   ]);
   const todays = upcoming.filter((r) => r.s.date === today);
   const next = upcoming.find((r) => r.s.status === "planned" && (r.s.date > today || r.s.date === today));
-  const weekFrom = weekStart(today);
-  const thisWeek = await sessionsBetween(userId, weekFrom, addDays(weekFrom, 6));
-  const goalProgress = await Promise.all(
-    goals.map(async (g) => {
-      const [c] = await db()
-        .select({
-          total: sql<number>`count(*)::int`,
-          done: sql<number>`count(*) filter (where ${practice.status} = 'done')::int`,
-        })
-        .from(practice)
-        .where(eq(practice.goalId, g.id));
-      return { goal: g, total: c?.total ?? 0, done: c?.done ?? 0 };
-    }),
-  );
+  const byGoal = new Map(counts.map((c) => [c.goalId, c]));
+  const goalProgress = goals.map((g) => ({ goal: g, total: byGoal.get(g.id)?.total ?? 0, done: byGoal.get(g.id)?.done ?? 0 }));
   return {
     profile: p!,
     level: levelFor(p?.xp ?? 0),
@@ -401,11 +404,16 @@ export async function dashboard(userId: string) {
 export async function stats(userId: string) {
   const today = isoDate();
   const from = addDays(weekStart(today), -7 * 11);
-  const rows = await db()
-    .select({ s: practice, hobby: goal.hobby, color: goal.color })
-    .from(practice)
-    .innerJoin(goal, eq(goal.id, practice.goalId))
-    .where(and(eq(practice.userId, userId), gte(practice.date, addDays(today, -140))));
+  const [rows, daysSet, [p], recentXp] = await Promise.all([
+    db()
+      .select({ s: practice, hobby: goal.hobby, color: goal.color })
+      .from(practice)
+      .innerJoin(goal, eq(goal.id, practice.goalId))
+      .where(and(eq(practice.userId, userId), gte(practice.date, addDays(today, -140)))),
+    activeDays(userId, 140),
+    db().select({ xp: profile.xp }).from(profile).where(eq(profile.userId, userId)),
+    db().select().from(xpEvent).where(eq(xpEvent.userId, userId)).orderBy(desc(xpEvent.at)).limit(12),
+  ]);
   const weeks: { week: string; minutes: number; sessions: number }[] = [];
   for (let i = 0; i < 12; i++) {
     const ws = addDays(from, i * 7);
@@ -421,14 +429,6 @@ export async function stats(userId: string) {
     e.minutes += r.s.minutes;
     byHobby.set(r.hobby, e);
   }
-  const daysSet = await activeDays(userId, 140);
-  const [p] = await db().select({ xp: profile.xp }).from(profile).where(eq(profile.userId, userId));
-  const recentXp = await db()
-    .select()
-    .from(xpEvent)
-    .where(eq(xpEvent.userId, userId))
-    .orderBy(desc(xpEvent.at))
-    .limit(12);
   return {
     weeks,
     completion: past.length ? done.length / past.length : 0,

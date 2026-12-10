@@ -20,12 +20,11 @@ FROM deps AS build
 COPY apps/web apps/web
 COPY packages packages
 COPY tsconfig.base.json turbo.json ./
-# Placeholders so the build can load the config; real values come from the server's .env at run time.
-ARG DATABASE_URL=postgres://build:build@127.0.0.1:5432/build
-ARG APP_SECRET=build-time-placeholder-not-used-at-runtime
-ARG PUBLIC_URL=https://hobby.daan1k.xyz
+# The build only needs placeholder settings; real values come from the server's .env at run time.
 ENV NODE_OPTIONS=--max-old-space-size=2048
-RUN pnpm --filter @hobby/db bundle && pnpm --filter web build
+RUN pnpm --filter @hobby/db bundle && \
+    DATABASE_URL=postgres://build:build@127.0.0.1:5432/build PUBLIC_URL=https://hobby.daan1k.xyz \
+    APP_SECRET=build-time-placeholder-not-used-at-runtime pnpm --filter web build
 
 FROM node:24-alpine AS run
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0 \
