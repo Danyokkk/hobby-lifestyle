@@ -1,7 +1,7 @@
 name: CI
 
 # Runs on every push and pull request, and by hand from the Actions tab.
-# Deploy (deploy.yml) waits for this to pass on main before the live app updates.
+# The server's auto-deploy waits for this workflow to pass on main before it updates the live app.
 on:
   push:
   pull_request:
@@ -16,25 +16,30 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Lint and tests (SQLite)
+  check:
+    name: Types, lint and tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
         with:
-          python-version: "3.13"
-          cache: pip
-      - run: pip install -r requirements-dev.txt
-      - run: ruff check .
-      - run: pytest
-      # Checks every page builds without errors (no server started).
-      - run: reflex compile --dry
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm -r --if-present run typecheck
+      - run: pnpm --filter web lint
+      - run: pnpm -r --if-present run test
+      - name: Production build
+        env:
+          DATABASE_URL: postgres://build:build@127.0.0.1:5432/build
+          APP_SECRET: ci-placeholder-secret-not-real
+          PUBLIC_URL: http://localhost:8080
+        run: pnpm --filter web build
 
-  postgres:
-    # The same tests on Postgres, the database the hosted app uses (Supabase).
-    # This is a throwaway database inside the runner; it never touches the real one.
-    name: Tests (Postgres)
+  docker:
+    # The real image against a throwaway Postgres: migrations run, pages answer, a demo account works.
+    name: Docker image starts
     runs-on: ubuntu-latest
     services:
       postgres:
@@ -49,16 +54,28 @@ jobs:
           --health-interval 5s
           --health-timeout 5s
           --health-retries 10
-    env:
-      TEST_DATABASE_URL: postgresql://postgres:test@localhost:5432/hobby
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-          cache: pip
-      - run: pip install -r requirements-dev.txt
-      - run: pytest
+      - run: docker build -f apps/web/Dockerfile -t hobby-lifestyle .
+      - name: Start the container and check it answers
+        run: |
+          docker run -d --network host --name app \
+            -e DATABASE_URL=postgres://postgres:test@127.0.0.1:5432/hobby \
+            -e APP_SECRET=ci-placeholder-secret-not-real \
+            -e PUBLIC_URL=http://localhost:8080 \
+            -e DISABLE_JOBS=1 \
+            hobby-lifestyle
+          for i in $(seq 1 60); do
+            if curl -sf http://localhost:8080/ping >/dev/null && curl -sf http://localhost:8080/ >/dev/null; then
+              echo "App is up"
+              curl -sf -X POST http://localhost:8080/api/demo -o /dev/null && echo "Demo account works"
+              curl -s -o /dev/null -w "MCP without a token: %{http_code}\n" http://localhost:8080/api/mcp
+              exit 0
+            fi
+            sleep 2
+          done
+          docker logs app
+          exit 1
 
   secrets:
     # Fails if a key, token or password was ever committed, in any commit.
@@ -69,21 +86,3 @@ jobs:
         with:
           fetch-depth: 0
       - run: docker run --rm -v "$PWD:/repo" zricethezav/gitleaks:v8.18.4 detect --source=/repo --redact -v
-
-  docker:
-    name: Docker image starts
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - run: docker build -t hobby-lifestyle .
-      - name: Start the container and check it answers
-        run: |
-          docker run -d -p 8080:8080 --name app hobby-lifestyle
-          for i in $(seq 1 60); do
-            if curl -sf http://localhost:8080/ping && curl -sf http://localhost:8080/ >/dev/null; then
-              echo "App is up"; exit 0
-            fi
-            sleep 2
-          done
-          docker logs app
-          exit 1
