@@ -53,6 +53,14 @@ export async function seedDemo(userId: string) {
       });
     });
   }
+  // Always a lesson today, so "Next up" and the Today list are never empty in a demo.
+  if (!rows.some((r) => r.date === today)) {
+    const next = rows.find((r) => r.status === "planned" && r.date > today);
+    if (next) {
+      next.date = today;
+      next.start = "18:30";
+    }
+  }
   // Two hobbies make the stats and calendar livelier.
   const runId = newId("goal");
   const runDraft = builtinDraft({ ...input, hobby: "Running", target: "Run 5 km without stopping", perWeek: 2, minutes: 25 }, 8);
