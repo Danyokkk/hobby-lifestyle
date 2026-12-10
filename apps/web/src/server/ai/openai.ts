@@ -35,7 +35,7 @@ export async function aiSettings() {
   const [model, assistantEffort, plannerEffort, baseUrl] = await Promise.all([
     getSetting<string>("ai.model", e.MODEL),
     getSetting<string>("ai.assistantEffort", e.ASSISTANT_REASONING_EFFORT),
-    getSetting<string>("ai.plannerEffort", e.PLANNER_REASONING_EFFORT),
+    getSetting<string>("ai.plannerEffort", e.PLAN_REASONING_EFFORT),
     getSetting<string>("ai.baseUrl", e.OPENAI_BASE_URL),
   ]);
   return {

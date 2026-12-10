@@ -1,0 +1,10 @@
+{
+  "name": "@hobby/cli",
+  "version": "2.0.0",
+  "description": "hobby: the Hobby Lifestyle command line (today, week, done, move, ask, json).",
+  "type": "module",
+  "bin": { "hobby": "./bin/hobby.mjs" },
+  "engines": { "node": ">=22" },
+  "scripts": { "test": "node bin/hobby.mjs help > /dev/null" },
+  "license": "MIT"
+}

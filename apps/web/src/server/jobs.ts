@@ -1,0 +1,42 @@
+import "server-only";
+
+/**
+ * Background work of the single server process (started from instrumentation.ts):
+ * - the assistant's learning review every 10 minutes,
+ * - Google Calendar sync for everyone connected every 5 minutes (changes made in Google come back),
+ * - removal of demo accounts older than 7 days, every hour.
+ */
+const g = globalThis as unknown as { __hobbyJobs?: boolean };
+
+export function startJobs() {
+  if (g.__hobbyJobs) return;
+  g.__hobbyJobs = true;
+  const safe = (name: string, fn: () => Promise<unknown>) => async () => {
+    try {
+      await fn();
+    } catch (err) {
+      console.error(`[jobs] ${name} failed:`, err instanceof Error ? err.message : err);
+    }
+  };
+  const review = safe("assistant review", async () => {
+    const { runReview } = await import("./assistant/reviewer");
+    const r = await runReview();
+    if ("reviewed" in r) console.log(`[jobs] assistant review: ${r.reviewed} messages, ${r.created} new, ${r.updated} updated`);
+  });
+  const calendar = safe("calendar sync", async () => {
+    const { syncEveryone } = await import("./google/sync");
+    await syncEveryone();
+  });
+  const demos = safe("demo cleanup", async () => {
+    const { removeOldDemos } = await import("./demo");
+    const n = await removeOldDemos();
+    if (n) console.log(`[jobs] removed ${n} old demo accounts`);
+  });
+  setTimeout(review, 60_000);
+  setInterval(review, 10 * 60_000);
+  setTimeout(calendar, 30_000);
+  setInterval(calendar, 5 * 60_000);
+  setTimeout(demos, 90_000);
+  setInterval(demos, 60 * 60_000);
+  console.log("[jobs] background jobs started");
+}

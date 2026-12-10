@@ -16,7 +16,8 @@ const schema = z.object({
   MODEL: z.string().default("gpt-6-luna"),
   /** Chat effort is low on purpose: answers start in about a second. */
   ASSISTANT_REASONING_EFFORT: z.string().default("low"),
-  PLANNER_REASONING_EFFORT: z.string().default("low"),
+  /** Plan drafting effort (named differently from version 1, whose PLANNER_REASONING_EFFORT was "high"). */
+  PLAN_REASONING_EFFORT: z.string().default("low"),
   TRANSCRIBE_MODEL: z.string().default("gpt-transcribe"),
   GOOGLE_CLIENT_ID: z.string().default(""),
   GOOGLE_CLIENT_SECRET: z.string().default(""),

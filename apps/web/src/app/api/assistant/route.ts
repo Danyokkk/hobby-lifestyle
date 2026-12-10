@@ -1,0 +1,48 @@
+import { z } from "zod";
+import { currentProfile, currentUser } from "@/lib/session";
+import { chat } from "@/server/assistant/chat";
+
+export const dynamic = "force-dynamic";
+export const maxDuration = 120;
+
+const body = z.object({
+  message: z.string().trim().min(1).max(4000),
+  threadId: z.string().max(60).optional(),
+  page: z.string().max(200).default("/"),
+  voice: z.boolean().default(false),
+});
+
+/** The assistant: streams JSON lines (thread, delta, tool, effect, done, error). Every turn is logged. */
+export async function POST(req: Request) {
+  const u = await currentUser();
+  if (!u) return Response.json({ error: "Sign in first." }, { status: 401 });
+  const parsed = body.safeParse(await req.json().catch(() => ({})));
+  if (!parsed.success) return Response.json({ error: "Empty message." }, { status: 400 });
+  const profile = await currentProfile(u.id);
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      try {
+        for await (const ev of chat({
+          userId: u.id,
+          firstName: u.name.split(" ")[0] ?? u.name,
+          learnable: profile.assistantLearning,
+          threadId: parsed.data.threadId,
+          message: parsed.data.message,
+          page: parsed.data.page,
+          voice: parsed.data.voice,
+          signal: req.signal,
+        })) {
+          controller.enqueue(encoder.encode(JSON.stringify(ev) + "\n"));
+        }
+      } catch {
+        controller.enqueue(encoder.encode(JSON.stringify({ type: "error", message: "The assistant stopped." }) + "\n"));
+      } finally {
+        controller.close();
+      }
+    },
+  });
+  return new Response(stream, {
+    headers: { "content-type": "application/x-ndjson; charset=utf-8", "cache-control": "no-store", "x-accel-buffering": "no" },
+  });
+}
