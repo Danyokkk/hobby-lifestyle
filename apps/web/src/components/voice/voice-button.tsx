@@ -33,7 +33,9 @@ export function useDictation(onText: (text: string, final: boolean) => void, lan
   const recRef = React.useRef<Recognition | null>(null);
   const mediaRef = React.useRef<{ rec: MediaRecorder; stream: MediaStream; raf: number } | null>(null);
   const cb = React.useRef(onText);
-  cb.current = onText;
+  React.useLayoutEffect(() => {
+    cb.current = onText;
+  });
 
   const stop = React.useCallback(() => {
     recRef.current?.stop();
@@ -182,7 +184,7 @@ export function Waveform({ level, bars = 5, className }: { level: number; bars?:
         <motion.span
           key={i}
           className="w-[3px] rounded-full bg-current"
-          animate={{ height: 4 + Math.max(0.15, level) * 16 * (0.5 + Math.abs(Math.sin(i * 1.7 + Date.now() / 300))) }}
+          animate={{ height: 4 + Math.max(0.15, level) * 16 * (0.5 + Math.abs(Math.sin(i * 1.7 + level * 13))) }}
           transition={{ duration: 0.12 }}
         />
       ))}

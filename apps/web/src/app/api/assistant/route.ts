@@ -31,6 +31,7 @@ export async function POST(req: Request) {
           message: parsed.data.message,
           page: parsed.data.page,
           voice: parsed.data.voice,
+          lang: profile.lang,
           signal: req.signal,
         })) {
           controller.enqueue(encoder.encode(JSON.stringify(ev) + "\n"));

@@ -15,14 +15,14 @@ import { VoiceButton } from "@/components/voice/voice-button";
 import { burst, originOf, rewardToast } from "@/lib/celebrate";
 import { addDays, daysBetween, greeting, isoDate, minutesLabel, minutesToTime, timeToMinutes, weekStart } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
+import { useClientValue, useSynced } from "@/lib/hooks";
 
 type Data = Awaited<ReturnType<typeof dashboard>>;
 
 export function TodayView({ data, firstName }: { data: Data; firstName: string }) {
   const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
-  const [hello, setHello] = React.useState("Hello");
   const today = isoDate();
-  React.useEffect(() => setHello(greeting()), []);
+  const hello = useClientValue(greeting, "Hello");
   const next = data.next;
 
   return (
@@ -163,7 +163,7 @@ function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
       <div className="grain pointer-events-none absolute inset-0" />
       <div className="relative">
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-on-ink/70">
-          <span className="rounded-full bg-white/10 px-2.5 py-1 font-medium text-on-ink">Next up</span>
+          <span className="rounded-full bg-on-ink/10 px-2.5 py-1 font-medium text-on-ink">Next up</span>
           <span>
             {row.g.emoji} {row.g.hobby}
           </span>
@@ -177,7 +177,7 @@ function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
         {s.steps.length > 0 && (
           <div className="mt-5 flex flex-wrap gap-2">
             {s.steps.slice(0, 4).map((st, i) => (
-              <span key={i} className="rounded-full border border-white/15 px-3 py-1 text-[13px] text-on-ink/85">
+              <span key={i} className="rounded-full border border-on-ink/15 px-3 py-1 text-[13px] text-on-ink/85">
                 {st.title} · {st.minutes}′
               </span>
             ))}
@@ -189,7 +189,7 @@ function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
               <Play className="fill-current" /> Start lesson
             </Link>
           </Button>
-          <Button size="lg" onClick={onOpen} className="bg-white/10 text-on-ink hover:bg-white/15">
+          <Button size="lg" onClick={onOpen} className="bg-on-ink/10 text-on-ink hover:bg-on-ink/15">
             Details
           </Button>
         </div>
@@ -217,9 +217,8 @@ function NoNext() {
 
 export function SessionRow({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
   const router = useRouter();
-  const [done, setDone] = React.useState(row.s.status === "done");
+  const [done, setDone] = useSynced(row.s.status === "done");
   const ref = React.useRef<HTMLButtonElement>(null);
-  React.useEffect(() => setDone(row.s.status === "done"), [row.s.status]);
   return (
     <motion.div layout className="group flex items-center gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong">
       <button
@@ -311,8 +310,8 @@ function StreakCard({ data }: { data: Data }) {
 function HabitsCard({ habits }: { habits: Data["habits"] }) {
   const router = useRouter();
   const today = isoDate();
-  const [state, setState] = React.useState(() => Object.fromEntries(habits.map((h) => [h.id, h.days.includes(today)])));
-  React.useEffect(() => setState(Object.fromEntries(habits.map((h) => [h.id, h.days.includes(today)]))), [habits, today]);
+  const fromServer = React.useMemo(() => Object.fromEntries(habits.map((h) => [h.id, h.days.includes(today)])), [habits, today]);
+  const [state, setState] = useSynced(fromServer);
   return (
     <div className="card p-5" data-tour="habits">
       <div className="mb-3 flex items-center justify-between">

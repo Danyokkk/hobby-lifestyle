@@ -13,6 +13,7 @@ import { Avatar, Kbd, Tip } from "@/components/ui/primitives";
 import { NAV } from "./nav";
 import { CommandPalette } from "./command";
 import { Logo } from "./logo";
+import { useDark, useStoredFlag } from "@/lib/hooks";
 
 export type ShellUser = {
   name: string;
@@ -28,23 +29,20 @@ export type ShellUser = {
 };
 
 export function useTheme() {
-  const [dark, setDark] = React.useState(false);
-  React.useEffect(() => setDark(document.documentElement.classList.contains("dark")), []);
+  const dark = useDark();
   const toggle = React.useCallback(() => {
     const next = !document.documentElement.classList.contains("dark");
     document.documentElement.classList.toggle("dark", next);
     localStorage.setItem("theme", next ? "dark" : "light");
-    setDark(next);
   }, []);
   return { dark, toggle };
 }
 
 export function Shell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
   const pathname = usePathname();
-  const [collapsed, setCollapsed] = React.useState(false);
+  const [collapsed, setCollapsed] = useStoredFlag("sidebar", "collapsed");
   const [paletteOpen, setPaletteOpen] = React.useState(false);
 
-  React.useEffect(() => setCollapsed(localStorage.getItem("sidebar") === "collapsed"), []);
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -56,12 +54,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  const toggleCollapsed = () => {
-    setCollapsed((c) => {
-      localStorage.setItem("sidebar", c ? "open" : "collapsed");
-      return !c;
-    });
-  };
+  const toggleCollapsed = () => setCollapsed(!collapsed);
 
   return (
     <div className="min-h-dvh bg-bg" style={{ ["--side-w" as string]: collapsed ? "76px" : "248px" }}>

@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
 import { SessionSheet, formatDay } from "@/components/app/session-sheet";
 import { addDays, cn, DAY_NAMES, isoDate, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
+import { useSynced } from "@/lib/hooks";
 
 type View = "day" | "week" | "month" | "agenda";
 const HOUR_PX = 56;
@@ -21,8 +22,7 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
-  const [local, setLocal] = React.useState(rows);
-  React.useEffect(() => setLocal(rows), [rows]);
+  const [local, setLocal] = useSynced(rows);
 
   const nav = (d: string, v: View = view) => router.push(`${pathname}?date=${d}&view=${v}`, { scroll: false });
   const step = view === "month" ? 30 : view === "day" ? 1 : 7;
@@ -66,6 +66,7 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
         title={title}
         actions={
           <>
+            <div data-tour="cal-views">
             <Segmented
               value={view}
               onChange={(v) => nav(date, v)}
@@ -77,6 +78,7 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
                 { value: "agenda", label: "Agenda" },
               ]}
             />
+            </div>
             <div className="flex items-center gap-1">
               <Button variant="outline" size="icon" onClick={() => shift(-1)} aria-label="Previous">
                 <ChevronLeft />
@@ -95,6 +97,7 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
       <AnimatePresence mode="wait">
         <motion.div
           key={view + date}
+          data-tour="cal-grid"
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
           exit={{ opacity: 0, y: -6 }}

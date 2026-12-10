@@ -11,6 +11,7 @@ import { Badge, Input } from "@/components/ui/primitives";
 import { bigCelebration } from "@/lib/celebrate";
 import { cn } from "@/lib/utils";
 import { createTokenAction, disconnectCalendarAction, revokeTokenAction, syncNowAction } from "./actions";
+import { useSynced } from "@/lib/hooks";
 
 type Cal = { connected: boolean; hasGoogle: boolean; status: string; lastSyncAt: Date | null; lastError: string; calendarId: string };
 type Tok = { id: string; name: string; prefix: string; createdAt: Date; lastUsedAt: Date | null };
@@ -52,13 +53,12 @@ const CLIENTS = ["ChatGPT", "Claude", "Gemini", "Cursor", "OpenClaw", "CLI"] as 
 
 export function ConnectionsView({ base, googleEnabled, calendar, tokens, justConnected, isDemo }: { base: string; googleEnabled: boolean; calendar: Cal; tokens: Tok[]; justConnected: boolean; isDemo: boolean }) {
   const router = useRouter();
-  const [cal, setCal] = React.useState(calendar);
+  const [cal, setCal] = useSynced(calendar);
   const [busy, setBusy] = React.useState<string | null>(null);
   const [fresh, setFresh] = React.useState<string | null>(null);
   const [tokenName, setTokenName] = React.useState("");
   const [client, setClient] = React.useState<(typeof CLIENTS)[number]>("ChatGPT");
   const [confirmOff, setConfirmOff] = React.useState(false);
-  React.useEffect(() => setCal(calendar), [calendar]);
 
   React.useEffect(() => {
     if (justConnected && calendar.connected) {
@@ -69,7 +69,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
         router.replace("/connections");
       });
     }
-  }, [justConnected, calendar.connected, router]);
+  }, [justConnected, calendar.connected, router, setCal]);
 
   const token = fresh ?? "hl_YOUR_TOKEN";
   const mcpUrl = `${base}/api/mcp`;

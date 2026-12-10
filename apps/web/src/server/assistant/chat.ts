@@ -22,9 +22,9 @@ const PRODUCT = `Hobby Lifestyle helps people learn any hobby with an AI coach.
 - Settings: profile, free time, theme, language, privacy (assistant learning opt-out), passkeys.
 - XP: session 40 + 1 per minute, habit 10, mastered skill 25; a level is 250 XP. ⌘K opens search and commands.`;
 
-function instructions(firstName: string, context: string, knowledge: string, extra: string) {
+function instructions(firstName: string, context: string, knowledge: string, extra: string, lang: string) {
   return `You are the Hobby Lifestyle Assistant: a warm, sharp hobby coach and product guide inside the Hobby Lifestyle app.
-Speak to ${firstName} directly. Reply in the language they write in. Today is ${isoDate()} (${new Date().toLocaleDateString("en-GB", { weekday: "long" })}).
+Speak to ${firstName} directly. Reply in the language they write in${lang === "ru" ? " (their app language is Russian: default to Russian)" : ""}. Today is ${isoDate()} (${new Date().toLocaleDateString("en-GB", { weekday: "long" })}).
 
 How to answer:
 - Short and concrete: 1-4 sentences or a tight list. Use **bold** sparingly. No headings.
@@ -69,6 +69,7 @@ export async function* chat(opts: {
   message: string;
   page: string;
   voice: boolean;
+  lang?: string;
   signal?: AbortSignal;
 }): AsyncGenerator<ChatEvent> {
   const started = Date.now();
@@ -121,7 +122,7 @@ export async function* chat(opts: {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const calls: { call_id: string; name: string; arguments: string }[] = [];
       for await (const e of streamResponse({
-        instructions: instructions(opts.firstName, context, knowledge, extra),
+        instructions: instructions(opts.firstName, context, knowledge, extra, opts.lang ?? "en"),
         input,
         tools: TOOLS,
         effort: s.assistantEffort,

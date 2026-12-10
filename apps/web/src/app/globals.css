@@ -199,6 +199,21 @@
     animation: chrome-flow 5s linear infinite;
     filter: drop-shadow(0 1px 0 rgb(0 0 0 / 25%));
   }
+  :root:not(.dark) .chrome-text {
+    background-image: linear-gradient(
+      100deg,
+      #1a1a1a 0%,
+      #9a9a9a 12%,
+      #2b2b2b 24%,
+      #d9d9d9 36%,
+      #111111 48%,
+      #8c8c8c 60%,
+      #e6e6e6 70%,
+      #262626 82%,
+      #a8a8a8 100%
+    );
+    filter: drop-shadow(0 1px 0 rgb(255 255 255 / 60%));
+  }
   .chrome-ring {
     background: conic-gradient(from var(--chrome-angle, 0deg), #fff, #777, #eee, #444, #fff, #999, #fff);
     animation: chrome-spin 4s linear infinite;

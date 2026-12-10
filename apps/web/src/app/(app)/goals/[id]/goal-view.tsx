@@ -13,6 +13,7 @@ import { Badge, Segmented } from "@/components/ui/primitives";
 import { SessionSheet, formatDay } from "@/components/app/session-sheet";
 import { bigCelebration } from "@/lib/celebrate";
 import { cn, daysBetween, isoDate } from "@/lib/utils";
+import { useSynced } from "@/lib/hooks";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof goalDetail>>>;
 const STAGES = [
@@ -26,9 +27,8 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
   const { goal, milestones, sessions } = detail;
   const [tab, setTab] = React.useState<"plan" | "skills" | "sessions">("plan");
   const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
-  const [skills, setSkills] = React.useState(detail.skills);
+  const [skills, setSkills] = useSynced(detail.skills);
   const [confirm, setConfirm] = React.useState(false);
-  React.useEffect(() => setSkills(detail.skills), [detail.skills]);
   React.useEffect(() => {
     if (fresh) {
       bigCelebration();

@@ -5,6 +5,7 @@ import { isAdmin } from "@/server/admin";
 import { Shell } from "@/components/shell/shell";
 import { Assistant } from "@/components/assistant/assistant";
 import { TourHost } from "@/components/tour/tour";
+import { TimezoneSync } from "@/components/shell/timezone";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         noticeSeen={profile.learningNoticeSeen}
       />
       <TourHost seen={profile.toursSeen} />
+      <TimezoneSync current={profile.timezone} />
     </Shell>
   );
 }

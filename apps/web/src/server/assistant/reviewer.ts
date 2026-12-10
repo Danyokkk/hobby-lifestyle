@@ -12,23 +12,34 @@ import { getSetting } from "../settings";
  * and product insights. Confident entries go live at once; the rest wait for an admin.
  */
 
-const outSchema = z.object({
-  summary: z.string().max(600).default(""),
-  insights: z.array(z.object({ topic: z.string().max(80), count: z.number().int().min(1).max(999), note: z.string().max(300) })).max(8).default([]),
-  knowledge: z
-    .array(
-      z.object({
-        kind: z.enum(["faq", "tip", "correction", "insight"]),
-        title: z.string().min(3).max(120),
-        content: z.string().min(10).max(900),
-        tags: z.array(z.string().max(30)).max(6).default([]),
-        confidence: z.number().min(0).max(1),
-        updates: z.string().max(60).optional(),
-      }),
-    )
-    .max(12)
-    .default([]),
+// Tolerant parsing: over-long text is trimmed and a bad entry is dropped, never the whole run.
+const text = (max: number) => z.string().catch("").transform((v) => v.trim().slice(0, max));
+const knowledgeItem = z.object({
+  kind: z.enum(["faq", "tip", "correction", "insight"]),
+  title: text(120).pipe(z.string().min(3)),
+  content: text(900).pipe(z.string().min(10)),
+  tags: z.array(z.string()).catch([]).transform((t) => t.slice(0, 6).map((x) => x.slice(0, 30))),
+  confidence: z.coerce.number().catch(0.5).transform((c) => Math.min(1, Math.max(0, c))),
+  updates: z.string().nullish().catch(null),
 });
+const insightItem = z.object({
+  topic: text(80).pipe(z.string().min(1)),
+  count: z.coerce.number().catch(1).transform((c) => Math.min(999, Math.max(1, Math.round(c)))),
+  note: text(300),
+});
+function parseReview(raw: unknown) {
+  const o = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const list = (v: unknown) => (Array.isArray(v) ? v : []);
+  const keep = <T,>(schema: z.ZodType<T>, items: unknown[]) => items.flatMap((i) => {
+    const r = schema.safeParse(i);
+    return r.success ? [r.data] : [];
+  });
+  return {
+    summary: text(600).parse(o.summary ?? ""),
+    insights: keep(insightItem, list(o.insights)).slice(0, 8),
+    knowledge: keep(knowledgeItem, list(o.knowledge)).slice(0, 12),
+  };
+}
 
 const REVIEW_INSTRUCTIONS = `You improve the Hobby Lifestyle Assistant (an AI hobby coach inside a web app) by studying real conversations.
 From the transcripts, extract:
@@ -81,14 +92,19 @@ export async function runReview(opts: { force?: boolean } = {}) {
       .orderBy(desc(assistantKnowledge.uses))
       .limit(80);
 
-    const text = await completeText({
+    const reply = await completeText({
       instructions: REVIEW_INSTRUCTIONS,
       input: `Existing knowledge (id | kind | title):\n${existing.map((e) => `${e.id} | ${e.kind} | ${e.title}`).join("\n") || "(none yet)"}\n\nNew conversations:\n${transcript}`,
       effort: "low",
     });
-    const json = text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1);
-    const parsed = outSchema.safeParse(JSON.parse(json || "{}"));
-    if (!parsed.success) throw new Error("The reviewer returned an unexpected format.");
+    const json = reply.slice(reply.indexOf("{"), reply.lastIndexOf("}") + 1);
+    let raw: unknown;
+    try {
+      raw = JSON.parse(json);
+    } catch {
+      throw new Error(`The reviewer did not answer in JSON: ${reply.slice(0, 160)}`);
+    }
+    const parsed = { data: parseReview(raw) };
     const threshold = await getSetting<number>("learning.autoApprove", 0.75);
     let created = 0;
     let updated = 0;

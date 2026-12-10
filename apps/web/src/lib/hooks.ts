@@ -1,0 +1,60 @@
+"use client";
+import * as React from "react";
+
+/**
+ * Local state that starts from a server value and resets whenever that value changes
+ * (for example after router.refresh()). React's "adjust state when a prop changes" pattern:
+ * no effect, no extra render pass.
+ */
+export function useSynced<T>(value: T): [T, React.Dispatch<React.SetStateAction<T>>] {
+  const [state, setState] = React.useState(value);
+  const [prev, setPrev] = React.useState(value);
+  if (!Object.is(prev, value)) {
+    setPrev(value);
+    setState(value);
+  }
+  return [state, setState];
+}
+
+const noop = () => () => {};
+
+/** A value only the browser knows (time of day, locale…); `server` is used while rendering on the server. */
+export function useClientValue<T>(get: () => T, server: T): T {
+  return React.useSyncExternalStore(noop, get, () => server);
+}
+
+/** Dark mode, shared by every component and kept in sync with the <html class="dark"> switch. */
+function subscribeTheme(cb: () => void) {
+  const obs = new MutationObserver(cb);
+  obs.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  return () => obs.disconnect();
+}
+export function useDark() {
+  return React.useSyncExternalStore(subscribeTheme, () => document.documentElement.classList.contains("dark"), () => false);
+}
+
+/** A boolean saved in localStorage, shared across components and tabs. */
+export function useStoredFlag(key: string, on: string): [boolean, (v: boolean) => void] {
+  const subscribe = React.useCallback(
+    (cb: () => void) => {
+      const onStorage = (e: StorageEvent) => e.key === key && cb();
+      const onLocal = (e: Event) => (e as CustomEvent<string>).detail === key && cb();
+      window.addEventListener("storage", onStorage);
+      window.addEventListener("hobby:stored", onLocal);
+      return () => {
+        window.removeEventListener("storage", onStorage);
+        window.removeEventListener("hobby:stored", onLocal);
+      };
+    },
+    [key],
+  );
+  const value = React.useSyncExternalStore(subscribe, () => localStorage.getItem(key) === on, () => false);
+  const set = React.useCallback(
+    (v: boolean) => {
+      localStorage.setItem(key, v ? on : "off");
+      window.dispatchEvent(new CustomEvent("hobby:stored", { detail: key }));
+    },
+    [key, on],
+  );
+  return [value, set];
+}

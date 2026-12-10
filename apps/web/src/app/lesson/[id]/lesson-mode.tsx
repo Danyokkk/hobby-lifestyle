@@ -43,7 +43,7 @@ function chime() {
 export function LessonMode({ row }: { row: SessionWithGoal }) {
   const router = useRouter();
   const s = row.s;
-  const steps = s.steps.length ? s.steps : [{ title: s.title, minutes: s.minutes, tip: s.detail }];
+  const steps = React.useMemo(() => (s.steps.length ? s.steps : [{ title: s.title, minutes: s.minutes, tip: s.detail }]), [s]);
   const [index, setIndex] = React.useState(0);
   const [left, setLeft] = React.useState(steps[0]!.minutes * 60);
   const [running, setRunning] = React.useState(false);

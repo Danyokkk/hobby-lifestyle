@@ -12,6 +12,7 @@ import { CheckBurst, FlameIcon } from "@/components/ui/animated-icon";
 import { burst, originOf, rewardToast } from "@/lib/celebrate";
 import { addDays, cn, DAY_NAMES, isoDate, weekStart } from "@/lib/utils";
 import { streakOf } from "./streak";
+import { useSynced } from "@/lib/hooks";
 
 const EMOJIS = ["✅", "🎸", "🏃", "✏️", "📚", "🧘", "🍳", "🎹", "💧", "🌱", "📷", "♟️"];
 
@@ -38,7 +39,7 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
           setAdding(false);
           router.refresh();
         }}
-        className="card mb-6 flex flex-wrap items-center gap-3 p-3"
+        data-tour="habit-form" className="card mb-6 flex flex-wrap items-center gap-3 p-3"
       >
         <div className="flex gap-1">
           {EMOJIS.slice(0, 6).map((em) => (
@@ -61,7 +62,7 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
       </form>
 
       {habits.length ? (
-        <div className="grid gap-4 xl:grid-cols-2">
+        <div data-tour="habit-list" className="grid gap-4 xl:grid-cols-2">
           <AnimatePresence>
             {habits.map((h, i) => (
               <HabitCard key={h.id} h={h} i={i} monday={monday} today={today} onChange={() => router.refresh()} />
@@ -76,8 +77,8 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
 }
 
 function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: number; monday: string; today: string; onChange: () => void }) {
-  const [days, setDays] = React.useState(new Set(h.days));
-  React.useEffect(() => setDays(new Set(h.days)), [h.days]);
+  const fromServer = React.useMemo(() => new Set(h.days), [h.days]);
+  const [days, setDays] = useSynced(fromServer);
   const streak = streakOf(days, today);
   const weekDone = Array.from({ length: 7 }, (_, d) => addDays(monday, d)).filter((d) => days.has(d)).length;
   const cells = Array.from({ length: 140 }, (_, k) => addDays(today, -(139 - k)));

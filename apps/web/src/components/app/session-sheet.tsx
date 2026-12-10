@@ -40,14 +40,17 @@ export function SessionSheet({
   const [note, setNote] = React.useState("");
   const [confirmDelete, setConfirmDelete] = React.useState(false);
 
-  React.useEffect(() => {
+  // A different session (or fresh data for it) resets the form.
+  const [shown, setShown] = React.useState<SessionWithGoal | null>(null);
+  if (row !== shown) {
+    setShown(row);
     if (row) {
       setDate(row.s.date);
       setStart(row.s.start);
       setNote(row.s.note);
       setConfirmDelete(false);
     }
-  }, [row]);
+  }
 
   if (!row) return null;
   const s = row.s;
