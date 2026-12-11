@@ -71,7 +71,7 @@ export const RU: Record<string, string> = {
   "All goals →": "Все цели →",
   "Calendar →": "Календарь →",
   "Nothing planned today. A rest day counts too.": "Сегодня ничего не запланировано. День отдыха тоже считается.",
-  "All caught up 🎉": "Всё сделано 🎉",
+  "All caught up": "Всё сделано",
   "Nothing left on your plan. Set the next goal and your coach writes the next chapter.":
     "В плане больше ничего нет. Поставьте следующую цель, и тренер напишет новую главу.",
   "Set a goal and your coach plans every session.": "Поставьте цель, и тренер распланирует каждое занятие.",
@@ -84,7 +84,7 @@ export const RU: Record<string, string> = {
   "Tiny daily habits keep a hobby alive between sessions.": "Маленькие ежедневные привычки поддерживают хобби между занятиями.",
   "Ask your coach": "Спросите тренера",
   "Type or talk…": "Напишите или скажите…",
-  "🏁 Milestone:": "🏁 Этап:",
+  "Milestone:": "Этап:",
   "Milestone: {name}": "Этап: {name}",
   "{done} of {planned} sessions done this week · {time} practised": "{done} из {planned} занятий на этой неделе · {time} практики",
   "Move tonight's session to tomorrow": "Перенесите сегодняшнее занятие на завтра",
@@ -334,7 +334,7 @@ export const RU: Record<string, string> = {
   "Live tutorial ·": "Живой урок ·",
   "Close tutorial": "Закрыть урок",
   Done: "Готово",
-  "Welcome to Hobby Lifestyle 👋": "Добро пожаловать в Hobby Lifestyle 👋",
+  "Welcome to Hobby Lifestyle": "Добро пожаловать в Hobby Lifestyle",
   "A 60-second tour of how your AI coach turns a hobby into a plan you actually follow. Use the arrows or press → .":
     "Обзор за 60 секунд: как ИИ-тренер превращает хобби в план, которому вы правда следуете. Листайте стрелками или нажмите → .",
   "Your next lesson": "Ваш следующий урок",
@@ -369,8 +369,12 @@ export const RU: Record<string, string> = {
   "Start lesson opens a full-screen lesson: each step has a timer, a coaching tip and tutorials. Space pauses. Finish for XP and confetti.":
     "«Начать урок» открывает урок на весь экран: у каждого шага таймер, совет и материалы. Пробел — пауза. В конце — XP и конфетти.",
   "Add a tiny habit": "Добавьте маленькую привычку",
-  "Pick an emoji, name it, choose how often. The smaller the habit, the longer the streak.":
-    "Выберите эмодзи, назовите, укажите частоту. Чем меньше привычка, тем длиннее серия.",
+  "Pick an icon, name it, choose how often. The smaller the habit, the longer the streak.":
+    "Выберите значок, назовите, укажите частоту. Чем меньше привычка, тем длиннее серия.",
+  "Any habit": "Любая привычка",
+  "Music": "Музыка",
+  "Reading": "Чтение",
+  "Stretching": "Растяжка",
   "Tick it off": "Отмечайте",
   "Tap a day to tick it. The heatmap shows your last 20 weeks; the flame counts your streak.":
     "Нажмите на день, чтобы отметить. Карта показывает последние 20 недель, огонь считает серию.",
@@ -536,7 +540,7 @@ export const RU: Record<string, string> = {
   "{day} at {time}": "{day} в {time}",
   "Next lesson": "Следующее занятие",
   "Move or details": "Перенести или подробнее",
-  "Every lesson done 🎉": "Все занятия пройдены 🎉",
+  "Every lesson done": "Все занятия пройдены",
   "No lessons ahead": "Впереди занятий нет",
   "Ask your coach for the next chapter, or set a new goal.": "Попросите тренера о следующей главе или поставьте новую цель.",
   "Progress": "Прогресс",
@@ -595,7 +599,7 @@ export const RU: Record<string, string> = {
   "Reminders are on": "Напоминания включены",
   "You will hear from your coach 15 minutes before each lesson.": "Тренер напомнит вам за 15 минут до каждого занятия.",
   "Remind me 15 minutes before each lesson": "Напоминать за 15 минут до каждого занятия",
-  "{emoji} {title} at {time}": "{emoji} {title} в {time}",
+  "{title} at {time}": "{title} в {time}",
   "{minutes} minutes of {hobby}. Tap to start the lesson.": "{minutes} мин: {hobby}. Нажмите, чтобы начать занятие.",
   "Keep your {n}-day streak": "Сохраните серию: {n} дн.",
   "Ten minutes today is enough. Tap to practise.": "Сегодня хватит и десяти минут. Нажмите, чтобы позаниматься.",
@@ -606,7 +610,6 @@ export const RU: Record<string, string> = {
   "Notifications: {n} new": "Уведомления: новых {n}",
   "Mark all read": "Прочитать все",
   "All clear. Nothing needs you right now.": "Всё в порядке. Сейчас ничего не требует внимания.",
-  "{title} at {time}": "{title} в {time}",
   "Next: {title}": "Дальше: {title}",
   "Keep your streak alive": "Не прерывайте серию",
   "Practise today to keep your {n}-day streak.": "Позанимайтесь сегодня, чтобы сохранить серию ({n} дн.).",

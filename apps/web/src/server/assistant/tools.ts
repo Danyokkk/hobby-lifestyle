@@ -3,6 +3,7 @@ import { translate } from "@/lib/i18n";
 import { addDays, isoDate } from "@/lib/utils";
 import type { ToolDef } from "../ai/openai";
 import * as data from "../data";
+import { HABIT_ICONS, habitIcon } from "@/lib/icons";
 
 /**
  * What the assistant can do in the app. Every tool acts as the signed-in user only.
@@ -76,7 +77,7 @@ export const TOOLS: ToolDef[] = [
     description: "Create a small recurring habit.",
     parameters: {
       type: "object",
-      properties: { title: { type: "string" }, emoji: { type: "string" }, per_week: { type: "integer", minimum: 1, maximum: 7 } },
+      properties: { title: { type: "string" }, icon: { type: "string", enum: [...HABIT_ICONS] }, per_week: { type: "integer", minimum: 1, maximum: 7 } },
       required: ["title"],
       additionalProperties: false,
     },
@@ -305,7 +306,7 @@ async function runToolUnchecked(
     }
     case "create_habit": {
       if (!s("title").trim()) return { result: "Error: give the habit a title." };
-      const h = await data.createHabit(userId, { title: s("title").trim(), emoji: s("emoji").slice(0, 8) || undefined, perWeek: Number(args.per_week) || 7 });
+      const h = await data.createHabit(userId, { title: s("title").trim(), emoji: habitIcon(s("icon") || s("emoji"), s("title")), perWeek: Number(args.per_week) || 7 });
       return { result: `Habit created: ${h.title}.`, effect: { kind: "refresh" } };
     }
     case "open_page": {

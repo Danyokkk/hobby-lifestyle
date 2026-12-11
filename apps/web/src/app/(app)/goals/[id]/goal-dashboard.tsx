@@ -102,7 +102,7 @@ export function GoalDashboard({ detail, onOpen }: { detail: Detail; onOpen: (row
           ) : (
             <div className="relative">
               <span className="rounded-full bg-on-ink/10 px-2.5 py-1 text-[13px] font-medium text-on-ink">{t("Next lesson")}</span>
-              <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">{done === sessions.length ? t("Every lesson done 🎉") : t("No lessons ahead")}</h2>
+              <h2 className="mt-4 text-[28px] font-semibold tracking-[-0.03em]">{done === sessions.length ? t("Every lesson done") : t("No lessons ahead")}</h2>
               <p className="mt-2 max-w-md text-[14px] text-on-ink/70">{t("Ask your coach for the next chapter, or set a new goal.")}</p>
             </div>
           )}

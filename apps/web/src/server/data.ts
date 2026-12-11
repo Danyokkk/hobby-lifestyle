@@ -20,6 +20,7 @@ import { addDays, daysBetween, isoDate, parseIso, weekStart } from "@/lib/utils"
 import type { GoalInput, PlanDraft, ScheduledSession } from "./planner";
 import { schedule, steps, weeksBetween } from "./planner";
 import { queueCalendarSync } from "./google/queue";
+import { goalIcon, habitIcon } from "@/lib/icons";
 
 export type Goal = typeof goal.$inferSelect;
 export type Practice = typeof practice.$inferSelect;
@@ -124,7 +125,7 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
       id: goalId,
       userId,
       hobby: style.name === input.hobby ? style.name : input.hobby,
-      emoji: style.emoji,
+      emoji: goalIcon(input.hobby, style.icon),
       color: style.color,
       target: input.target,
       level: input.level,
@@ -171,7 +172,7 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
           userId,
           goalId,
           title: h.title,
-          emoji: h.emoji,
+          emoji: habitIcon(h.emoji, h.title),
           perWeek: h.perWeek,
           color: style.color,
         })),
@@ -400,7 +401,7 @@ export async function createHabit(
       id: newId("hb"),
       userId,
       title: input.title.slice(0, 80),
-      emoji: input.emoji || "✅",
+      emoji: habitIcon(input.emoji, input.title),
       perWeek: Math.min(7, Math.max(1, input.perWeek ?? 7)),
       goalId: input.goalId ?? null,
       color: input.color ?? "#EE6A35",

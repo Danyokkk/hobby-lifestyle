@@ -140,7 +140,7 @@ export const goal = hl.table(
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
     hobby: text("hobby").notNull(),
-    emoji: text("emoji").notNull().default("✨"),
+    emoji: text("emoji").notNull().default("sparkle"),
     color: text("color").notNull().default("#EE6A35"),
     target: text("target").notNull(),
     level: text("level").notNull(),
@@ -247,7 +247,7 @@ export const habit = hl.table(
       .references(() => user.id, { onDelete: "cascade" }),
     goalId: text("goal_id").references(() => goal.id, { onDelete: "set null" }),
     title: text("title").notNull(),
-    emoji: text("emoji").notNull().default("✅"),
+    emoji: text("emoji").notNull().default("check"),
     color: text("color").notNull().default("#EE6A35"),
     perWeek: integer("per_week").notNull().default(7),
     archived: boolean("archived").notNull().default(false),

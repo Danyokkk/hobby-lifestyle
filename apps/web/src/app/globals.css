@@ -144,6 +144,16 @@
 }
 
 @layer components {
+  /* One icon language: monochrome Lucide line icons at a 1.5 stroke, in currentColor. */
+  svg.lucide {
+    stroke-width: 1.5;
+  }
+  /* The refined container for hobby and habit icons: hairline border, soft surface. */
+  .icon-frame {
+    border: 1px solid var(--line-strong);
+    background: color-mix(in oklab, var(--wash) 65%, transparent);
+    color: var(--ink);
+  }
   .display {
     font-size: clamp(40px, 6vw, 72px);
     line-height: 0.98;

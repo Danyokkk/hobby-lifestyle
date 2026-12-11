@@ -95,7 +95,7 @@ export async function runReminders(): Promise<{ lessons: number; nudges: number 
       const inMin = timeToMinutes(s.start) - now.minutes;
       if (s.remindedAt || inMin < 0 || inMin > 15) continue;
       await sendToUser(userId, {
-        title: tr("{emoji} {title} at {time}", { emoji: s.emoji, title: s.title, time: s.start }),
+        title: tr("{title} at {time}", { title: s.title, time: s.start }),
         body: tr("{minutes} minutes of {hobby}. Tap to start the lesson.", { minutes: s.minutes, hobby: tr(s.hobby) }),
         url: `/lesson/${s.id}`,
         tag: `lesson-${s.id}`,

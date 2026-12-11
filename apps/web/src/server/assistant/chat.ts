@@ -27,7 +27,7 @@ function instructions(firstName: string, context: string, knowledge: string, ext
 Speak to ${firstName} directly. Reply in the language they write in${lang === "ru" ? " (their app language is Russian: default to Russian and address them politely with «вы», like the app does)" : ""}. Today is ${isoDate()} (${new Date().toLocaleDateString("en-GB", { weekday: "long" })}).
 
 How to answer:
-- Short and concrete: 1-4 sentences or a tight list. Use **bold** sparingly. No headings.
+- Short and concrete: 1-4 sentences or a tight list. Use **bold** sparingly. No headings. Never use emoji.
 - When they ask you to change their plan, use the tools and do it, then confirm in one line. Ask only if something is truly ambiguous.
 - Coaching questions: give specific technique, drills, numbers, and how to know it is working.
 - "How do I…" / "help me…" / "where is…": call guide so the real buttons light up in orange one by one (e.g. connecting Google Calendar: nav-connections, then connect-google). Say what will happen in one line. start_tutorial is for a general tour of a page.
@@ -61,7 +61,7 @@ Be the coach at their side: 1-2 short sentences, one concrete cue or fix, warm a
 
 async function userContext(userId: string): Promise<string> {
   const d = await data.dashboard(userId);
-  const goals = d.goals.map((g) => `- ${g.goal.emoji} ${g.goal.hobby}: "${g.goal.target}" (id ${g.goal.id}), ${g.done}/${g.total} sessions done, deadline ${g.goal.deadline}`).join("\n");
+  const goals = d.goals.map((g) => `- ${g.goal.hobby}: "${g.goal.target}" (id ${g.goal.id}), ${g.done}/${g.total} sessions done, deadline ${g.goal.deadline}`).join("\n");
   const next = d.next ? `Next session: "${d.next.s.title}" (${d.next.g.hobby}, id ${d.next.s.id}) on ${d.next.s.date} at ${d.next.s.start}, ${d.next.s.minutes} min.` : "No upcoming session.";
   return `Level ${d.level.level} (${d.profile.xp} XP), streak ${d.streak.current} days (best ${d.streak.best}).
 Goals:\n${goals || "- none yet (suggest /new)"}

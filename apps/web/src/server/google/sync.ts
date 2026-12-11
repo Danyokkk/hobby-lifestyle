@@ -87,7 +87,7 @@ function eventBody(s: typeof practice.$inferSelect, g: { hobby: string; emoji: s
   const endDate = end >= 1440 ? addDays(s.date, 1) : s.date;
   const steps = s.steps.map((x) => `• ${x.title} (${x.minutes} min)`).join("\n");
   return {
-    summary: `${s.status === "done" ? "✓ " : ""}${g.emoji} ${s.title}`,
+    summary: `${s.status === "done" ? "Done · " : ""}${s.title} · ${g.hobby}`,
     description: `${g.hobby} · week ${s.week}${s.detail ? `\n${s.detail}` : ""}${steps ? `\n\n${steps}` : ""}\n\nStart the lesson: ${env().PUBLIC_URL}/lesson/${s.id}`,
     start: { dateTime: `${s.date}T${s.start}:00`, timeZone: tz },
     end: { dateTime: `${endDate}T${minutesToTime(end)}:00`, timeZone: tz },

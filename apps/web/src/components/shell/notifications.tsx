@@ -164,7 +164,7 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
       icon = <CalendarClock className="size-[18px]" />;
       tone = "bg-accent-wash text-accent-deep";
       title = n.today ? t("{title} at {time}", { title: n.title, time: n.start }) : t("Next: {title}", { title: n.title });
-      body = `${n.emoji} ${t(n.hobby)} · ${n.today ? t("Today") : day(n.date)}, ${n.start}`;
+      body = `${t(n.hobby)} · ${n.today ? t("Today") : day(n.date)}, ${n.start}`;
       break;
     case "streak":
       icon = <Flame className="size-[18px]" />;
@@ -181,7 +181,7 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
       icon = <Target className="size-[18px]" />;
       tone = "bg-amber-bg text-amber";
       title = n.daysLeft === 0 ? t("Deadline today") : `${n.daysLeft} ${plural(n.daysLeft, lang, ["day left", "days left"], ["день остался", "дня осталось", "дней осталось"])}`;
-      body = `${n.emoji} ${n.target}`;
+      body = n.target;
       break;
     case "xp":
       icon = <Sparkles className="size-[18px]" />;

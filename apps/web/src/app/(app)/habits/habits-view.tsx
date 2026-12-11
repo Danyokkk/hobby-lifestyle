@@ -15,14 +15,18 @@ import { burst, originOf, rewardToast } from "@/lib/celebrate";
 import { addDays, cn, DAY_NAMES, isoDate, weekStart } from "@/lib/utils";
 import { streakOf } from "./streak";
 import { useSynced } from "@/lib/hooks";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
+import { HABIT_ICONS, type IconKey } from "@/lib/icons";
 
-const EMOJIS = ["✅", "🎸", "🏃", "✏️", "📚", "🧘", "🍳", "🎹", "💧", "🌱", "📷", "♟️"];
+
+/** Names for the habit icons (screen readers and tooltips). */
+const ICON_LABEL: Partial<Record<IconKey, string>> = { check: "Any habit", guitar: "Music", running: "Running", drawing: "Drawing", reading: "Reading", yoga: "Stretching" };
 
 export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
   const t = useT();
   const router = useRouter();
   const [title, setTitle] = React.useState("");
-  const [emoji, setEmoji] = React.useState("✅");
+  const [emoji, setEmoji] = React.useState<IconKey>("check");
   const [perWeek, setPerWeek] = React.useState(7);
   const [adding, setAdding] = React.useState(false);
   const today = isoDate();
@@ -50,9 +54,16 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
         data-tour="habit-form" className="card mb-6 flex flex-wrap items-center gap-3 p-3"
       >
         <div className="flex gap-1">
-          {EMOJIS.slice(0, 6).map((em) => (
-            <button key={em} type="button" onClick={() => setEmoji(em)} className={cn("grid size-9 place-items-center rounded-xl text-[18px] transition", emoji === em ? "bg-ink" : "hover:bg-wash")}>
-              {em}
+          {HABIT_ICONS.slice(0, 6).map((key) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setEmoji(key)}
+              aria-pressed={emoji === key}
+              aria-label={t(ICON_LABEL[key] ?? key)}
+              className={cn("grid size-9 place-items-center rounded-xl border transition", emoji === key ? "border-ink bg-ink text-on-ink" : "border-transparent text-muted hover:border-line hover:text-ink")}
+            >
+              <HobbyIcon value={key} size="sm" framed={false} />
             </button>
           ))}
         </div>
@@ -118,7 +129,7 @@ function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: num
   return (
     <motion.div layout initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ delay: i * 0.04 }} className="card p-5">
       <div className="flex items-start gap-3">
-        <span className="grid size-11 place-items-center rounded-2xl bg-wash text-[22px]">{h.emoji}</span>
+        <HobbyIcon value={h.emoji} name={h.title} size="md" />
         <div className="min-w-0 flex-1">
           <div className="break-words font-semibold text-ink">{h.title}</div>
           <div className="text-[13px] text-muted">

@@ -8,6 +8,7 @@ import { quickAddSessionAction } from "@/app/actions";
 import { useLocale, useT } from "@/lib/i18n-client";
 import { addDays, cn, isoDate, parseIso } from "@/lib/utils";
 import { parseQuickAdd, type QuickToken } from "@/lib/quick-add";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 const TONE: Record<QuickToken["kind"], string> = {
   date: "bg-blue-500/15 text-transparent",
@@ -54,7 +55,7 @@ export function QuickAdd({
     const r = await quickAddSessionAction({ goalId: goal.id, date, start, minutes, title: title.slice(0, 120) }).catch(() => null);
     setBusy(false);
     if (!r) return void toast.error(t("Could not add it. Try again."));
-    toast(t("Added: {title}", { title }), { description: `${goal.emoji} ${dayLabel}, ${start} · ${minutes} ${t("min")}` });
+    toast(t("Added: {title}", { title }), { description: `${t(goal.hobby)} · ${dayLabel}, ${start} · ${minutes} ${t("min")}` });
     setText("");
     onAdded?.(date);
     router.refresh();
@@ -117,14 +118,14 @@ export function QuickAdd({
                 <Timer className="size-3" /> {minutes} {t("min")}
               </span>
               {parsed.goalId ? (
-                <span className="rounded-full bg-accent/20 px-2 py-0.5 text-accent-deep">
-                  {goal.emoji} {t(goal.hobby)}
+                <span className="inline-flex items-center gap-1 rounded-full bg-accent/20 px-2 py-0.5 text-accent-deep">
+                  <HobbyIcon name={goal.hobby} value={goal.emoji} size="xs" framed={false} className="size-3" /> {t(goal.hobby)}
                 </span>
               ) : (
                 <select value={goal.id} onChange={(e) => setPick(e.target.value)} className="rounded-full bg-wash px-2 py-0.5 text-ink outline-none" aria-label={t("Goal")}>
                   {goals.map((g) => (
                     <option key={g.id} value={g.id}>
-                      {g.emoji} {t(g.hobby)}
+                      {t(g.hobby)}
                     </option>
                   ))}
                 </select>

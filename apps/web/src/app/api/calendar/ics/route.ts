@@ -32,7 +32,7 @@ export async function GET(req: Request) {
     const [g] = await db().select({ id: goal.id }).from(goal).where(and(eq(goal.id, goalId), eq(goal.userId, u.id)));
     if (!g) return new Response("Not found.", { status: 404 });
   }
-  const name = goalId && rows[0] ? `${rows[0].g.emoji} ${rows[0].g.target}` : BRAND.name;
+  const name = goalId && rows[0] ? `${rows[0].g.hobby}: ${rows[0].g.target}` : BRAND.name;
   const ics = buildIcs(
     rows.map(({ s, g }) => ({ id: s.id, date: s.date, start: s.start, minutes: s.minutes, title: s.title, detail: s.detail, hobby: g.hobby, emoji: g.emoji, steps: s.steps })),
     safeZone(p?.tz),

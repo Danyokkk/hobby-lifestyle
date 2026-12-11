@@ -73,7 +73,7 @@ export function SessionSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={s.title} description={`${row.g.emoji} ${t(row.g.hobby)} · ${t("week {n}", { n: s.week })}`}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={s.title} description={`${t(row.g.hobby)} · ${t("week {n}", { n: s.week })}`}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">

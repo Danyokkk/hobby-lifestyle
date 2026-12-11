@@ -12,6 +12,7 @@ import { Input, Label, Segmented } from "@/components/ui/primitives";
 import { Logo } from "@/components/shell/logo";
 import { ease } from "@/lib/motion";
 import { useClientValue } from "@/lib/hooks";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 export function LoginView({ google, initialMode, error }: { google: boolean; initialMode: "signin" | "signup"; error: string }) {
   const router = useRouter();
@@ -283,12 +284,12 @@ function AuthArt() {
                 return (
                   <motion.div
                     key={h.name}
-                    className="absolute grid size-14 place-items-center rounded-2xl border border-white/10 bg-white/5 text-[26px] backdrop-blur"
+                    className="absolute grid size-14 place-items-center rounded-2xl border border-white/10 bg-white/5 text-white/85 backdrop-blur"
                     style={{ left: Math.round(Math.cos(a) * r - 28), top: Math.round(Math.sin(a) * r - 28) }}
                     animate={{ rotate: ring ? 360 : -360 }}
                     transition={{ duration: ring ? 40 : 60, repeat: Infinity, ease: "linear" }}
                   >
-                    {h.emoji}
+                    <HobbyIcon value={h.icon} size="md" framed={false} className="size-6" />
                   </motion.div>
                 );
               })}

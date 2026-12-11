@@ -4,29 +4,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AnimatePresence, motion, useScroll, useSpring, useTransform, useInView } from "motion/react";
-import {
-  ArrowRight,
-  Bot,
-  CalendarCheck2,
-  Check,
-  Flame,
-  GraduationCap,
-  LayoutGrid,
-  Mic,
-  Minus,
-  Play,
-  Sparkles,
-  Target,
-  Terminal,
-  Timer,
-  TrendingUp,
-} from "lucide-react";
+import { ArrowRight, Bot, CalendarCheck2, Check, Flag, Flame, GraduationCap, LayoutGrid, Mic, Minus, Play, Sparkles, Target, Terminal, Timer, TrendingUp } from "lucide-react";
 import { BRAND, HOBBIES } from "@hobby/config";
 import { Logo } from "@/components/shell/logo";
 import { Button } from "@/components/ui/button";
 import { FlameIcon } from "@/components/ui/animated-icon";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 const WORDS = ["guitar", "running", "drawing", "piano", "cooking", "chess", "yoga", "any hobby"];
 
@@ -200,7 +185,7 @@ function HeroMock() {
             <div className="relative overflow-hidden rounded-[22px] bg-ink p-6 text-on-ink">
               <motion.div className="absolute -right-16 -top-16 size-64 rounded-full bg-accent blur-3xl" animate={{ opacity: [0.35, 0.6, 0.35] }} transition={{ duration: 5, repeat: Infinity }} />
               <div className="relative">
-                <div className="text-[12px] text-on-ink/60">Next up · 🎸 Guitar · Today 19:00–19:30</div>
+                <div className="flex items-center gap-1.5 text-[12px] text-on-ink/60">Next up · <HobbyIcon value="guitar" size="xs" framed={false} className="size-3.5" /> Guitar · Today 19:00–19:30</div>
                 <div className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.03em]">G–C–D changes at 80 bpm</div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {["Warm up · 5′", "One-minute changes · 10′", "Song 2 slow · 12′", "Record · 3′"].map((s) => (
@@ -221,7 +206,7 @@ function HeroMock() {
                   {[0, 1].map((r) =>
                     (k + r) % 3 === 0 ? (
                       <motion.div key={r} initial={{ opacity: 0, y: -10 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + k * 0.08 + r * 0.1 }} viewport={{ once: true }} className="h-10 rounded-lg border-l-[3px] px-1.5 py-1 text-[10px] font-medium text-ink" style={{ borderColor: r ? "#16A34A" : "#EE6A35", background: r ? "rgb(22 163 74 / 10%)" : "rgb(238 106 53 / 12%)" }}>
-                        {r ? "🏃 Run" : "🎸 Lesson"}
+                        <span className="flex items-center gap-1"><HobbyIcon value={r ? "running" : "guitar"} size="xs" framed={false} className="size-3" />{r ? "Run" : "Lesson"}</span>
                       </motion.div>
                     ) : (
                       <div key={r} className="h-10 rounded-lg bg-surface-2" />
@@ -260,7 +245,7 @@ function HeroMock() {
                     <span className="inline-flex items-center gap-1 rounded-full bg-accent-wash px-2 py-0.5 text-[11px] font-medium text-accent-deep">
                       <Check className="size-3" /> Moved to Fri 19:00
                     </span>
-                    <p className="text-[12.5px] text-body">Done, and I bumped the drill to 90 bpm. Google Calendar is updated too. 🎸</p>
+                    <p className="text-[12.5px] text-body">Done, and I bumped the drill to 90 bpm. Google Calendar is updated too.</p>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -270,12 +255,12 @@ function HeroMock() {
       </div>
       {/* Floating chips */}
       {[
-        { t: "+70 XP", c: "left-[-12px] top-[30%]", d: 0 },
-        { t: "🏁 Milestone: Song 1", c: "right-[-18px] top-[12%]", d: 1 },
-        { t: "✓ Synced to Google", c: "right-[6%] bottom-[-14px]", d: 2 },
+        { t: "+70 XP", c: "left-[-12px] top-[30%]", d: 0, icon: Sparkles },
+        { t: "Milestone: Song 1", c: "right-[-18px] top-[12%]", d: 1, icon: Flag },
+        { t: "Synced to Google", c: "right-[6%] bottom-[-14px]", d: 2, icon: Check },
       ].map((f) => (
         <motion.div key={f.t} className={cn("absolute hidden rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-medium text-ink shadow-[var(--shadow-float)] md:block", f.c)} animate={{ y: [0, -8, 0] }} transition={{ duration: 3.5, repeat: Infinity, delay: f.d * 0.6 }}>
-          {f.t}
+          <span className="flex items-center gap-1.5"><f.icon className="size-3.5 text-muted" aria-hidden />{f.t}</span>
         </motion.div>
       ))}
     </motion.div>
@@ -291,7 +276,7 @@ function Marquee() {
       <motion.div className="flex w-max gap-3" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 30, repeat: Infinity, ease: "linear" }}>
         {items.map((h, k) => (
           <span key={k} className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-[14px] text-ink">
-            <span className="text-[18px]">{h.emoji}</span> {h.name}
+            <HobbyIcon value={h.icon} size="sm" framed={false} className="text-muted" /> {h.name}
           </span>
         ))}
       </motion.div>
@@ -384,7 +369,7 @@ function StoryVisual({ kind }: { kind: string }) {
               <div className="relative h-56 rounded-2xl bg-surface-2">
                 {k % 2 === 0 && (
                   <motion.div initial={{ y: -40, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 200, damping: 14, delay: 0.2 + k * 0.12 }} className="absolute inset-x-1.5 top-24 rounded-xl border-l-[3px] border-accent bg-accent-wash p-2 text-[11px] font-semibold text-ink">
-                    🎸 19:00
+                    <span className="flex items-center gap-1"><HobbyIcon value="guitar" size="xs" framed={false} className="size-3" /> 19:00</span>
                   </motion.div>
                 )}
               </div>

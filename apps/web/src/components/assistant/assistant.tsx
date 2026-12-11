@@ -8,7 +8,7 @@ import { updateProfileAction } from "@/app/actions";
 import { useDictation } from "@/components/voice/voice-button";
 import { startTour } from "@/components/tour/bus";
 import { queueWizardFill, startGuide, type GuideStep, type WizardFill } from "@/components/guide/bus";
-import { cn } from "@/lib/utils";
+import { cn, stripEmoji } from "@/lib/utils";
 import { ease } from "@/lib/motion";
 
 type Msg = {
@@ -33,7 +33,7 @@ const SUGGESTIONS: Record<string, string[]> = {
 
 /** Minimal Markdown: **bold**, `code`, links and "- " lists. */
 function Rich({ text }: { text: string }) {
-  const lines = text.split("\n");
+  const lines = stripEmoji(text).split("\n");
   const inline = (s: string, k: number) =>
     s.split(/(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/\S+)/g).map((part, i) => {
       if (part.startsWith("**") && part.endsWith("**")) return <strong key={`${k}-${i}`} className="font-semibold text-ink">{part.slice(2, -2)}</strong>;
@@ -280,7 +280,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
               {!msgs.length && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="pt-4">
-                  <div className="text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">{t("Hi")}{" "}{firstName}! 👋</div>
+                  <div className="text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">{t("Hi")}{" "}{firstName}!</div>
                   <p className="mt-1 text-[14px] text-muted">{t("Ask me anything about your hobby, or tell me what to change. I can move sessions, add habits, start lessons and show you around. Press the mic and just talk.")}</p>
                   <div className="mt-5 space-y-2">
                     {suggestions.map((s, i) => (

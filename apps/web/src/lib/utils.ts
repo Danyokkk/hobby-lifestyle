@@ -91,3 +91,8 @@ export function resourceMeta(r: { kind?: string; source?: string; url: string },
   const parts = [r.kind ? t(r.kind) : "", r.source?.trim() ?? ""].filter(Boolean);
   return parts.length ? parts.join(" · ") : hostOf(r.url);
 }
+
+/** Removes emoji (pictographs, their variation selectors and joiners): the UI uses line icons only. */
+export function stripEmoji(text: string): string {
+  return text.replace(/\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Emoji_Modifier}]*/gu, "").replace(/[\u{FE0F}\u{200D}]/gu, "").replace(/ {2,}/g, " ");
+}

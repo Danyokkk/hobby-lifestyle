@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { toast } from "sonner";
-import { Archive, CalendarDays, CalendarPlus, Check, Flag, Play, Trash2 } from "lucide-react";
+import { Archive, BookOpen, CalendarDays, CalendarPlus, Check, Flag, Play, Repeat, Trash2, Trophy } from "lucide-react";
 import type { goalDetail, SessionWithGoal } from "@/server/data";
 import { archiveGoalAction, deleteGoalAction, moveSkillAction } from "@/app/actions";
 import { PageHeader } from "@/components/shell/shell";
@@ -20,9 +20,9 @@ import { useOpenRow, useSynced } from "@/lib/hooks";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof goalDetail>>>;
 const STAGES = [
-  { key: "todo", label: "To learn", emoji: "📚" },
-  { key: "practicing", label: "Practising", emoji: "🔁" },
-  { key: "mastered", label: "Mastered", emoji: "🏆" },
+  { key: "todo", label: "To learn", icon: BookOpen },
+  { key: "practicing", label: "Practising", icon: Repeat },
+  { key: "mastered", label: "Mastered", icon: Trophy },
 ] as const;
 
 export function GoalView({ detail, fresh, google, calendarJustConnected }: { detail: Detail; fresh: boolean; google: boolean; calendarJustConnected: boolean }) {
@@ -64,7 +64,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
   return (
     <div>
       <PageHeader
-        eyebrow={`${goal.emoji} ${t(goal.hobby)} · ${t(goal.level)}`}
+        eyebrow={`${t(goal.hobby)} · ${t(goal.level)}`}
         title={goal.target}
         subtitle={goal.summary}
         actions={
@@ -130,7 +130,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
                     <div className="mt-3 flex flex-wrap gap-2">
                       {weekSessions.map((s) => (
                         <button key={s.id} onClick={() => setOpen({ s, g })} className={cn("rounded-full border px-3 py-1 text-[12px] transition hover:border-line-strong", s.status === "done" ? "border-transparent bg-green-bg text-green" : s.status === "skipped" ? "border-line text-faint line-through" : "border-line text-body")}>
-                          {s.status === "done" ? "✓ " : ""}
+                          {s.status === "done" && <Check className="-ml-0.5 mr-1 inline size-3" aria-label={t("Done")} />}
                           {s.title} · {formatDay(s.date, locale).split(",")[0]}
                         </button>
                       ))}
@@ -163,8 +163,8 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
               }}
             >
               <div className="mb-3 flex items-center justify-between px-1">
-                <span className="text-[14px] font-semibold text-ink">
-                  {st.emoji} {t(st.label)}
+                <span className="flex items-center gap-2 text-[14px] font-semibold text-ink">
+                  <st.icon className="size-4 text-muted" aria-hidden /> {t(st.label)}
                 </span>
                 <span className="text-[12px] text-faint">{skills.filter((s) => s.stage === st.key).length}</span>
               </div>

@@ -19,6 +19,7 @@ import { burst, originOf, rewardToast } from "@/lib/celebrate";
 import { DAY_NAMES, addDays, cn, daysBetween, greeting, isoDate, minutesLabel, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useClientValue, useOpenRow, useSynced } from "@/lib/hooks";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 type Data = Awaited<ReturnType<typeof dashboard>>;
 
@@ -38,13 +39,6 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
           <div className="eyebrow mb-2">{formatDay(today, locale)}</div>
           <h1 className="title break-words">
             {t(hello)}, {firstName}
-            <motion.span
-              className="ml-2 inline-block origin-[70%_70%]"
-              animate={{ rotate: [0, 16, -8, 14, -4, 10, 0] }}
-              transition={{ duration: 1.6, delay: 0.6 }}
-            >
-              👋
-            </motion.span>
           </h1>
           <p className="mt-2 text-[15px] text-muted">
             {data.week.planned
@@ -104,7 +98,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
                       style={{ background: goal.color }}
                     />
                     <div className="flex items-start justify-between gap-3">
-                      <span className="grid size-11 place-items-center rounded-2xl bg-wash text-[22px]">{goal.emoji}</span>
+                      <HobbyIcon name={goal.hobby} value={goal.emoji} size="md" />
                       <Badge tone={left <= 7 ? "amber" : "neutral"}>{left} {plural(left, lang, ["day left", "days left"], ["день остался", "дня осталось", "дней осталось"])}</Badge>
                     </div>
                     <div className="mt-4 text-[13px] text-muted">{t(goal.hobby)}</div>
@@ -182,8 +176,9 @@ function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
       <div className="relative">
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-on-ink/70">
           <span className="rounded-full bg-on-ink/10 px-2.5 py-1 font-medium text-on-ink">{t("Next up")}</span>
-          <span>
-            {row.g.emoji} {t(row.g.hobby)}
+          <span className="inline-flex items-center gap-1.5">
+            <HobbyIcon name={row.g.hobby} value={row.g.emoji} size="xs" framed={false} className="size-3.5" />
+            {t(row.g.hobby)}
           </span>
           <span>·</span>
           <span className="inline-flex items-center gap-1">
@@ -220,7 +215,7 @@ function NoNext() {
     <div className="relative overflow-hidden rounded-[28px] border border-line bg-surface p-8">
       <div className="dotgrid pointer-events-none absolute inset-0 opacity-60" />
       <div className="relative">
-        <h2 className="text-[26px] font-semibold tracking-[-0.03em]">{t("All caught up 🎉")}</h2>
+        <h2 className="text-[26px] font-semibold tracking-[-0.03em]">{t("All caught up")}</h2>
         <p className="mt-2 max-w-lg text-muted">{t("Nothing left on your plan. Set the next goal and your coach writes the next chapter.")}</p>
         <Button asChild className="mt-5" variant="accent">
           <Link href="/new">
@@ -255,8 +250,10 @@ export function SessionRow({ row, onOpen }: { row: SessionWithGoal; onOpen: () =
       </button>
       <button onClick={onOpen} className="min-w-0 flex-1 text-left">
         <div className={`truncate font-medium ${done ? "text-faint line-through" : "text-ink"}`}>{row.s.title}</div>
-        <div className="text-[13px] text-muted">
-          {row.g.emoji} {t(row.g.hobby)} · {row.s.start} · {row.s.minutes} {t("min")}</div>
+        <div className="flex items-center gap-1.5 text-[13px] text-muted">
+          <HobbyIcon name={row.g.hobby} value={row.g.emoji} size="xs" framed={false} className="size-3.5" />
+          <span className="truncate">{t(row.g.hobby)} · {row.s.start} · {row.s.minutes} {t("min")}</span>
+        </div>
       </button>
       {!done && row.s.status !== "skipped" && (
         <Button asChild size="sm" variant="soft" className="opacity-0 transition group-hover:opacity-100 max-lg:opacity-100">
@@ -312,7 +309,7 @@ function StreakCard({ data }: { data: Data }) {
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ delay: 0.3 + i * 0.05, type: "spring", stiffness: 400, damping: 20 }}
               >
-                {lit ? "🔥" : ""}
+                {lit ? <Flame className="size-4" aria-hidden /> : null}
               </motion.div>
               <span className="text-[11px] text-faint">{d}</span>
             </div>
@@ -358,7 +355,7 @@ function HabitsCard({ habits }: { habits: Data["habits"] }) {
                 }}
               >
                 <CheckBurst checked={done} color={h.color} size={24} />
-                <span className="text-[18px]">{h.emoji}</span>
+                <HobbyIcon value={h.emoji} name={h.title} size="sm" />
                 <span className={`flex-1 text-[14px] ${done ? "text-faint line-through" : "text-ink"}`}>{h.title}</span>
               </button>
             );

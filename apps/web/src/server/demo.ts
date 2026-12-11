@@ -97,8 +97,8 @@ export async function seedDemo(userId: string) {
 
   await db().transaction(async (tx) => {
     await tx.insert(goal).values([
-      { id: goalId, userId, hobby: "Guitar", emoji: "🎸", color: "#EE6A35", target: input.target, level: input.level, startDate: start, deadline: input.deadline, weeks: 8, summary: draft.summary, source: "builtin" },
-      { id: runId, userId, hobby: "Running", emoji: "🏃", color: "#16A34A", target: "Run 5 km without stopping", level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
+      { id: goalId, userId, hobby: "Guitar", emoji: "guitar", color: "#EE6A35", target: input.target, level: input.level, startDate: start, deadline: input.deadline, weeks: 8, summary: draft.summary, source: "builtin" },
+      { id: runId, userId, hobby: "Running", emoji: "running", color: "#16A34A", target: "Run 5 km without stopping", level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
     ]);
     await tx.insert(milestone).values([
       ...draft.weeks.map((w) => ({ id: newId("ms"), goalId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
@@ -111,8 +111,8 @@ export async function seedDemo(userId: string) {
     const h1 = newId("hb");
     const h2 = newId("hb");
     await tx.insert(habit).values([
-      { id: h1, userId, goalId, title: "Pick up the guitar for 5 minutes", emoji: "🎸", color: "#EE6A35", perWeek: 7 },
-      { id: h2, userId, title: "Stretch after work", emoji: "🧘", color: "#16A34A", perWeek: 5 },
+      { id: h1, userId, goalId, title: "Pick up the guitar for 5 minutes", emoji: "guitar", color: "#EE6A35", perWeek: 7 },
+      { id: h2, userId, title: "Stretch after work", emoji: "yoga", color: "#16A34A", perWeek: 5 },
     ]);
     const logs: { habitId: string; date: string }[] = [];
     for (let d = 1; d <= 18; d++) {

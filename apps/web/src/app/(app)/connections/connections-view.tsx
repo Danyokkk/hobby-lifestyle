@@ -243,7 +243,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = 
               ["Change it anywhere", "Drag it in Google or in the app: both stay the same, within minutes."],
             ].map(([title, d], i) => (
               <motion.div key={title} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }} className="flex gap-3 py-2">
-                <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-[12px] font-bold", cal.connected && i === 0 ? "bg-green text-white" : "bg-ink text-on-ink")}>{cal.connected && i === 0 ? "✓" : i + 1}</span>
+                <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-[12px] font-bold", cal.connected && i === 0 ? "bg-green text-white" : "bg-ink text-on-ink")}>{cal.connected && i === 0 ? <Check className="size-3.5" aria-label={t("Done")} /> : i + 1}</span>
                 <div>
                   <div className="text-[14px] font-semibold text-ink">{t(title!)}</div>
                   <div className="text-[13px] text-muted">{t(d!)}</div>

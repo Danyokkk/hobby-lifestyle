@@ -9,6 +9,7 @@ import { PageHeader } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Empty } from "@/components/ui/primitives";
 import { daysBetween, isoDate } from "@/lib/utils";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 export const metadata = { title: "Goals" };
 
@@ -51,7 +52,7 @@ export default async function GoalsPage() {
               <Link key={g.id} href={`/goals/${g.id}`} data-guide="goal-card" className="card group relative overflow-hidden p-6 transition hover:-translate-y-0.5 hover:border-line-strong">
                 <div className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full opacity-15 blur-2xl transition group-hover:opacity-30" style={{ background: g.color }} />
                 <div className="flex items-start justify-between">
-                  <span className="grid size-12 place-items-center rounded-2xl bg-wash text-[24px]">{g.emoji}</span>
+                  <HobbyIcon name={g.hobby} value={g.emoji} size="lg" />
                   {g.status === "active" ? <Badge tone={left < 7 ? "amber" : "neutral"}>{left >= 0 ? `${left} ${plural(left, lang, ["day left", "days left"], ["день остался", "дня осталось", "дней осталось"])}` : tr("Past deadline")}</Badge> : <Badge>{tr(g.status)}</Badge>}
                 </div>
                 <div className="mt-5 text-[13px] text-muted">

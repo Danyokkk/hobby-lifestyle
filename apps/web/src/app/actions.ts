@@ -77,7 +77,7 @@ export async function toggleHabitAction(habitId: string, date?: string) {
 
 const newHabit = z.object({
   title: z.string().trim().min(1).max(80),
-  emoji: z.string().max(8).optional(),
+  emoji: z.string().max(20).optional(),
   perWeek: z.number().int().min(1).max(7).optional(),
 });
 

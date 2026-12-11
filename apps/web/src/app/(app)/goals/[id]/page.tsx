@@ -16,7 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const user = await requireUser();
   const { id } = await params;
   const detail = await loadGoal(user.id, id);
-  return { title: detail ? `${detail.goal.emoji} ${detail.goal.hobby}` : "Goal" };
+  return { title: detail ? detail.goal.hobby : "Goal" };
 }
 
 export default async function GoalPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; calendar?: string }> }) {

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { ArrowRight, BookOpen, Check, ExternalLink, Footprints, ListChecks, NotebookPen, Pause, Play, SkipForward, Sparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ExternalLink, Flag, Footprints, ListChecks, NotebookPen, Pause, Play, SkipForward, Sparkles, X } from "lucide-react";
 import type { SessionWithGoal } from "@/server/data";
 import { completeSessionAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import { useNow } from "@/lib/hooks";
 import { ease } from "@/lib/motion";
 import { cn, resourceMeta, youtubeId } from "@/lib/utils";
 import { CoachPanel, type CoachMsg } from "./coach-panel";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 function fmt(sec: number) {
   const s = Math.max(0, Math.round(sec));
@@ -300,7 +301,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
 
       <header className="relative z-10 flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white/10 text-[20px]">{row.g.emoji}</span>
+          <HobbyIcon name={row.g.hobby} value={row.g.emoji} size="md" className="border-white/10 bg-white/5 text-white" />
           <div className="min-w-0">
             <div className="truncate text-[13px] text-white/55">
               {t(row.g.hobby)} {t("· week")} {s.week} {t("· lesson")}
@@ -338,8 +339,8 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
                   </span>
                 )}
                 {finished.milestone && (
-                  <span className="rounded-full bg-white/10 px-4 py-2 text-[15px]">
-                    {t("🏁 Milestone:")} {finished.milestone}
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[15px]">
+                    <Flag className="size-4" aria-hidden /> {t("Milestone:")} {finished.milestone}
                   </span>
                 )}
               </motion.div>
@@ -357,8 +358,8 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
           </motion.div>
         ) : awayAt ? (
           <motion.div key="away" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
-            <motion.span className="text-[64px]" animate={{ y: [0, -8, 0] }} transition={{ duration: 2.4, repeat: Infinity }}>
-              {row.g.emoji}
+            <motion.span animate={{ y: [0, -8, 0] }} transition={{ duration: 2.4, repeat: Infinity }}>
+              <HobbyIcon name={row.g.hobby} value={row.g.emoji} size="xl" className="border-white/10 bg-white/5 text-white" />
             </motion.span>
             <h1 className="mt-4 text-[32px] font-bold leading-tight tracking-[-0.03em] sm:text-[40px]">{t("Go practise. Your place is saved.")}</h1>
             <p className="mx-auto mt-3 max-w-md text-[16px] text-white/65">

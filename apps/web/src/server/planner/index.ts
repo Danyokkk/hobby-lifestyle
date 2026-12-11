@@ -2,10 +2,11 @@ import "server-only";
 import { z } from "zod";
 import { hobbyStyle } from "@hobby/config";
 import type { FreeSlot, LessonStep, Resource } from "@hobby/db";
-import { addDays, daysBetween, isoDate, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
+import { addDays, daysBetween, isoDate, minutesToTime, parseIso, stripEmoji, timeToMinutes, weekStart } from "@/lib/utils";
 import catalogJson from "./catalog.json";
 import { AIError, aiSettings, streamResponse } from "../ai/openai";
 import { essentialsFor, essentialsPrompt, knownUrl } from "../coach/essentials";
+import { HABIT_ICONS, iconKey } from "@/lib/icons";
 
 /* ------------------------------------------------------------------ Types */
 
@@ -135,7 +136,7 @@ export function builtinDraft(input: GoalInput, weeks: number): PlanDraft {
     summary: `${weeks} weeks to "${input.target}": ${input.perWeek} sessions a week, ${input.minutes} minutes each, building from ${stages[0]?.[0]?.toLowerCase() ?? "the basics"} to ${stages[stages.length - 1]?.[0]?.toLowerCase() ?? "your goal"}.`,
     weeks: out,
     skills: stages.slice(0, 8).map(([t]) => t),
-    habits: [{ title: `Touch your ${input.hobby.toLowerCase()} for 5 minutes`, emoji: hobbyStyle(input.hobby).emoji, perWeek: 5 }],
+    habits: [{ title: `Touch your ${input.hobby.toLowerCase()} for 5 minutes`, emoji: iconKey(null, input.hobby), perWeek: 5 }],
   };
 }
 
@@ -264,9 +265,9 @@ Then the whole outline first, exactly one line per week, in order:
 {"type":"milestone","week":<n>,"title":"<what they can do by the end of the week, max 8 words>","detail":"<how to know it is done>"}
 Then the lessons, exactly one line per week, in order:
 {"type":"week","week":<n>,"sessions":[{"title":"<max 6 words>","detail":"<one sentence focus>","steps":[{"title":"<step>","minutes":<int>,"tip":"<coaching cue>"}],"resources":[{"title":"<specific tutorial or video name>","url":"","kind":"Video|Article|Drill|App|Book","source":"<creator or site>"}]}]}
-Then one final line: {"type":"extras","skills":["<6-10 concrete skills from first to last>"],"habits":[{"title":"<tiny daily habit>","emoji":"<one emoji>","perWeek":<3-7>}]}
+Then one final line: {"type":"extras","skills":["<6-10 concrete skills from first to last>"],"habits":[{"title":"<tiny daily habit>","emoji":"<icon key: ${HABIT_ICONS.join("|")}>","perWeek":<3-7>}]}
 
-Rules: each week has exactly the requested number of sessions; step minutes add up to the session length; 2-4 steps per session;
+Rules: never use emoji anywhere; each week has exactly the requested number of sessions; step minutes add up to the session length; 2-4 steps per session;
 keep it tight: details under 15 words, tips under 12 words, one resource per session;
 difficulty grows week by week; include rest/review naturally.
 Resources: name the free resources a respected coach would really hand a student, the most popular and best free ones first
@@ -349,7 +350,8 @@ Minutes per session: ${input.minutes}${trusted ? `\nTrusted resources for ${inpu
   const milestones = new Map<number, { title: string; detail: string }>();
   const done = new Map<number, WeekDraft>();
   const handleLine = function* (line: string): Generator<PlanEvent> {
-    const trimmed = line.trim().replace(/^```(json)?/, "").replace(/```$/, "").trim();
+    // No emoji in plans: the app speaks in line icons. Removing them keeps the JSON valid.
+    const trimmed = stripEmoji(line).trim().replace(/^```(json)?/, "").replace(/```$/, "").trim();
     if (!trimmed.startsWith("{")) return;
     let obj: Record<string, unknown>;
     try {
@@ -392,7 +394,7 @@ Minutes per session: ${input.minutes}${trusted ? `\nTrusted resources for ${inpu
       const skills = z.array(z.string().max(80)).max(12).safeParse(obj.skills);
       if (skills.success && skills.data.length) draft.skills = skills.data;
       const habits = z
-        .array(z.object({ title: z.string().max(80), emoji: z.string().max(8), perWeek: z.number().int().min(1).max(7) }))
+        .array(z.object({ title: z.string().max(80), emoji: z.string().max(20).default("check"), perWeek: z.number().int().min(1).max(7) }))
         .max(3)
         .safeParse(obj.habits);
       if (habits.success && habits.data.length) draft.habits = habits.data;

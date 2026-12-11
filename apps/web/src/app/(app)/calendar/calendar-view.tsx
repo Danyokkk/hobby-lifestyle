@@ -13,6 +13,7 @@ import { Segmented } from "@/components/ui/primitives";
 import { SessionSheet, formatDay } from "@/components/app/session-sheet";
 import { addDays, cn, DAY_NAMES, isoDate, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import { useOpenRow, useSynced } from "@/lib/hooks";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 type View = "day" | "week" | "month" | "agenda";
 const HOUR_PX = 56;
@@ -244,8 +245,9 @@ function Block({
       className="absolute inset-x-1 z-20 cursor-grab overflow-hidden rounded-xl border-l-[3px] border px-2 py-1 text-left"
       style={{ top, height: h, ...statusStyle(r) }}
     >
-      <div className={cn("truncate text-[12px] font-semibold text-ink", r.s.status === "done" && "line-through decoration-1")}>
-        {r.g.emoji} {r.s.title}
+      <div className={cn("flex min-w-0 items-center gap-1 text-[12px] font-semibold text-ink", r.s.status === "done" && "line-through decoration-1")}>
+        <HobbyIcon name={r.g.hobby} value={r.g.emoji} size="xs" framed={false} className="size-3 opacity-80" />
+        <span className="truncate">{r.s.title}</span>
       </div>
       {h > 40 && (
         <div className="truncate text-[11px] text-muted tabular">
@@ -335,8 +337,9 @@ function Agenda({ from, rows, onOpen }: { from: string; rows: SessionWithGoal[];
                 <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: r.g.color }} />
                 <span className="min-w-0 flex-1">
                   <span className={cn("block truncate font-medium text-ink", r.s.status === "done" && "line-through")}>{r.s.title}</span>
-                  <span className="text-[13px] text-muted">
-                    {r.g.emoji} {r.g.hobby} {t("· week")}{" "}{r.s.week}
+                  <span className="flex items-center gap-1.5 text-[13px] text-muted">
+                    <HobbyIcon name={r.g.hobby} value={r.g.emoji} size="xs" framed={false} className="size-3.5" />
+                    {t(r.g.hobby)} {t("· week")}{" "}{r.s.week}
                   </span>
                 </span>
                 {r.s.status !== "planned" && <span className="text-[12px] capitalize text-faint">{r.s.status}</span>}

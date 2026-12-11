@@ -121,7 +121,7 @@ export function AdminView({
           ["Users", overview.users, `+${overview.newUsers} this week · ${overview.demos} demos`],
           ["Questions, 24 h", overview.msgs24, `${overview.msgsWeek} this week`],
           ["Avg. answer time", `${(overview.latency / 1000).toFixed(1)} s`, "assistant, last 7 days"],
-          ["Satisfaction", sat === null ? "—" : `${sat}%`, `${overview.up} 👍 · ${overview.down} 👎`],
+          ["Satisfaction", sat === null ? "—" : `${sat}%`, `${overview.up} up · ${overview.down} down`],
           ["Knowledge", overview.knowledge.active, `${overview.knowledge.pending} pending · used ${overview.knowledge.uses}×`],
           ["Sessions done", overview.sessionsDone, `${overview.goals} goals`],
         ].map(([k, v, sub], i) => (
@@ -171,7 +171,7 @@ export function AdminView({
                     <div className="mt-0.5 flex items-center gap-1.5 text-[12px] text-muted">
                       {t.userName}
                       {t.isDemo && <Badge className="h-5">demo</Badge>}
-                      {down && <Badge tone="red" className="h-5">👎</Badge>}
+                      {down && <Badge tone="red" className="h-5"><ThumbsDown className="size-3" aria-label="Rated down" /></Badge>}
                       <span className="ml-auto">{t.messages.length} msgs</span>
                     </div>
                   </motion.button>

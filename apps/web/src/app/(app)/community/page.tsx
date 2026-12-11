@@ -5,6 +5,7 @@ import { leaderboard } from "@/server/data";
 import { PageHeader } from "@/components/shell/shell";
 import { Avatar } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
+import { Crown } from "lucide-react";
 
 export const metadata = { title: "Community" };
 
@@ -20,7 +21,9 @@ export default async function CommunityPage() {
           const lvl = levelFor(r.xp);
           return (
             <div key={r.id} className={cn("card flex items-center gap-4 p-4", r.id === user.id && "border-accent-line bg-accent-wash/40")}>
-              <span className={cn("w-8 text-center text-[18px] font-bold tabular", i < 3 ? "text-ink" : "text-faint")}>{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
+              <span className={cn("icon-frame inline-grid size-8 shrink-0 place-items-center rounded-[10px] text-[13px] font-semibold tabular", i < 3 ? "text-ink" : "border-transparent bg-transparent text-faint")}>
+                    {i === 0 ? <Crown className="size-4" aria-label="1" /> : i + 1}
+                  </span>
               <Avatar name={r.name} image={r.image} color={r.color} size={40} />
               <div className="min-w-0 flex-1">
                 <div className="flex items-baseline gap-1.5 font-medium text-ink">

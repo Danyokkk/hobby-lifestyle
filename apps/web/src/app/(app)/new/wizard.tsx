@@ -3,7 +3,7 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lightbulb, Pencil, Plus, Sparkles, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lightbulb, Moon, Pencil, Plus, Sparkles, Sun, Sunrise, Wand2 } from "lucide-react";
 import { HOBBIES, LEVELS } from "@hobby/config";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/primitives";
@@ -13,6 +13,7 @@ import { addDays, cn, DAY_NAMES, isoDate } from "@/lib/utils";
 import { ease } from "@/lib/motion";
 import { spotlight, takeWizardFill, type WizardFill } from "@/components/guide/bus";
 import { quickGoalCheck, reasonText, type GoalCheck } from "@/lib/goal-check";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 /** Asks the server whether this is a hobby (and a goal) worth a plan. Never blocks when the check itself fails. */
 async function askGoalCheck(hobby: string, target?: string): Promise<GoalCheck | null> {
@@ -36,9 +37,9 @@ const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(
 
 type Slot = { day: number; start: string; end: string };
 const PARTS = [
-  { key: "morning", label: "Morning", start: "07:00", end: "09:00", emoji: "🌅" },
-  { key: "midday", label: "Midday", start: "12:00", end: "14:00", emoji: "☀️" },
-  { key: "evening", label: "Evening", start: "18:30", end: "21:00", emoji: "🌙" },
+  { key: "morning", label: "Morning", start: "07:00", end: "09:00", icon: Sunrise },
+  { key: "midday", label: "Midday", start: "12:00", end: "14:00", icon: Sun },
+  { key: "evening", label: "Evening", start: "18:30", end: "21:00", icon: Moon },
 ] as const;
 
 type WeekView = {
@@ -264,8 +265,8 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                           active ? "border-ink bg-ink text-on-ink" : "border-line bg-surface hover:border-line-strong",
                         )}
                       >
-                        <motion.span className="text-[30px]" animate={active ? { rotate: [0, -12, 10, 0], scale: [1, 1.2, 1] } : {}} transition={{ duration: 0.5 }}>
-                          {h.emoji}
+                        <motion.span animate={active ? { scale: [1, 1.12, 1] } : {}} transition={{ duration: 0.4 }}>
+                          <HobbyIcon value={h.icon} size="lg" className={active ? "border-on-ink/20 bg-on-ink/10 text-on-ink" : undefined} />
                         </motion.span>
                         <span className="text-[14px] font-medium">{t(h.name)}</span>
                       </motion.button>
@@ -440,7 +441,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                       {PARTS.map((p) => (
                         <React.Fragment key={p.key}>
                           <div className="flex items-center gap-1.5 text-[13px] text-body">
-                            <span>{p.emoji}</span>
+                            <p.icon className="size-4 text-muted" aria-hidden />
                             {t(p.label)}
                           </div>
                           {DAY_NAMES.map((_, d) => {

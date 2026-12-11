@@ -32,7 +32,7 @@ export function rewardToast(reward: { points: number; levelUp?: boolean; level?:
   if (!reward) return;
   if (reward.levelUp) {
     bigCelebration();
-    toast(`Level ${reward.level}! 🎉`, { description: "You levelled up. Keep the streak alive." });
+    toast(`Level ${reward.level}!`, { description: "You levelled up. Keep the streak alive." });
   } else {
     toast(`+${reward.points} XP`, { description: label });
   }
