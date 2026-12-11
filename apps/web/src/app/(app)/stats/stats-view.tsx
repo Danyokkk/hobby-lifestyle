@@ -49,7 +49,7 @@ export function StatsView({ s }: { s: S }) {
         {[
           { k: "Practised", v: <Counter to={Math.round(s.totalMinutes / 60)} suffix={lang === "ru" ? " ч" : " h"} />, sub: minutesLabel(s.totalMinutes, lang) },
           { k: "Sessions done", v: <Counter to={s.sessionsDone} />, sub: t("{n}% of planned", { n: Math.round(s.completion * 100) }) },
-          { k: "Current streak", v: <span className="flex items-center gap-2"><FlameIcon lit={s.streak.today} size={30} /><Counter to={s.streak.current} /></span>, sub: t("Best: {n}", { n: s.streak.best }) },
+          { k: "Current streak", v: <span className="flex items-center gap-2"><FlameIcon lit={s.streak.today} size={38} /><Counter to={s.streak.current} /></span>, sub: t("Best: {n}", { n: s.streak.best }) },
           { k: "Total XP", v: <Counter to={s.xp} />, sub: t("Level {n}", { n: s.level.level }) },
         ].map((c, i) => (
           <motion.div key={c.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className="card p-5">

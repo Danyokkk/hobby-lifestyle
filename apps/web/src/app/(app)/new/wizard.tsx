@@ -62,8 +62,16 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
     return { day: Number(d), start: p.start, end: p.end };
   });
 
+  // Enter continues from any field (Shift+Enter keeps a new line in the goal box).
+  const onEnter = (e: React.KeyboardEvent) => {
+    if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || step >= 4) return;
+    if (!(e.target as HTMLElement).matches("input, textarea")) return;
+    e.preventDefault();
+    if (canNext) go(step + 1);
+  };
+
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-3xl" onKeyDown={onEnter}>
       <div className="mb-8">
         <div className="eyebrow mb-2">{firstTime ? `Welcome${firstName ? `, ${firstName}` : ""}` : t("New goal")}</div>
         <h1 className="title">{t(["What do you want to learn?", "What is the goal?", "Where are you starting?", "When can you practise?", "Your plan"][step]!)}</h1>
@@ -167,7 +175,7 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                         level === l ? "border-ink bg-ink text-on-ink" : "border-line hover:border-line-strong",
                       )}
                     >
-                      <span className="flex gap-0.5">
+                      <span className="flex h-5 items-end gap-0.5">
                         {[0, 1, 2, 3].map((b) => (
                           <span key={b} className={cn("w-1.5 rounded-full", b <= i ? (level === l ? "bg-accent" : "bg-ink") : "bg-line-strong")} style={{ height: 8 + b * 4 }} />
                         ))}

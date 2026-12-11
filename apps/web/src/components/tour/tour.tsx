@@ -40,6 +40,12 @@ const TOURS: Record<string, Step[]> = {
   ],
 };
 
+/** The first visible element marked data-tour="name" (some exist once for phones and once for desktop). */
+function findTarget(name: string): HTMLElement | null {
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)];
+  return all.find((el) => el.getClientRects().length > 0) ?? all[0] ?? null;
+}
+
 export function TourHost({ seen }: { seen: string[] }) {
   const t = useT();
   const router = useRouter();
@@ -81,7 +87,7 @@ export function TourHost({ seen }: { seen: string[] }) {
     let tries = 0;
     let raf = 0;
     const find = () => {
-      const el = step.target ? (document.querySelector(`[data-tour="${step.target}"]`) as HTMLElement | null) : null;
+      const el = step.target ? (findTarget(step.target)) : null;
       const r = el?.getBoundingClientRect();
       if (el && r && r.width > 0) {
         el.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -92,7 +98,7 @@ export function TourHost({ seen }: { seen: string[] }) {
     };
     find();
     const update = () => {
-      const el = step.target ? document.querySelector(`[data-tour="${step.target}"]`) : null;
+      const el = step.target ? findTarget(step.target) : null;
       const r = el?.getBoundingClientRect();
       if (r && r.width > 0) setRect(r);
     };

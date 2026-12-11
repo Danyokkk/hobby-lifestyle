@@ -201,7 +201,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             whileHover={{ scale: 1.08 }}
             whileTap={{ scale: 0.94 }}
             onClick={() => setOpen(true)}
-            className="fixed bottom-24 right-4 z-50 lg:bottom-6 lg:right-6"
+            className="fixed bottom-6 right-6 z-50 hidden lg:block"
             aria-label={t("Open the Hobby Lifestyle Assistant")}
           >
             <motion.span className="absolute inset-0 rounded-full bg-accent/40" animate={{ scale: [1, 1.5], opacity: [0.5, 0] }} transition={{ duration: 2.4, repeat: Infinity }} />

@@ -1,6 +1,6 @@
 "use client";
 import * as React from "react";
-import { motion, type Variants } from "motion/react";
+import { motion, type Variants, useReducedMotion } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -45,14 +45,18 @@ export function AnimatedIcon({
 export function FlameIcon({ lit = true, size = 22 }: { lit?: boolean; size?: number }) {
   // A gradient id per flame: shared ids make every flame take the first one's colours.
   const id = `flame-${React.useId().replace(/:/g, "")}`;
+  const calm = useReducedMotion();
+  const loop = (duration: number, delay = 0) => ({ duration, delay, repeat: Infinity, ease: "easeInOut" as const });
+  const embers = lit && size >= 18 && !calm;
   return (
     <motion.svg
       width={size}
       height={size}
-      viewBox="0 0 24 24"
-      animate={lit ? { scale: [1, 1.06, 0.98, 1.04, 1], rotate: [0, -2, 2, -1, 0] } : {}}
-      transition={{ duration: 1.6, repeat: Infinity, ease: "easeInOut" }}
-      style={{ originY: 1 }}
+      viewBox="-2 -3 28 28"
+      className="shrink-0 overflow-visible"
+      style={{ originY: 1, filter: lit ? "drop-shadow(0 2px 6px rgb(238 106 53 / 45%))" : undefined }}
+      animate={calm ? {} : lit ? { scaleY: [1, 1.07, 0.97, 1.05, 1], scaleX: [1, 0.97, 1.02, 0.98, 1], rotate: [0, -2.5, 2, -1.5, 0] } : { scaleY: [1, 1.03, 1], rotate: [0, -1, 0] }}
+      transition={loop(lit ? 1.4 : 3)}
     >
       <defs>
         <linearGradient id={id} x1="0" y1="1" x2="0" y2="0">
@@ -61,18 +65,42 @@ export function FlameIcon({ lit = true, size = 22 }: { lit?: boolean; size?: num
           <stop offset="1" stopColor={lit ? "#FFC09F" : "#e5e5e5"} />
         </linearGradient>
       </defs>
+      {/* Outer flame */}
       <path
         d="M12 2.5c.6 3-1.6 4.6-3 6.3C7.4 10.7 6 12.6 6 15a6 6 0 0 0 12 0c0-2.3-1-4.3-2.3-5.8-.4 1.4-1.2 2.3-2.2 2.6.6-3.4-.4-6.6-1.5-9.3Z"
         fill={`url(#${id})`}
       />
       {lit && (
-        <motion.path
-          d="M12 13c.3 1.4-.8 2.2-1.4 3a2.4 2.4 0 0 0 4.8 0c0-1-.5-1.9-1.1-2.5-.2.6-.6 1-1 1.1.2-.6 0-1.1-1.3-1.6Z"
-          fill="#FFF3EA"
-          animate={{ opacity: [0.7, 1, 0.75] }}
-          transition={{ duration: 1.2, repeat: Infinity }}
-        />
+        <>
+          {/* Middle tongue, flickering out of step with the outer flame */}
+          <motion.path
+            d="M12.2 7.5c.2 2-1.2 3.1-2.1 4.3-.8 1-1.5 2.1-1.5 3.4a3.6 3.6 0 0 0 7.2 0c0-1.4-.6-2.6-1.4-3.5-.3.9-.8 1.4-1.3 1.6.4-2.1-.2-4.1-.9-5.8Z"
+            fill="#FF9A62"
+            style={{ originX: 0.5, originY: 1 }}
+            animate={calm ? {} : { scaleY: [1, 1.12, 0.94, 1.08, 1], x: [0, 0.4, -0.3, 0.2, 0] }}
+            transition={loop(1.1, 0.2)}
+          />
+          {/* Bright core */}
+          <motion.path
+            d="M12 13c.3 1.4-.8 2.2-1.4 3a2.4 2.4 0 0 0 4.8 0c0-1-.5-1.9-1.1-2.5-.2.6-.6 1-1 1.1.2-.6 0-1.1-1.3-1.6Z"
+            fill="#FFF3EA"
+            style={{ originX: 0.5, originY: 1 }}
+            animate={calm ? {} : { opacity: [0.75, 1, 0.8], scale: [1, 1.1, 1] }}
+            transition={loop(0.9)}
+          />
+        </>
       )}
+      {embers &&
+        [0, 1, 2].map((i) => (
+          <motion.circle
+            key={i}
+            r={0.7 - i * 0.12}
+            fill="#FFB487"
+            initial={{ cx: 12, cy: 6, opacity: 0 }}
+            animate={{ cy: [6, -2.5], cx: [12 + (i - 1) * 1.2, 12 + (i - 1) * 3], opacity: [0, 1, 0] }}
+            transition={{ duration: 1.6, delay: i * 0.55, repeat: Infinity, ease: "easeOut" }}
+          />
+        ))}
     </motion.svg>
   );
 }

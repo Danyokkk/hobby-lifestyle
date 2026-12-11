@@ -267,7 +267,7 @@ function StreakCard({ data }: { data: Data }) {
         <div>
           <div className="eyebrow">{t("Streak")}</div>
           <div className="mt-1 flex items-center gap-2">
-            <FlameIcon lit={data.streak.today} size={34} />
+            <FlameIcon lit={data.streak.today} size={46} />
             <span className="tabular text-[40px] font-bold leading-none tracking-[-0.04em] text-ink">{data.streak.current}</span>
             <span className="text-[14px] text-muted">{plural(data.streak.current, lang, ["day", "days"], ["день", "дня", "дней"])}</span>
           </div>

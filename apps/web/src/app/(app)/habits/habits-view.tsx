@@ -109,7 +109,7 @@ function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: num
             {h.perWeek === 7 ? t("Every day") : `${h.perWeek}× a week`} · {weekDone}/{h.perWeek} {t("this week")}</div>
         </div>
         <div className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-semibold text-ink">
-          <FlameIcon lit={days.has(today)} size={16} /> {streak}
+          <FlameIcon lit={days.has(today)} size={20} /> {streak}
         </div>
         <button onClick={async () => { await deleteHabitAction(h.id); onChange(); }} className="grid size-8 place-items-center rounded-full text-faint transition hover:bg-wash hover:text-red" aria-label={t("Delete habit")}>
           <Trash2 className="size-4" />

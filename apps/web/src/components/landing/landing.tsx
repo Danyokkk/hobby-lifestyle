@@ -2,7 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion, useScroll, useSpring, useTransform } from "motion/react";
+import { AnimatePresence, motion, useScroll, useSpring, useTransform, useInView } from "motion/react";
 import {
   ArrowRight,
   Bot,
@@ -391,12 +391,8 @@ function StoryVisual({ kind }: { kind: string }) {
         <div className="relative flex flex-col items-center py-4">
           <div className="text-[12px] uppercase tracking-[0.14em] text-white/50">Step 2 of 4</div>
           <div className="mt-2 text-[22px] font-bold">One-minute chord changes</div>
-          <svg width="170" height="170" className="mt-5 -rotate-90">
-            <circle cx="85" cy="85" r="74" stroke="rgb(255 255 255 / 10%)" strokeWidth="9" fill="none" />
-            <motion.circle cx="85" cy="85" r="74" stroke="#EE6A35" strokeWidth="9" fill="none" strokeLinecap="round" strokeDasharray={465} initial={{ strokeDashoffset: 465 }} whileInView={{ strokeDashoffset: 140 }} viewport={{ once: true }} transition={{ duration: 2.4, ease }} />
-          </svg>
-          <div className="-mt-[108px] text-[40px] font-bold tabular">07:12</div>
-          <div className="mt-14 text-[13px] text-white/60">Tip: lift all fingers together, land them together.</div>
+          <LiveTimer />
+          <div className="mt-5 text-[13px] text-white/60">Tip: lift all fingers together, land them together.</div>
         </div>
       </div>
     );
@@ -587,5 +583,41 @@ function Footer() {
       </a>
       <div className="relative border-t border-line py-5 text-center text-[12px] text-faint">© {new Date().getFullYear()} {BRAND.name} · Developed by <a href={BRAND.author.url} className="underline underline-offset-2">daan1k.xyz</a></div>
     </footer>
+  );
+}
+
+/** The lesson timer on the landing page: it really counts down while it is on screen, number centred in the ring. */
+function LiveTimer({ from = 8 * 60 }: { from?: number }) {
+  const ref = React.useRef<HTMLDivElement>(null);
+  const visible = useInView(ref, { amount: 0.4 });
+  const [left, setLeft] = React.useState(from - 48);
+  React.useEffect(() => {
+    if (!visible) return;
+    const id = setInterval(() => setLeft((l) => (l <= 1 ? from : l - 1)), 1000);
+    return () => clearInterval(id);
+  }, [visible, from]);
+  const R = 74;
+  const C = 2 * Math.PI * R;
+  return (
+    <div ref={ref} className="relative mt-5 grid size-[170px] place-items-center">
+      <svg width="170" height="170" className="absolute inset-0 -rotate-90">
+        <circle cx="85" cy="85" r={R} stroke="rgb(255 255 255 / 10%)" strokeWidth="9" fill="none" />
+        <motion.circle
+          cx="85"
+          cy="85"
+          r={R}
+          stroke="#EE6A35"
+          strokeWidth="9"
+          fill="none"
+          strokeLinecap="round"
+          strokeDasharray={C}
+          animate={{ strokeDashoffset: C * (left / from) }}
+          transition={{ duration: 1, ease: "linear" }}
+        />
+      </svg>
+      <span className="relative text-[40px] font-bold leading-none tabular">
+        {String(Math.floor(left / 60)).padStart(2, "0")}:{String(left % 60).padStart(2, "0")}
+      </span>
+    </div>
   );
 }

@@ -61,23 +61,23 @@ export function SettingsView({
       <PageHeader eyebrow={t("Settings")} title={t("Settings")} />
 
       <Section title={t("Profile")} hint={t("How you appear on the leaderboard and in the assistant.")}>
-        <div className="flex max-w-md gap-2">
+        <form
+          className="flex max-w-md gap-2"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!name.trim() || name === user.name) return;
+            await authClient.updateUser({ name: name.trim() });
+            toast(t("Name saved"));
+            router.refresh();
+          }}
+        >
           <div className="flex-1">
             <Label htmlFor="name">{t("Name")}</Label>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
-          <Button
-            className="self-end"
-            variant="soft"
-            disabled={!name.trim() || name === user.name}
-            onClick={async () => {
-              await authClient.updateUser({ name: name.trim() });
-              toast(t("Name saved"));
-              router.refresh();
-            }}
-          >
+          <Button type="submit" className="self-end" variant="soft" disabled={!name.trim() || name === user.name}>
             {t("Save")}</Button>
-        </div>
+        </form>
         <p className="mt-2 text-[13px] text-faint">{user.email}</p>
       </Section>
 

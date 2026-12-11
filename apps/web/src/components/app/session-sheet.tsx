@@ -173,7 +173,14 @@ export function SessionSheet({
           )}
         </div>
 
-        <div className="rounded-2xl border border-line p-4">
+        <form
+          className="rounded-2xl border border-line p-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (date === s.date && start === s.start) return;
+            act("move", () => rescheduleSessionAction(s.id, { date, start }), () => toast(t("Moved. Google Calendar follows in a moment.")));
+          }}
+        >
           <div className="eyebrow mb-3">{t("Move it")}</div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -185,25 +192,27 @@ export function SessionSheet({
               <Input id="s-time" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
             </div>
           </div>
-          <Button
-            className="mt-3"
-            variant="soft"
-            size="sm"
-            disabled={date === s.date && start === s.start}
-            loading={busy === "move"}
-            onClick={() =>
-              act("move", () => rescheduleSessionAction(s.id, { date, start }), () => toast(t("Moved. Google Calendar follows in a moment.")))
-            }
-          >
+          <Button type="submit" className="mt-3" variant="soft" size="sm" disabled={date === s.date && start === s.start} loading={busy === "move"}>
             {t("Save new time")}</Button>
-        </div>
+        </form>
 
         <div>
           <div className="mb-2 flex items-center justify-between">
             <div className="eyebrow">{t("Notes")}</div>
             <VoiceButton size="sm" onText={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
           </div>
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("What went well, what felt hard… (or press the mic and talk)")} />
+          <Textarea
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => {
+              // Enter saves the note; Shift+Enter starts a new line.
+              if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && note !== s.note) {
+                e.preventDefault();
+                act("note", () => saveNoteAction(s.id, note), () => toast(t("Note saved")));
+              }
+            }}
+            placeholder={t("What went well, what felt hard… (or press the mic and talk)")}
+          />
           {note !== s.note && (
             <Button className="mt-2" size="sm" variant="soft" loading={busy === "note"} onClick={() => act("note", () => saveNoteAction(s.id, note), () => toast(t("Note saved")))}>
               {t("Save note")}</Button>

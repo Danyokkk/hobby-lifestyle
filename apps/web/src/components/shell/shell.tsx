@@ -6,7 +6,8 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { DropdownMenu as DM } from "radix-ui";
-import { ChevronsLeft, LogOut, Moon, Plus, Settings, Shield, Sun, type LucideIcon } from "lucide-react";
+import { ChevronsLeft, LogOut, Moon, Plus, Settings, Shield, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { openAssistant } from "@/components/assistant/bus";
 import { BRAND } from "@hobby/config";
 import { signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
@@ -124,7 +125,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <Link href="/stats" className="block rounded-2xl border border-line bg-surface-2 p-3 transition hover:border-line-strong">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="flex items-center gap-1.5 font-medium text-ink">
-                  <FlameIcon lit={user.streakToday} size={18} /> {user.streak} {plural(user.streak, lang, ["day", "days"], ["день", "дня", "дней"])}
+                  <FlameIcon lit={user.streakToday} size={26} /> {user.streak} {plural(user.streak, lang, ["day", "days"], ["день", "дня", "дней"])}
                 </span>
                 <span className="text-muted">{t("Level")}{" "}{user.level}</span>
               </div>
@@ -164,13 +165,13 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
         <div className="flex items-center gap-2">
           <NotificationBell />
           <span className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-medium text-ink">
-            <FlameIcon lit={user.streakToday} size={16} /> {user.streak}
+            <FlameIcon lit={user.streakToday} size={21} /> {user.streak}
           </span>
           <UserMenu user={user} collapsed compact />
         </div>
       </header>
 
-      <main className="min-h-dvh pb-44 lg:pb-10 lg:pl-[var(--side-w)] lg:transition-[padding] lg:duration-300">
+      <main className="min-h-[calc(100dvh-3.5rem)] pb-[calc(6rem+env(safe-area-inset-bottom))] lg:min-h-dvh lg:pb-10 lg:pl-[var(--side-w)] lg:transition-[padding] lg:duration-300">
         {user.isDemo && (
           <div className="border-b border-accent-line bg-accent-wash px-4 py-2 text-center text-[13px] text-accent-deep">
             {t("You are exploring a demo account: everything works, and it is removed after 7 days.")}{" "}
@@ -182,12 +183,27 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
       </main>
 
       {/* Mobile tab bar */}
-      <nav className="fixed inset-x-3 bottom-3 z-40 flex h-16 items-center justify-around rounded-[22px] border border-line bg-surface/90 px-2 shadow-[var(--shadow-float)] backdrop-blur-xl lg:hidden">
-        {NAV.filter((n) => n.mobile).map((item) => {
+      <nav className="fixed inset-x-3 bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-40 flex h-16 items-center justify-around rounded-[22px] border border-line bg-surface/90 px-2 shadow-[var(--shadow-float)] backdrop-blur-xl lg:hidden">
+        {NAV.filter((n) => n.mobile).map((item, i) => {
           const active = pathname.startsWith(item.href);
           return (
+            <React.Fragment key={item.href}>
+            {i === 2 && (
+              // The assistant lives in the middle of the tab bar on phones, so nothing floats over the page.
+              <motion.button
+                data-tour="assistant"
+                whileTap={{ scale: 0.92 }}
+                onClick={() => openAssistant()}
+                className="relative -mt-7 grid size-14 shrink-0 place-items-center"
+                aria-label={t("Open the Hobby Lifestyle Assistant")}
+              >
+                <motion.span className="absolute inset-0 rounded-full bg-accent/35" animate={{ scale: [1, 1.45], opacity: [0.5, 0] }} transition={{ duration: 2.4, repeat: Infinity }} />
+                <span className="orb relative grid size-14 place-items-center rounded-full ring-4 ring-surface">
+                  <Sparkles className="size-6 text-white" />
+                </span>
+              </motion.button>
+            )}
             <Link
-              key={item.href}
               href={item.href}
               className={cn("relative flex w-16 flex-col items-center gap-0.5 py-1 text-[11px]", active ? "text-ink" : "text-faint")}
             >
@@ -197,6 +213,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
               <item.icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.8} />
               {t(item.label)}
             </Link>
+            </React.Fragment>
           );
         })}
       </nav>
