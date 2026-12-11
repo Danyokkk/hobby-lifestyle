@@ -113,7 +113,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
     CLI: {
       steps: ["Install it once with Node 22+, sign in with your token, then try: today, week, done <id>, move <id> <date> <time>, ask \"…\"."],
       code: [
-        { label: "Install", value: "npm install -g github:Danyokkk/hobby-lifestyle" },
+        { label: "Install", value: "npm install -g https://github.com/Danyokkk/hobby-lifestyle/archive/refs/heads/main.tar.gz" },
         { label: "Sign in once", value: `hobby login ${token}` },
         { label: "Use it", value: `hobby today\nhobby ask "move tonight's session to tomorrow 19:00"` },
       ],

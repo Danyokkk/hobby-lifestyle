@@ -105,7 +105,7 @@ Any other stdio MCP client works through `npx -y mcp-remote https://hobby.daan1k
 The command line (Node 22+):
 
 ```bash
-npm install -g github:Danyokkk/hobby-lifestyle
+npm install -g https://github.com/Danyokkk/hobby-lifestyle/archive/refs/heads/main.tar.gz
 hobby login hl_…
 hobby today
 hobby ask "move tonight's session to tomorrow 19:00"
