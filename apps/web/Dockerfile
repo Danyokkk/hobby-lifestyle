@@ -27,8 +27,11 @@ RUN pnpm --filter @hobby/db bundle && \
     APP_SECRET=build-time-placeholder-not-used-at-runtime pnpm --filter web build
 
 FROM node:24-alpine AS run
+# "Today" on the server (streaks, Today, new plans) follows TZ; the app's people are in Cyprus.
+# Override with TZ=... in the server's .env for another home time zone.
+RUN apk add --no-cache tzdata
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=8080 HOSTNAME=0.0.0.0 \
-    MIGRATIONS_DIR=/app/db/drizzle
+    MIGRATIONS_DIR=/app/db/drizzle TZ=Europe/Nicosia
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/web/.next/standalone ./
 COPY --from=build --chown=node:node /repo/apps/web/.next/static ./apps/web/.next/static

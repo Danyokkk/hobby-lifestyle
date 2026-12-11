@@ -125,7 +125,7 @@ export function CoachPanel({
           {msgs.map((m) => (
             <motion.div key={m.id} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className={cn("flex flex-col gap-2", m.role === "me" ? "items-end" : "items-start")}>
               {(m.text || m.pending) && (
-                <div className={cn("max-w-[92%] rounded-2xl px-3.5 py-2.5 text-[14px] leading-snug", m.role === "me" ? "bg-white text-black" : m.local ? "border border-white/10 text-white/85" : "bg-white/10 text-white")}>
+                <div className={cn("max-w-[92%] break-words [overflow-wrap:anywhere] rounded-2xl px-3.5 py-2.5 text-[14px] leading-snug", m.role === "me" ? "bg-white text-black" : m.local ? "border border-white/10 text-white/85" : "bg-white/10 text-white")}>
                   {m.text ? <Rich text={m.text} /> : (
                     <span className="inline-flex gap-1 py-1">
                       {[0, 1, 2].map((i) => (

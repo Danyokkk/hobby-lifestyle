@@ -165,9 +165,9 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
         </Link>
         <div className="flex items-center gap-2">
           <NotificationBell />
-          <span className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-medium text-ink">
+          <Link href="/stats" className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-medium text-ink">
             <FlameIcon lit={user.streakToday} size={21} /> {user.streak}
-          </span>
+          </Link>
           <UserMenu user={user} collapsed compact />
         </div>
       </header>
@@ -277,6 +277,7 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
     <DM.Root>
       <DM.Trigger asChild>
         <button
+          aria-label={user.name}
           data-guide="user-menu"
           className={cn(
             "flex w-full items-center gap-2.5 rounded-full p-1.5 text-left transition hover:bg-wash",
@@ -299,6 +300,13 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
           sideOffset={8}
           className="z-[70] min-w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow-float)]"
         >
+          {compact &&
+            NAV.filter((n) => !n.mobile).map((n) => (
+              <MenuItem key={n.href} onSelect={() => router.push(n.href)} icon={n.icon}>
+                {t(n.label)}
+              </MenuItem>
+            ))}
+          {compact && <DM.Separator className="my-1 h-px bg-line" />}
           <MenuItem onSelect={() => router.push("/settings")} icon={Settings}>
             {t("Settings")}</MenuItem>
           <MenuItem onSelect={toggle} icon={dark ? Sun : Moon}>

@@ -174,7 +174,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = 
 
       {/* Google Calendar */}
       <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card mb-5 overflow-hidden p-0" data-tour="google">
-        <div className="grid gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="grid grid-cols-1 gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div>
             <div className="flex flex-wrap items-center gap-3">
               <span className="grid size-12 place-items-center rounded-2xl bg-wash">
@@ -207,10 +207,16 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = 
                     loading={busy === "sync"}
                     onClick={async () => {
                       setBusy("sync");
-                      const r = await syncNowAction();
-                      setCal(r.status);
-                      setBusy(null);
-                      toast(r.result ? `Synced: ${r.result.pushed} written, ${r.result.pulled} changes from Google` : "Sync finished");
+                      try {
+                        const r = await syncNowAction();
+                        setCal(r.status);
+                        if (r.result && !["error", "reconnect", "setup"].includes(r.status.status)) toast(`Synced: ${r.result.pushed} written, ${r.result.pulled} changes from Google`);
+                        else toast.error(t("Sync did not finish. Try again in a moment."));
+                      } catch {
+                        toast.error(t("Sync did not finish. Try again in a moment."));
+                      } finally {
+                        setBusy(null);
+                      }
                     }}
                   >
                     <RefreshCw /> {t("Sync now")}</Button>
@@ -260,7 +266,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = 
           </div>
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
+        <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           <div>
             <div className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-ink">
               <KeyRound className="size-4" /> {t("1. Create a personal token")}</div>

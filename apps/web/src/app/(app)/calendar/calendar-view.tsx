@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
 import { SessionSheet, formatDay } from "@/components/app/session-sheet";
 import { addDays, cn, DAY_NAMES, isoDate, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
-import { useSynced } from "@/lib/hooks";
+import { useOpenRow, useSynced } from "@/lib/hooks";
 
 type View = "day" | "week" | "month" | "agenda";
 const HOUR_PX = 56;
@@ -24,8 +24,8 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
-  const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
   const [local, setLocal] = useSynced(rows);
+  const [open, setOpen] = useOpenRow<SessionWithGoal>(local);
 
   const nav = (d: string, v: View = view) => router.push(`${pathname}?date=${d}&view=${v}`, { scroll: false });
   const step = view === "month" ? 30 : view === "day" ? 1 : 7;
@@ -268,7 +268,7 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
   return (
     <div>
       <p className="mb-3 text-[14px] text-muted">
-        {monthRows.length ? t("{n} sessions this month · {done} done", { n: monthRows.length, done }) : t("No sessions this month.")}
+        {monthRows.length ? t(monthRows.length === 1 ? "1 session this month · {done} done" : "{n} sessions this month · {done} done", { n: monthRows.length, done }) : t("No sessions this month.")}
       </p>
       <div className="card overflow-hidden p-0">
         <div className="grid grid-cols-7 border-b border-line">

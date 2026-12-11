@@ -16,9 +16,9 @@ import { QuickAdd } from "@/components/app/quick-add";
 import { openAssistant } from "@/components/assistant/bus";
 import { VoiceButton } from "@/components/voice/voice-button";
 import { burst, originOf, rewardToast } from "@/lib/celebrate";
-import { addDays, cn, daysBetween, greeting, isoDate, minutesLabel, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
+import { DAY_NAMES, addDays, cn, daysBetween, greeting, isoDate, minutesLabel, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
-import { useClientValue, useSynced } from "@/lib/hooks";
+import { useClientValue, useOpenRow, useSynced } from "@/lib/hooks";
 
 type Data = Awaited<ReturnType<typeof dashboard>>;
 
@@ -26,7 +26,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
   const t = useT();
   const lang = useLang();
   const locale = useLocale();
-  const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
+  const [open, setOpen] = useOpenRow<SessionWithGoal>(data.weekRows, data.today, [data.next]);
   const today = isoDate();
   const hello = useClientValue(greeting, "Hello");
   const next = data.next;
@@ -36,7 +36,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <motion.div variants={fadeUp}>
           <div className="eyebrow mb-2">{formatDay(today, locale)}</div>
-          <h1 className="title">
+          <h1 className="title break-words">
             {t(hello)}, {firstName}
             <motion.span
               className="ml-2 inline-block origin-[70%_70%]"
@@ -68,7 +68,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
         </motion.div>
       )}
 
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-5">
           {/* Next up */}
           <motion.div variants={fadeUp} data-tour="next-up">
@@ -92,7 +92,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
               <Link href="/goals" className="text-[13px] text-muted hover:text-ink">
                 {t("All goals →")}</Link>
             </div>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
               {data.goals.map(({ goal, total, done, missed, timeFrac, next: gNext }) => {
                 const left = Math.max(0, daysBetween(today, goal.deadline));
                 const pct = total ? done / total : 0;
@@ -107,8 +107,8 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
                       <span className="grid size-11 place-items-center rounded-2xl bg-wash text-[22px]">{goal.emoji}</span>
                       <Badge tone={left <= 7 ? "amber" : "neutral"}>{left} {plural(left, lang, ["day left", "days left"], ["день остался", "дня осталось", "дней осталось"])}</Badge>
                     </div>
-                    <div className="mt-4 text-[13px] text-muted">{goal.hobby}</div>
-                    <div className="mt-0.5 line-clamp-2 text-[17px] font-semibold leading-snug text-ink">{goal.target}</div>
+                    <div className="mt-4 text-[13px] text-muted">{t(goal.hobby)}</div>
+                    <div className="mt-0.5 line-clamp-2 break-words text-[17px] font-semibold leading-snug text-ink">{goal.target}</div>
                     <div className="mt-4 flex items-center gap-3">
                       <div className="h-2 flex-1 overflow-hidden rounded-full bg-wash">
                         <motion.div
@@ -190,7 +190,7 @@ function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
             <Clock className="size-3.5" /> {when}, {s.start}–{minutesToTime(timeToMinutes(s.start) + s.minutes)}
           </span>
         </div>
-        <h2 className="mt-4 max-w-2xl text-[30px] font-semibold leading-[1.08] tracking-[-0.03em] text-on-ink sm:text-[38px]">{s.title}</h2>
+        <h2 className="mt-4 max-w-2xl text-[30px] font-semibold leading-[1.08] tracking-[-0.03em] text-on-ink sm:text-[38px] break-words">{s.title}</h2>
         {s.detail && <p className="mt-2 max-w-xl text-[15px] text-on-ink/70">{s.detail}</p>}
         {s.steps.length > 0 && (
           <div className="mt-5 flex flex-wrap gap-2">
@@ -247,7 +247,7 @@ export function SessionRow({ row, onOpen }: { row: SessionWithGoal; onOpen: () =
           setDone(true);
           burst(originOf(ref.current), 0.6);
           const r = await completeSessionAction(row.s.id);
-          rewardToast(r?.reward, r?.milestone ? `Milestone: ${r.milestone}` : row.s.title);
+          rewardToast(r?.reward, r?.milestone ? t("Milestone: {name}", { name: r.milestone }) : row.s.title);
           router.refresh();
         }}
       >
@@ -296,7 +296,8 @@ function StreakCard({ data }: { data: Data }) {
         </Ring>
       </div>
       <div className="mt-5 grid grid-cols-7 gap-1.5">
-        {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => {
+        {DAY_NAMES.map((dn, i) => {
+          const d = t(dn).charAt(0).toUpperCase();
           const date = addDays(monday, i);
           const lit = data.streak.current > 0 && date <= today && daysBetween(date, today) < data.streak.current;
           return (

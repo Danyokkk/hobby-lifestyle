@@ -5,6 +5,7 @@ import type { FreeSlot, LessonStep, Resource } from "@hobby/db";
 import { addDays, daysBetween, isoDate, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import catalogJson from "./catalog.json";
 import { AIError, aiSettings, streamResponse } from "../ai/openai";
+import { essentialsFor, essentialsPrompt, knownUrl } from "../coach/essentials";
 
 /* ------------------------------------------------------------------ Types */
 
@@ -72,6 +73,15 @@ function searchUrl(kind: string, q: string): string {
   return `https://www.google.com/search?q=${enc}`;
 }
 
+/**
+ * A lesson resource with a link that opens: a checked page for a known source (the AI wrote "Lichess", so
+ * it goes to Lichess), otherwise a search for exactly what was named. Links the AI made up are never kept.
+ */
+export function resolveResource(hobby: string, r: Resource): Resource {
+  const known = knownUrl(hobby, r);
+  return { ...r, url: known ?? searchUrl(r.kind, `${r.source} ${r.title}`.trim()) };
+}
+
 export function weeksBetween(start: string, deadline: string): number {
   return Math.max(1, Math.min(26, Math.ceil((daysBetween(start, deadline) + 1) / 7)));
 }
@@ -85,6 +95,10 @@ export function builtinDraft(input: GoalInput, weeks: number): PlanDraft {
     ...r,
     url: r.url || searchUrl(r.kind, `${r.source} ${r.title}`),
   }));
+  // Built-in hobbies without their own lesson catalog still get their checked go-to resources.
+  if (!resources.length)
+    for (const e of essentialsFor(input.hobby))
+      resources.push({ title: e.title, url: e.url, source: e.source, kind: e.kind === "channel" || e.kind === "video" ? "Video" : e.kind === "course" ? "Course" : e.kind === "app" ? "App" : "Article" });
   if (!resources.length) {
     resources.push(
       { title: `${input.hobby} for beginners`, kind: "Video", source: "YouTube", url: searchUrl("Video", `${input.hobby} beginner tutorial`) },
@@ -254,7 +268,11 @@ Then one final line: {"type":"extras","skills":["<6-10 concrete skills from firs
 
 Rules: each week has exactly the requested number of sessions; step minutes add up to the session length; 2-4 steps per session;
 keep it tight: details under 15 words, tips under 12 words, one resource per session;
-difficulty grows week by week; include rest/review naturally; resources must be well-known, real (e.g. JustinGuitar, Proko, NHS Couch to 5K); leave url empty.`;
+difficulty grows week by week; include rest/review naturally.
+Resources: name the free resources a respected coach would really hand a student, the most popular and best free ones first
+(e.g. Lichess Learn and Lichess puzzles for chess, JustinGuitar for guitar, NHS Couch to 5K for running, Drawabox for drawing, Duolingo and Anki for languages).
+When the prompt lists "Trusted resources", use them wherever a lesson fits one, with their exact url; for any other resource leave url empty (never invent links).
+If the goal is informal or has typos, read it generously and plan for what the learner clearly means.`;
 
 export type PlanEvent =
   | { type: "status"; text: string }
@@ -320,12 +338,13 @@ export async function* aiDraft(input: GoalInput, weeks: number, signal?: AbortSi
     for (const w of fallback.weeks) yield { type: "week", week: w };
     return fallback;
   }
+  const trusted = essentialsPrompt(input.hobby);
   const prompt = `Hobby: ${input.hobby}
 Goal: ${input.target}
 Current level: ${input.level}
 Weeks: ${weeks} (today ${isoDate()}, deadline ${input.deadline})
 Sessions per week: ${input.perWeek}
-Minutes per session: ${input.minutes}`;
+Minutes per session: ${input.minutes}${trusted ? `\nTrusted resources for ${input.hobby} (checked links):\n${trusted}` : ""}`;
   let buffer = "";
   const milestones = new Map<number, { title: string; detail: string }>();
   const done = new Map<number, WeekDraft>();
@@ -366,10 +385,7 @@ Minutes per session: ${input.minutes}`;
       const w = parsed.data;
       w.sessions = w.sessions.slice(0, input.perWeek);
       while (w.sessions.length < input.perWeek) w.sessions.push(base.sessions[w.sessions.length % base.sessions.length]!);
-      w.sessions = w.sessions.map((sess) => ({
-        ...sess,
-        resources: sess.resources.map((r) => ({ ...r, url: r.url || searchUrl(r.kind, `${r.source} ${r.title}`) })),
-      }));
+      w.sessions = w.sessions.map((sess) => ({ ...sess, resources: sess.resources.map((r) => resolveResource(input.hobby, r)) }));
       done.set(n, w);
       yield { type: "week", week: w };
     } else if (obj.type === "extras") {

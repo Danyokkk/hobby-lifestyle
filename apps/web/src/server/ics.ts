@@ -24,7 +24,7 @@ export function zonedToUtc(date: string, time: string, tz: string): Date {
 }
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 /** Lines longer than 75 bytes are folded (RFC 5545). */
 function fold(line: string): string {
   const out: string[] = [];

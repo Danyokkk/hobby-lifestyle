@@ -2,6 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { AnimatePresence, motion, useScroll, useSpring, useTransform, useInView } from "motion/react";
 import {
   ArrowRight,
@@ -34,9 +35,19 @@ function useDemo() {
   const [busy, setBusy] = React.useState(false);
   const start = async () => {
     setBusy(true);
-    const r = await fetch("/api/demo", { method: "POST" });
-    if (r.ok) router.push("/today");
-    else setBusy(false);
+    let ok = false;
+    try {
+      const r = await fetch("/api/demo", { method: "POST" });
+      ok = r.ok;
+      if (ok) router.push("/today");
+    } catch {
+      ok = false;
+    } finally {
+      if (!ok) {
+        setBusy(false);
+        toast.error("Could not start the demo. Try again.");
+      }
+    }
   };
   return { busy, start };
 }

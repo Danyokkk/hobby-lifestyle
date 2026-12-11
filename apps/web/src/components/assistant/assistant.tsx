@@ -91,11 +91,16 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
     }
   });
 
+  // The listener below is set up once per thread; it calls the latest send (current page, busy flag, voice setting).
+  const sendRef = React.useRef(send);
+  React.useEffect(() => {
+    sendRef.current = send;
+  });
   React.useEffect(() => {
     const onOpen = (e: Event) => {
       const d = (e as CustomEvent<{ prompt?: string; voice?: boolean }>).detail ?? {};
       setOpen(true);
-      if (d.prompt) void send(d.prompt, Boolean(d.voice));
+      if (d.prompt) void sendRef.current(d.prompt, Boolean(d.voice));
       else setTimeout(() => inputRef.current?.focus(), 250);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -111,7 +116,6 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
       window.removeEventListener("hobby:assistant", onOpen);
       window.removeEventListener("keydown", onKey);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadId]);
 
   React.useEffect(() => {

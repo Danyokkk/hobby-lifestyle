@@ -124,6 +124,11 @@
     letter-spacing: -0.02em;
     font-weight: 650;
   }
+  h1,
+  h2,
+  h3 {
+    overflow-wrap: anywhere;
+  }
   ::selection {
     background: var(--accent);
     color: #fff;
@@ -147,6 +152,7 @@
     color: var(--ink);
   }
   .title {
+    overflow-wrap: anywhere;
     font-size: clamp(30px, 3.6vw, 44px);
     line-height: 1.04;
     letter-spacing: -0.035em;

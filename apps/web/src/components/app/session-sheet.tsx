@@ -85,7 +85,7 @@ export function SessionSheet({
           {s.gcalEventId && <Badge tone="accent">{t("In Google Calendar")}</Badge>}
         </div>
 
-        {s.detail && <p className="text-[15px] text-body">{s.detail}</p>}
+        {s.detail && <p className="break-words text-[15px] text-body">{s.detail}</p>}
 
         {s.steps.length > 0 && (
           <div>
@@ -104,7 +104,7 @@ export function SessionSheet({
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium text-ink">{st.title}</span>
+                      <span className="min-w-0 break-words font-medium text-ink">{st.title}</span>
                       <span className="tabular shrink-0 text-[13px] text-faint">{st.minutes} {t("min")}</span>
                     </div>
                     {st.tip && <p className="mt-0.5 text-[13px] text-muted">{st.tip}</p>}
@@ -118,18 +118,19 @@ export function SessionSheet({
         {s.resources.length > 0 && (
           <div>
             <div className="eyebrow mb-3">{t("Tutorials")}</div>
-            <div className="grid gap-2">
+            {/* grid-cols-1 (minmax(0,1fr)) + min-w-0: a long title truncates instead of widening the whole sheet. */}
+            <div className="grid grid-cols-1 gap-2">
               {s.resources.map((r, i) => (
                 <a
                   key={i}
                   href={r.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="group flex items-center justify-between gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong hover:bg-surface-2"
+                  className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong hover:bg-surface-2"
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-ink">{r.title}</span>
-                    <span className="text-[13px] text-muted">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate font-medium text-ink" title={r.title}>{r.title}</span>
+                    <span className="block truncate text-[13px] text-muted">
                       {r.kind} · {r.source}
                     </span>
                   </span>

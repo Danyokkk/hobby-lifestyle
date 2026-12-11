@@ -1,6 +1,9 @@
 import { z } from "zod";
-import { currentUser } from "@/lib/session";
+import { currentProfile, currentUser } from "@/lib/session";
 import { aiDraft, builtinDraft, weeksBetween, type GoalInput } from "@/server/planner";
+import { checkGoal } from "@/server/planner/check";
+import { reasonText } from "@/lib/goal-check";
+import { translate } from "@/lib/i18n";
 import { saveDraftAsGoal } from "@/server/data";
 import { isoDate } from "@/lib/utils";
 
@@ -32,6 +35,11 @@ export async function POST(req: Request) {
   if (!parsed.success) return Response.json({ error: "Some answers are missing." }, { status: 400 });
   const input: GoalInput = { ...parsed.data, startDate: isoDate() };
   if (input.deadline <= input.startDate!) return Response.json({ error: "Pick a deadline after today." }, { status: 400 });
+  // Never build a plan for random letters or something that is not a hobby (the wizard asked first; cached).
+  const lang = await currentProfile(u.id).then((p) => p.lang).catch(() => "en");
+  const check = await checkGoal(input.hobby, input.target, { lang });
+  if (check.verdict === "invalid")
+    return Response.json({ error: check.message || translate(reasonText(check.reason), lang), check }, { status: 422 });
   const weeks = weeksBetween(input.startDate!, input.deadline);
 
   const encoder = new TextEncoder();

@@ -6,7 +6,7 @@
      "title": "Beginner course, grade 1",
      "kind": "Video",
      "source": "JustinGuitar",
-     "url": ""
+     "url": "https://www.justinguitar.com/classes/beginner-guitar-course-grade-one"
     },
     {
      "title": "One-minute chord changes",
@@ -18,7 +18,7 @@
      "title": "Chord sheets with strumming patterns",
      "kind": "Article",
      "source": "Ultimate Guitar",
-     "url": ""
+     "url": "https://www.ultimate-guitar.com/"
     },
     {
      "title": "Metronome and tuner",
@@ -86,7 +86,7 @@
      "title": "Couch to 5K plan",
      "kind": "Article",
      "source": "NHS",
-     "url": ""
+     "url": "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/"
     },
     {
      "title": "Easy-pace heart rate guide",
@@ -98,13 +98,13 @@
      "title": "Ten-minute mobility routine",
      "kind": "Video",
      "source": "Yoga with Adriene",
-     "url": ""
+     "url": "https://www.youtube.com/@yogawithadriene"
     },
     {
      "title": "Interval timer",
      "kind": "App",
      "source": "Strava",
-     "url": ""
+     "url": "https://www.strava.com/"
     }
    ],
    "stages": [
@@ -166,19 +166,19 @@
      "title": "Lesson 1: lines, ellipses, boxes",
      "kind": "Article",
      "source": "Drawabox",
-     "url": ""
+     "url": "https://drawabox.com/"
     },
     {
      "title": "Figure drawing fundamentals",
      "kind": "Video",
      "source": "Proko",
-     "url": ""
+     "url": "https://www.youtube.com/@ProkoTV"
     },
     {
      "title": "Timed gesture references",
      "kind": "App",
      "source": "Line of Action",
-     "url": ""
+     "url": "https://line-of-action.com/"
     },
     {
      "title": "Drawing the Head and Hands",
@@ -243,16 +243,22 @@
   "Chess": {
    "resources": [
     {
+     "title": "Lichess Learn: how the pieces move",
+     "kind": "App",
+     "source": "Lichess",
+     "url": "https://lichess.org/learn"
+    },
+    {
      "title": "Puzzle training by theme",
      "kind": "App",
      "source": "Lichess",
-     "url": ""
+     "url": "https://lichess.org/training/themes"
     },
     {
      "title": "Opening principles",
      "kind": "Article",
      "source": "Chess.com",
-     "url": ""
+     "url": "https://www.chess.com/lessons"
     },
     {
      "title": "Logical Chess: Move by Move",
@@ -264,7 +270,7 @@
      "title": "Endgame practice",
      "kind": "Drill",
      "source": "Lichess",
-     "url": ""
+     "url": "https://lichess.org/practice"
     }
    ],
    "stages": [
@@ -320,6 +326,268 @@
     ]
    ]
   }
+ },
+ "essentials": {
+  "Chess": [
+   {
+    "title": "Lichess Learn: chess basics",
+    "url": "https://lichess.org/learn",
+    "kind": "course",
+    "source": "Lichess",
+    "why": "Free interactive lessons: how every piece moves, checkmates and first tactics.",
+    "whyRu": "Бесплатные интерактивные уроки: ходы фигур, маты и первая тактика."
+   },
+   {
+    "title": "Lichess puzzles",
+    "url": "https://lichess.org/training",
+    "kind": "app",
+    "source": "Lichess",
+    "why": "Unlimited free tactics puzzles that adapt to your rating.",
+    "whyRu": "Бесконечные бесплатные задачи на тактику под ваш уровень."
+   },
+   {
+    "title": "Lichess Practice",
+    "url": "https://lichess.org/practice",
+    "kind": "course",
+    "source": "Lichess",
+    "why": "Drills for checkmate patterns, endgames and key positions.",
+    "whyRu": "Тренировка матовых схем, эндшпилей и ключевых позиций."
+   },
+   {
+    "title": "Chess.com Lessons",
+    "url": "https://www.chess.com/lessons",
+    "kind": "course",
+    "source": "Chess.com",
+    "why": "Structured video lessons from complete beginner upwards.",
+    "whyRu": "Структурированные видеоуроки с самого нуля."
+   },
+   {
+    "title": "GothamChess",
+    "url": "https://www.youtube.com/@GothamChess",
+    "kind": "channel",
+    "source": "Levy Rozman",
+    "why": "Beginner-friendly openings, traps and game reviews.",
+    "whyRu": "Дебюты, ловушки и разборы партий для начинающих."
+   },
+   {
+    "title": "ChessNetwork",
+    "url": "https://www.youtube.com/@ChessNetwork",
+    "kind": "channel",
+    "source": "Jerry",
+    "why": "Calm, clear explanations of plans and typical mistakes.",
+    "whyRu": "Спокойные и понятные объяснения планов и типичных ошибок."
+   }
+  ],
+  "Guitar": [
+   {
+    "title": "JustinGuitar Beginner Course",
+    "url": "https://www.justinguitar.com/classes/beginner-guitar-course-grade-one",
+    "kind": "course",
+    "source": "JustinGuitar",
+    "why": "The best-known free beginner course: chords, strumming, first songs.",
+    "whyRu": "Самый известный бесплатный курс: аккорды, бой, первые песни."
+   },
+   {
+    "title": "JustinGuitar on YouTube",
+    "url": "https://www.youtube.com/@JustinGuitar",
+    "kind": "channel",
+    "source": "Justin Sandercoe",
+    "why": "Short video lessons for every chord and technique.",
+    "whyRu": "Короткие видеоуроки по каждому аккорду и приёму."
+   },
+   {
+    "title": "Ultimate Guitar",
+    "url": "https://www.ultimate-guitar.com/",
+    "kind": "app",
+    "source": "Ultimate Guitar",
+    "why": "Chords and tabs for almost any song you want to play.",
+    "whyRu": "Аккорды и табы почти для любой песни."
+   },
+   {
+    "title": "musictheory.net",
+    "url": "https://www.musictheory.net/",
+    "kind": "course",
+    "source": "musictheory.net",
+    "why": "Free lessons and ear training for the theory behind the chords.",
+    "whyRu": "Бесплатные уроки теории и тренировка слуха."
+   }
+  ],
+  "Running": [
+   {
+    "title": "NHS Couch to 5K",
+    "url": "https://www.nhs.uk/better-health/get-active/get-running-with-couch-to-5k/",
+    "kind": "course",
+    "source": "NHS",
+    "why": "The classic free 9-week plan from walking to running 5 km.",
+    "whyRu": "Классический бесплатный план на 9 недель: от ходьбы до 5 км бегом."
+   },
+   {
+    "title": "Strava",
+    "url": "https://www.strava.com/",
+    "kind": "app",
+    "source": "Strava",
+    "why": "Log runs, see your pace improve and join friendly challenges.",
+    "whyRu": "Записывайте пробежки, следите за темпом и участвуйте в челленджах."
+   },
+   {
+    "title": "Yoga With Adriene",
+    "url": "https://www.youtube.com/@yogawithadriene",
+    "kind": "channel",
+    "source": "Adriene Mishler",
+    "why": "Short stretching routines for runners' hips and legs.",
+    "whyRu": "Короткие растяжки для бёдер и ног бегуна."
+   }
+  ],
+  "Drawing": [
+   {
+    "title": "Drawabox",
+    "url": "https://drawabox.com/",
+    "kind": "course",
+    "source": "Drawabox",
+    "why": "A free structured course in lines, boxes and form.",
+    "whyRu": "Бесплатный структурированный курс: линии, коробки, форма."
+   },
+   {
+    "title": "Line of Action",
+    "url": "https://line-of-action.com/",
+    "kind": "app",
+    "source": "Line of Action",
+    "why": "Timed gesture drawing with free photo references.",
+    "whyRu": "Наброски на время по бесплатным фото-референсам."
+   },
+   {
+    "title": "Proko",
+    "url": "https://www.youtube.com/@ProkoTV",
+    "kind": "channel",
+    "source": "Stan Prokopenko",
+    "why": "Figure drawing and anatomy explained step by step.",
+    "whyRu": "Фигура и анатомия шаг за шагом."
+   }
+  ],
+  "Cooking": [
+   {
+    "title": "Budget Bytes",
+    "url": "https://www.budgetbytes.com/",
+    "kind": "article",
+    "source": "Budget Bytes",
+    "why": "Cheap, tested recipes with photos of every step.",
+    "whyRu": "Недорогие проверенные рецепты с фото каждого шага."
+   },
+   {
+    "title": "Serious Eats",
+    "url": "https://www.seriouseats.com/",
+    "kind": "article",
+    "source": "Serious Eats",
+    "why": "The science behind techniques, explained clearly.",
+    "whyRu": "Наука за кулинарными техниками простыми словами."
+   },
+   {
+    "title": "Joshua Weissman",
+    "url": "https://www.youtube.com/@JoshuaWeissman",
+    "kind": "channel",
+    "source": "Joshua Weissman",
+    "why": "Fun videos that teach real restaurant techniques at home.",
+    "whyRu": "Живые видео с ресторанными техниками для дома."
+   }
+  ],
+  "Piano": [
+   {
+    "title": "musictheory.net",
+    "url": "https://www.musictheory.net/",
+    "kind": "course",
+    "source": "musictheory.net",
+    "why": "Free lessons on notes, scales and chords, plus ear training.",
+    "whyRu": "Бесплатные уроки о нотах, гаммах и аккордах и тренировка слуха."
+   },
+   {
+    "title": "Pianote",
+    "url": "https://www.pianote.com/",
+    "kind": "course",
+    "source": "Pianote",
+    "why": "Beginner piano lessons with lots of free videos.",
+    "whyRu": "Уроки фортепиано для начинающих, много бесплатных видео."
+   },
+   {
+    "title": "MuseScore sheet music",
+    "url": "https://musescore.com/",
+    "kind": "app",
+    "source": "MuseScore",
+    "why": "Free sheet music for songs at every level.",
+    "whyRu": "Бесплатные ноты песен любого уровня."
+   }
+  ],
+  "Photography": [
+   {
+    "title": "Cambridge in Colour tutorials",
+    "url": "https://www.cambridgeincolour.com/tutorials.htm",
+    "kind": "course",
+    "source": "Cambridge in Colour",
+    "why": "Free tutorials on exposure, light and composition.",
+    "whyRu": "Бесплатные уроки об экспозиции, свете и композиции."
+   },
+   {
+    "title": "Photography Life",
+    "url": "https://photographylife.com/",
+    "kind": "article",
+    "source": "Photography Life",
+    "why": "Clear guides to camera settings and techniques.",
+    "whyRu": "Понятные руководства по настройкам камеры и приёмам."
+   }
+  ],
+  "Yoga": [
+   {
+    "title": "Yoga With Adriene",
+    "url": "https://www.youtube.com/@yogawithadriene",
+    "kind": "channel",
+    "source": "Adriene Mishler",
+    "why": "Hundreds of free classes, from 5-minute stretches to 30-day series.",
+    "whyRu": "Сотни бесплатных занятий: от 5-минутных растяжек до 30-дневных курсов."
+   }
+  ],
+  "Languages": [
+   {
+    "title": "Duolingo",
+    "url": "https://www.duolingo.com/",
+    "kind": "app",
+    "source": "Duolingo",
+    "why": "Free bite-size lessons that keep a daily streak going.",
+    "whyRu": "Бесплатные короткие уроки, которые помогают заниматься каждый день."
+   },
+   {
+    "title": "Anki",
+    "url": "https://apps.ankiweb.net/",
+    "kind": "app",
+    "source": "Anki",
+    "why": "Free flashcards with spaced repetition for vocabulary.",
+    "whyRu": "Бесплатные карточки с интервальным повторением для слов."
+   },
+   {
+    "title": "Language Transfer",
+    "url": "https://www.languagetransfer.org/",
+    "kind": "course",
+    "source": "Language Transfer",
+    "why": "Free audio courses that teach you to build sentences fast.",
+    "whyRu": "Бесплатные аудиокурсы: быстро учат строить фразы."
+   }
+  ],
+  "Pottery": [
+   {
+    "title": "Florian Gadsby",
+    "url": "https://www.youtube.com/@FlorianGadsby",
+    "kind": "channel",
+    "source": "Florian Gadsby",
+    "why": "Calm, detailed videos on throwing and trimming on the wheel.",
+    "whyRu": "Спокойные подробные видео о работе на гончарном круге."
+   },
+   {
+    "title": "Ceramic Arts Network",
+    "url": "https://ceramicartsnetwork.org/",
+    "kind": "article",
+    "source": "Ceramic Arts Network",
+    "why": "Free techniques, glaze recipes and studio tips.",
+    "whyRu": "Бесплатные техники, рецепты глазурей и советы."
+   }
+  ]
  },
  "ownStages": [
   [

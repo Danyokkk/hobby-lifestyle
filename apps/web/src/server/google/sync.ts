@@ -137,7 +137,10 @@ export async function googleBusy(userId: string, from: string, to: string, tz: s
 
 /* ------------------------------------------------------------------ Sync */
 
-const syncing = new Set<string>();
+// One set per process, kept on globalThis: the background jobs and the server actions are bundled
+// separately, and two syncs at once would create the same Google event twice.
+const store = globalThis as unknown as { __hobbySyncing?: Set<string> };
+const syncing = (store.__hobbySyncing ??= new Set<string>());
 
 export async function ensureLink(userId: string) {
   const [link] = await db().select().from(googleLink).where(eq(googleLink.userId, userId));
@@ -157,9 +160,9 @@ export async function syncUser(userId: string): Promise<{ pushed: number; pulled
   if (syncing.has(userId)) return null;
   if (!(await hasCalendarAccess(userId))) return null;
   syncing.add(userId);
-  const link = await ensureLink(userId);
   const counts = { pushed: 0, pulled: 0, removed: 0 };
   try {
+    const link = await ensureLink(userId);
     await db().update(googleLink).set({ status: "syncing" }).where(eq(googleLink.userId, userId));
     const token = await accessToken(userId);
     const [p] = await db().select({ tz: profile.timezone }).from(profile).where(eq(profile.userId, userId));
@@ -213,7 +216,10 @@ export async function syncUser(userId: string): Promise<{ pushed: number; pulled
     }
     // Our events carry hlSessionId; events made by Hobby Lifestyle 1.0 carry hl_session and are
     // matched by their event id (imported sessions keep it in gcalEventId).
-    const ours = seen.filter((e) => e.extendedProperties?.private?.hlSessionId || e.extendedProperties?.private?.hl_session);
+    // Deleted events come back from an incremental read with little more than id and status, so a
+    // cancelled event counts as ours too and is matched by its event id below.
+    const ours = seen.filter((e) => e.status === "cancelled" || e.extendedProperties?.private?.hlSessionId || e.extendedProperties?.private?.hl_session);
+    const since = link.lastSyncAt?.getTime() ?? 0;
     const ids = ours.map((e) => e.extendedProperties?.private?.hlSessionId).filter((x): x is string => Boolean(x));
     const eventIds = ours.map((e) => e.id);
     const rows = ours.length
@@ -240,6 +246,8 @@ export async function syncUser(userId: string): Promise<{ pushed: number; pulled
         counts.removed++;
         continue;
       }
+      // Changed here since the last sync (moved in the app a moment ago): the app's time wins and is pushed below.
+      if (s.updatedAt.getTime() > since) continue;
       if (ev.start?.dateTime && ev.end?.dateTime) {
         const a = localParts(ev.start.dateTime, tz);
         const b = localParts(ev.end.dateTime, tz);
@@ -260,7 +268,6 @@ export async function syncUser(userId: string): Promise<{ pushed: number; pulled
       .from(practice)
       .innerJoin(goal, eq(goal.id, practice.goalId))
       .where(and(eq(practice.userId, userId), gte(practice.date, from), lte(practice.date, to)));
-    const since = link.lastSyncAt?.getTime() ?? 0;
     for (const { s, g } of sessions) {
       const wanted = g.status === "active" && s.status !== "skipped";
       if (!wanted) {

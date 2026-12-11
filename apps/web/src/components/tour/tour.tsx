@@ -43,7 +43,7 @@ const TOURS: Record<string, Step[]> = {
 /** The first visible element marked data-tour="name" (some exist once for phones and once for desktop). */
 function findTarget(name: string): HTMLElement | null {
   const all = [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)];
-  return all.find((el) => el.getClientRects().length > 0) ?? all[0] ?? null;
+  return all.find((el) => el.getClientRects().length > 0) ?? null;
 }
 
 export function TourHost({ seen }: { seen: string[] }) {
@@ -80,6 +80,9 @@ export function TourHost({ seen }: { seen: string[] }) {
   // Go to the step's page, then find its element (it may render a moment later).
   React.useEffect(() => {
     if (!step) return;
+    // Drop the previous step's highlight right away so it cannot linger while the next target is found.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRect(null);
     if (step.route && pathname !== step.route) {
       router.push(step.route);
       return;

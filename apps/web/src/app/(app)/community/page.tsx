@@ -23,8 +23,9 @@ export default async function CommunityPage() {
               <span className={cn("w-8 text-center text-[18px] font-bold tabular", i < 3 ? "text-ink" : "text-faint")}>{["🥇", "🥈", "🥉"][i] ?? i + 1}</span>
               <Avatar name={r.name} image={r.image} color={r.color} size={40} />
               <div className="min-w-0 flex-1">
-                <div className="truncate font-medium text-ink">
-                  {r.name} {r.id === user.id && <span className="text-[12px] text-accent-deep">{tr("(you)")}</span>}
+                <div className="flex items-baseline gap-1.5 font-medium text-ink">
+                  <span className="min-w-0 truncate">{r.name}</span>
+                  {r.id === user.id && <span className="shrink-0 text-[12px] text-accent-deep">{tr("(you)")}</span>}
                 </div>
                 <div className="text-[13px] text-muted">{tr("Level {n}", { n: lvl.level })}</div>
               </div>

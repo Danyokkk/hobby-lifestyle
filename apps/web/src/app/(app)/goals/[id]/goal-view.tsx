@@ -16,7 +16,7 @@ import { GoalDashboard } from "./goal-dashboard";
 import { AddToCalendar } from "./add-to-calendar";
 import { bigCelebration } from "@/lib/celebrate";
 import { cn, daysBetween, isoDate } from "@/lib/utils";
-import { useSynced } from "@/lib/hooks";
+import { useOpenRow, useSynced } from "@/lib/hooks";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof goalDetail>>>;
 const STAGES = [
@@ -31,9 +31,25 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
   const router = useRouter();
   const { goal, milestones, sessions } = detail;
   const [tab, setTab] = React.useState<"plan" | "skills" | "sessions">("plan");
-  const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
+  // Rows for the drawer, rebuilt only when the server sends fresh sessions.
+  const rows = React.useMemo<SessionWithGoal[]>(() => {
+    const g = { hobby: goal.hobby, emoji: goal.emoji, color: goal.color, status: goal.status };
+    return sessions.map((s) => ({ s, g }));
+  }, [sessions, goal.hobby, goal.emoji, goal.color, goal.status]);
+  const [open, setOpen] = useOpenRow(rows);
   const [skills, setSkills] = useSynced(detail.skills);
   const [confirm, setConfirm] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const run = async (fn: () => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await fn();
+    } catch {
+      toast.error(t("That did not work. Try again."));
+      setBusy(false);
+    }
+  };
   // Right after the plan is built (or back from connecting Google): offer to put it in a calendar.
   const [calendarOpen, setCalendarOpen] = React.useState(fresh || calendarJustConnected);
   React.useEffect(() => {
@@ -48,7 +64,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
   return (
     <div>
       <PageHeader
-        eyebrow={`${goal.emoji} ${goal.hobby} · ${goal.level}`}
+        eyebrow={`${goal.emoji} ${t(goal.hobby)} · ${t(goal.level)}`}
         title={goal.target}
         subtitle={goal.summary}
         actions={
@@ -59,13 +75,13 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
               <CalendarDays /> <span className="max-sm:sr-only">{t("Calendar")}</span></Button>
             {confirm ? (
               <>
-                <Button variant="danger" onClick={async () => { await deleteGoalAction(goal.id); toast(t("Goal deleted")); router.push("/goals"); }}>
+                <Button variant="danger" disabled={busy} onClick={() => run(async () => { await deleteGoalAction(goal.id); toast(t("Goal deleted")); router.push("/goals"); })}>
                   {t("Delete for good")}</Button>
-                <Button variant="ghost" onClick={() => setConfirm(false)}>{t("Keep")}</Button>
+                <Button variant="ghost" disabled={busy} onClick={() => setConfirm(false)}>{t("Keep")}</Button>
               </>
             ) : (
               <>
-                <Button variant="ghost" data-guide="goal-archive" onClick={async () => { await archiveGoalAction(goal.id); toast(t("Goal archived")); router.push("/goals"); }}>
+                <Button variant="ghost" disabled={busy} data-guide="goal-archive" onClick={() => run(async () => { await archiveGoalAction(goal.id); toast(t("Goal archived")); router.push("/goals"); })}>
                   <Archive /> <span className="max-sm:sr-only">{t("Archive")}</span></Button>
                 <Button variant="ghost" data-guide="goal-delete" onClick={() => setConfirm(true)}>
                   <Trash2 /> <span className="max-sm:sr-only">{t("Delete")}</span></Button>
@@ -109,7 +125,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
                       {isNow && <Badge tone="accent">{t("This week")}</Badge>}
                       {m.done && <Badge tone="green"><Flag /> {t("Reached")}</Badge>}
                     </div>
-                    <div className="mt-1 text-[17px] font-semibold text-ink">{m.title}</div>
+                    <div className="mt-1 break-words text-[17px] font-semibold text-ink">{m.title}</div>
                     {m.detail && <p className="mt-1 text-[14px] text-muted">{m.detail}</p>}
                     <div className="mt-3 flex flex-wrap gap-2">
                       {weekSessions.map((s) => (
@@ -128,7 +144,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
       )}
 
       {tab === "skills" && (
-        <div className="grid gap-4 lg:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
           {STAGES.map((st) => (
             <div
               key={st.key}
@@ -156,13 +172,11 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
                 {skills
                   .filter((s) => s.stage === st.key)
                   .map((s) => (
+                    <div key={s.id} draggable onDragStart={(e) => e.dataTransfer.setData("text/plain", s.id)}>
                     <motion.div
                       layout
                       layoutId={`skill-${s.id}`}
-                      key={s.id}
-                      draggable
-                      onDragStart={(e) => (e as unknown as React.DragEvent).dataTransfer?.setData("text/plain", s.id)}
-                      className="cursor-grab rounded-2xl border border-line bg-surface p-3 text-[14px] text-ink shadow-sm active:cursor-grabbing"
+                      className="cursor-grab break-words rounded-2xl border border-line bg-surface p-3 text-[14px] text-ink shadow-sm active:cursor-grabbing"
                     >
                       {s.title}
                       <div className="mt-2 flex gap-1">
@@ -182,6 +196,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
                         ))}
                       </div>
                     </motion.div>
+                    </div>
                   ))}
               </div>
             </div>
@@ -200,7 +215,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
                   {t("Week")}{" "}{s.week} · {s.start} · {s.minutes} {t("min")}</span>
               </span>
               {s.status === "planned" && s.date >= today ? (
-                <Link href={`/lesson/${s.id}`} onClick={(e) => e.stopPropagation()} className="grid size-9 place-items-center rounded-full bg-wash text-ink transition hover:bg-accent hover:text-white">
+                <Link href={`/lesson/${s.id}`} onClick={(e) => e.stopPropagation()} aria-label={t("Start lesson")} className="grid size-9 place-items-center rounded-full bg-wash text-ink transition hover:bg-accent hover:text-white">
                   <Play className="size-4 fill-current" />
                 </Link>
               ) : (

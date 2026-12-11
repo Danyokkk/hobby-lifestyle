@@ -56,7 +56,7 @@ export function GoalDashboard({ detail, onOpen }: { detail: Detail; onOpen: (row
 
   return (
     <div className="mb-8 space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
         {/* Next lesson */}
         <div className="relative overflow-hidden rounded-[28px] bg-ink p-6 text-on-ink sm:p-7">
           <motion.div
@@ -77,7 +77,7 @@ export function GoalDashboard({ detail, onOpen }: { detail: Detail; onOpen: (row
               <div className="mt-4 text-[15px] font-medium" style={{ color: goal.color }} suppressHydrationWarning>
                 {now ? when(next, now) : " "}
               </div>
-              <h2 className="mt-1 text-[28px] font-semibold leading-[1.08] tracking-[-0.03em] text-on-ink sm:text-[34px]">{next.title}</h2>
+              <h2 className="mt-1 text-[28px] font-semibold leading-[1.08] tracking-[-0.03em] text-on-ink break-words sm:text-[34px]">{next.title}</h2>
               {next.detail && <p className="mt-2 line-clamp-2 max-w-xl text-[14px] text-on-ink/70">{next.detail}</p>}
               {next.steps.length > 0 && (
                 <div className="mt-4 flex flex-wrap gap-1.5">
@@ -150,9 +150,9 @@ export function GoalDashboard({ detail, onOpen }: { detail: Detail; onOpen: (row
             <span className="text-[14px] font-semibold text-ink">{t("This week")}</span>
             <span className="text-[12px] text-faint">{t("Week")} {week} / {goal.weeks}</span>
           </div>
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {thisWeek.map((s) => (
-              <button key={s.id} onClick={() => onOpen({ s, g })} className={cn("flex items-center gap-3 rounded-2xl border p-3 text-left transition hover:border-line-strong", s.id === next?.id ? "border-accent/40 bg-accent-wash" : "border-line")}>
+              <button key={s.id} onClick={() => onOpen({ s, g })} className={cn("flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left transition hover:border-line-strong", s.id === next?.id ? "border-accent/40 bg-accent-wash" : "border-line")}>
                 <span className={cn("grid size-8 shrink-0 place-items-center rounded-full text-[12px] font-semibold", s.status === "done" ? "text-white" : "bg-wash text-muted")} style={s.status === "done" ? { background: goal.color } : undefined}>
                   {s.status === "done" ? <Check className="size-4" strokeWidth={3} /> : parseIso(s.date).getDate()}
                 </span>
@@ -256,7 +256,7 @@ function Library({ goalId, initial, ready, week }: { goalId: string; initial: Li
             <p className="mb-3 flex items-center gap-2 text-[13px] text-muted">
               <Sparkles className="size-4 animate-pulse text-accent" /> {t("Your coach is searching the web for the best free lessons…")}
             </p>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
               {[0, 1, 2, 3].map((i) => (
                 <div key={i} className="overflow-hidden rounded-2xl border border-line">
                   <div className="aspect-video animate-pulse bg-wash" />
@@ -276,7 +276,7 @@ function Library({ goalId, initial, ready, week }: { goalId: string; initial: Li
             </button>
           </motion.p>
         ) : (
-          <motion.div key="items" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <motion.div key="items" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
             {shown.map((x, i) => (
               <LibraryCard key={x.url} x={x} i={i} current={x.week === week} />
             ))}

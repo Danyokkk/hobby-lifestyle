@@ -3,7 +3,7 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowLeft, ArrowRight, Check, Plus, Sparkles, Wand2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, Check, Lightbulb, Pencil, Plus, Sparkles, Wand2 } from "lucide-react";
 import { HOBBIES, LEVELS } from "@hobby/config";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea } from "@/components/ui/primitives";
@@ -12,6 +12,25 @@ import { bigCelebration } from "@/lib/celebrate";
 import { addDays, cn, DAY_NAMES, isoDate } from "@/lib/utils";
 import { ease } from "@/lib/motion";
 import { spotlight, takeWizardFill, type WizardFill } from "@/components/guide/bus";
+import { quickGoalCheck, reasonText, type GoalCheck } from "@/lib/goal-check";
+
+/** Asks the server whether this is a hobby (and a goal) worth a plan. Never blocks when the check itself fails. */
+async function askGoalCheck(hobby: string, target?: string): Promise<GoalCheck | null> {
+  const quick = quickGoalCheck(hobby, target);
+  if (quick.verdict === "invalid") return quick;
+  try {
+    const r = await fetch("/api/goal-check", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ hobby, target }),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (!r.ok) return null;
+    return (await r.json()) as GoalCheck;
+  } catch {
+    return null;
+  }
+}
 
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
@@ -57,6 +76,28 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
   const go = (n: number) => {
     setDir(n > step ? 1 : -1);
     setStep(n);
+    setCheck(null);
+  };
+
+  // The goal check: random letters, "not a hobby" or a goal for another hobby stop here, with a reason and ideas.
+  const [checking, setChecking] = React.useState(false);
+  const [check, setCheck] = React.useState<GoalCheck | null>(null);
+  const passed = React.useRef(new Set<string>());
+  const next = async (opts: { anyway?: boolean } = {}) => {
+    if (!canNext || checking) return;
+    const needs = step === 1 || (step === 0 && ownOpen);
+    if (!needs) return go(step + 1);
+    const key = step === 0 ? `h\u0000${chosenHobby}` : `g\u0000${chosenHobby}\u0000${target.trim()}`;
+    if (opts.anyway) passed.current.add(key);
+    if (passed.current.has(key)) return go(step + 1);
+    setChecking(true);
+    const r = await askGoalCheck(chosenHobby, step === 1 ? target.trim() : undefined);
+    setChecking(false);
+    if (!r || r.verdict === "ok") {
+      passed.current.add(key);
+      return go(step + 1);
+    }
+    setCheck(r);
   };
 
   const slots: Slot[] = [...free].map((k) => {
@@ -165,8 +206,15 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || step >= 4) return;
     if (!(e.target as HTMLElement).matches("input, textarea")) return;
     e.preventDefault();
-    if (canNext) go(step + 1);
+    void next();
   };
+
+  const payload = React.useMemo(
+    () => ({ hobby: chosenHobby, target: target.trim(), level, deadline, minutes: minutes ?? 30, perWeek: perWeek ?? 3, freeSlots: slots }),
+    // slots is derived from `free`; a new object only when an answer really changes, so the plan is requested once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [chosenHobby, target, level, deadline, minutes, perWeek, free],
+  );
 
   return (
     <div className="mx-auto max-w-3xl" onKeyDown={onEnter}>
@@ -227,7 +275,18 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                 <div className="mt-4">
                   {ownOpen ? (
                     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2">
-                      <Input autoFocus data-guide="own-hobby" value={own} maxLength={32} onChange={(e) => setOwn(e.target.value)} placeholder={t("Name your hobby (e.g. any skill you want)")} />
+                      <Input
+                        autoFocus
+                        data-guide="own-hobby"
+                        value={own}
+                        maxLength={32}
+                        aria-invalid={check?.verdict === "invalid" || undefined}
+                        onChange={(e) => {
+                          setOwn(e.target.value);
+                          setCheck(null);
+                        }}
+                        placeholder={t("Name your hobby (e.g. any skill you want)")}
+                      />
                       <Button variant="ghost" onClick={() => setOwnOpen(false)}>
                         {t("Cancel")}</Button>
                     </motion.div>
@@ -236,6 +295,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                       <Plus /> {t("Your own hobby")}</Button>
                   )}
                 </div>
+                {ownOpen && check && <CheckNotice check={check} onAnyway={() => void next({ anyway: true })} />}
               </div>
             )}
 
@@ -248,16 +308,38 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                     autoFocus
                     data-guide="goal-target"
                     value={target}
-                    onChange={(e) => setTarget(e.target.value)}
+                    aria-invalid={check?.verdict === "invalid" || undefined}
+                    onChange={(e) => {
+                      setTarget(e.target.value);
+                      setCheck(null);
+                    }}
                     maxLength={200}
                     className="min-h-32 pr-16 text-[18px]"
                     placeholder={t("Write your own goal")}
                   />
                   <div className="absolute bottom-3 right-3">
-                    <VoiceButton size="lg" onInterim={(t) => setTarget(t)} onText={(t) => setTarget(t)} />
+                    <VoiceButton
+                      size="lg"
+                      onInterim={(t) => setTarget(t)}
+                      onText={(t) => {
+                        setTarget(t);
+                        setCheck(null);
+                      }}
+                    />
                   </div>
                 </div>
-                <p className="mt-2 text-[13px] text-faint">{t("Tip: press the mic and just talk.")}</p>
+                {check ? (
+                  <CheckNotice
+                    check={check}
+                    onPick={(s) => {
+                      setTarget(s);
+                      setCheck(null);
+                    }}
+                    onAnyway={() => void next({ anyway: true })}
+                  />
+                ) : (
+                  <p className="mt-2 text-[13px] text-faint">{t("Tip: press the mic and just talk.")}</p>
+                )}
               </div>
             )}
 
@@ -393,11 +475,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
             )}
 
             {step === 4 && (
-              <Generate
-                payload={{ hobby: chosenHobby, target: target.trim(), level, deadline, minutes: minutes!, perWeek: perWeek!, freeSlots: slots }}
-                auto={autoBuilt}
-                onDone={(goalId) => router.push(`/goals/${goalId}?new=1`)}
-              />
+              <Generate payload={payload} auto={autoBuilt} onDone={(goalId) => router.push(`/goals/${goalId}?new=1`)} onEdit={() => go(1)} />
             )}
           </motion.div>
         </AnimatePresence>
@@ -407,8 +485,17 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
         <div className="mt-8 flex items-center justify-between border-t border-line pt-6">
           <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
             <ArrowLeft /> {t("Back")}</Button>
-          <Button variant={step === 3 ? "accent" : "primary"} size="lg" disabled={!canNext || auto} data-guide={step === 3 ? "build-plan" : "wizard-next"} onClick={() => go(step + 1)}>
-            {step === 3 ? (
+          <Button
+            variant={step === 3 ? "accent" : "primary"}
+            size="lg"
+            disabled={!canNext || auto}
+            loading={checking}
+            data-guide={step === 3 ? "build-plan" : "wizard-next"}
+            onClick={() => void next()}
+          >
+            {checking ? (
+              t("Checking…")
+            ) : step === 3 ? (
               <>
                 <Wand2 /> {t("Build my plan")}</>
             ) : (
@@ -426,10 +513,12 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
 function Generate({
   payload,
   onDone,
+  onEdit,
   auto = false,
 }: {
   payload: { hobby: string; target: string; level: string; deadline: string; minutes: number; perWeek: number; freeSlots: Slot[] };
   onDone: (goalId: string) => void;
+  onEdit: () => void;
   auto?: boolean;
 }) {
   const t = useT();
@@ -511,7 +600,7 @@ function Generate({
 
   return (
     <div>
-      <div className="flex items-center gap-4 rounded-[24px] border border-line bg-surface p-5">
+      <div className="flex flex-wrap items-center gap-4 rounded-[24px] border border-line bg-surface p-5 sm:flex-nowrap">
         <motion.div
           className="orb relative grid size-14 shrink-0 place-items-center rounded-full"
           animate={saved ? { scale: [1, 1.15, 1] } : { scale: [1, 1.06, 1], rotate: [0, 8, -8, 0] }}
@@ -523,7 +612,7 @@ function Generate({
           <div className="text-[17px] font-semibold text-ink">
             {saved ? t("Your plan is ready: {sessions} sessions over {weeks} weeks", { sessions: saved.sessions, weeks: saved.weeks }) : error ? t("Something went wrong") : `${t(status)}…`}
           </div>
-          <div className="text-[14px] text-muted">
+          <div className="break-words text-[14px] text-muted [overflow-wrap:anywhere]">
             {saved
               ? fallback
                 ? t("Built in {s} s from the built-in coach. Every session has a time, steps and tutorials.", { s: (saved.ms / 1000).toFixed(1) })
@@ -534,6 +623,11 @@ function Generate({
         {saved && (
           <Button variant="accent" data-guide="open-plan" onClick={() => onDone(saved.goalId)}>
             {t("Open my plan")}{" "}<ArrowRight />
+          </Button>
+        )}
+        {error && !saved && (
+          <Button variant="outline" onClick={onEdit}>
+            <Pencil /> {t("Change my goal")}
           </Button>
         )}
       </div>
@@ -581,5 +675,51 @@ function Generate({
           Array.from({ length: Math.max(0, 2 - Math.max(weeks.length, outline.length)) }).map((_, i) => <div key={i} className="skeleton h-[76px]" />)}
       </div>
     </div>
+  );
+}
+
+/** Why the goal cannot be planned yet (or could be clearer), with goals to pick instead. */
+function CheckNotice({ check, onPick, onAnyway }: { check: GoalCheck; onPick?: (s: string) => void; onAnyway: () => void }) {
+  const t = useT();
+  const vague = check.verdict === "vague";
+  const message = check.message || t(reasonText(check.reason));
+  return (
+    <motion.div
+      role="alert"
+      initial={{ opacity: 0, y: -4 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.2, ease }}
+      className={cn(
+        "mt-3 rounded-2xl border p-4",
+        vague ? "border-amber/30 bg-amber-bg" : "border-red/30 bg-red-bg",
+      )}
+    >
+      <div className={cn("flex items-start gap-2.5 text-[14px] font-medium", vague ? "text-amber" : "text-red")}>
+        {vague ? <Lightbulb className="mt-0.5 size-4 shrink-0" /> : <AlertTriangle className="mt-0.5 size-4 shrink-0" />}
+        <span className="min-w-0 break-words">{message}</span>
+      </div>
+      {onPick && check.suggestions.length > 0 && (
+        <div className="mt-3">
+          <div className="mb-2 text-[12px] font-medium text-muted">{t("Try one of these:")}</div>
+          <div className="flex flex-wrap gap-2">
+            {check.suggestions.map((s) => (
+              <button
+                key={s}
+                type="button"
+                onClick={() => onPick(s)}
+                className="max-w-full rounded-full border border-line-strong bg-surface px-3 py-1.5 text-left text-[13px] text-ink transition hover:border-ink"
+              >
+                {s}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+      {vague && (
+        <Button variant="ghost" size="sm" className="mt-3 -ml-2" onClick={onAnyway}>
+          {t("Continue anyway")} <ArrowRight />
+        </Button>
+      )}
+    </motion.div>
   );
 }

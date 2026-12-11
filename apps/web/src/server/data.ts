@@ -239,9 +239,11 @@ export async function updateSession(
   id: string,
   patch: Partial<Pick<Practice, "date" | "start" | "minutes" | "title" | "detail" | "note" | "status">>,
 ) {
+  // A moved lesson gets its 15-minute reminder again at the new time.
+  const moved = patch.date !== undefined || patch.start !== undefined;
   const [row] = await db()
     .update(practice)
-    .set(patch)
+    .set({ ...patch, ...(moved ? { remindedAt: null } : {}) })
     .where(and(eq(practice.id, id), eq(practice.userId, userId)))
     .returning();
   queueCalendarSync(userId);
@@ -265,13 +267,12 @@ export async function completeSession(
     .where(and(eq(practice.id, id), eq(practice.userId, userId), sql`${practice.status} <> 'done'`))
     .returning();
   if (!row) return null;
-  const minutes = Math.max(row.minutes, Math.round((opts.focusSeconds ?? 0) / 60));
-  const reward = await awardXp(userId, "session", XP.session + minutes * XP.perMinute, row.title);
-  // A milestone is reached when every session of its week is done.
+  const reward = await awardXp(userId, "session", sessionXp(row), row.title);
+  // A milestone is reached when every session of its week is done (a skipped one does not hold it back).
   const weekLeft = await db()
     .select({ n: sql<number>`count(*)::int` })
     .from(practice)
-    .where(and(eq(practice.goalId, row.goalId), eq(practice.week, row.week), sql`${practice.status} <> 'done'`));
+    .where(and(eq(practice.goalId, row.goalId), eq(practice.week, row.week), eq(practice.status, "planned")));
   let milestoneDone: string | null = null;
   if ((weekLeft[0]?.n ?? 1) === 0) {
     const [m] = await db()
@@ -283,6 +284,41 @@ export async function completeSession(
   }
   queueCalendarSync(userId);
   return { session: row, reward, milestoneDone };
+}
+
+/** XP for a finished session: a base plus a point a minute, at most 4 hours' worth. */
+function sessionXp(row: Pick<Practice, "minutes" | "focusSeconds">) {
+  const minutes = Math.min(240, Math.max(row.minutes, Math.round((row.focusSeconds ?? 0) / 60)));
+  return XP.session + minutes * XP.perMinute;
+}
+
+/** Skip a session that is still planned (a finished one stays finished). */
+export async function skipSession(userId: string, id: string) {
+  const [row] = await db()
+    .update(practice)
+    .set({ status: "skipped" })
+    .where(and(eq(practice.id, id), eq(practice.userId, userId), eq(practice.status, "planned")))
+    .returning();
+  if (row) queueCalendarSync(userId);
+  return row ?? null;
+}
+
+/** Back to planned. Undoing a finished session also takes back its XP and its week's milestone. */
+export async function reopenSession(userId: string, id: string) {
+  const [before] = await db().select().from(practice).where(and(eq(practice.id, id), eq(practice.userId, userId)));
+  if (!before || before.status === "planned") return before ?? null;
+  const [row] = await db()
+    .update(practice)
+    .set({ status: "planned", doneAt: null })
+    .where(and(eq(practice.id, id), eq(practice.userId, userId), eq(practice.status, before.status)))
+    .returning();
+  if (!row) return null;
+  if (before.status === "done") {
+    await awardXp(userId, "session-undo", -sessionXp(before), before.title);
+    await db().update(milestone).set({ done: false }).where(and(eq(milestone.goalId, row.goalId), eq(milestone.week, row.week)));
+  }
+  queueCalendarSync(userId);
+  return row;
 }
 
 export async function deleteSession(userId: string, id: string) {
@@ -470,7 +506,7 @@ export async function dashboard(userId: string) {
   }
   const worst = [...goalProgress].sort((a, b) => b.missed - a.missed)[0];
   if (worst && worst.missed > 0) {
-    notes.push({ id: `missed-${worst.goal.id}`, kind: "missed", text: "{n} missed {hobby} sessions in the last two weeks", vars: { n: worst.missed, hobby: worst.goal.hobby }, hobbyVar: "hobby", action: { label: "Catch up", ask: "Fit my missed {hobby} sessions into the next few days" } });
+    notes.push({ id: `missed-${worst.goal.id}`, kind: "missed", text: worst.missed === 1 ? "1 missed {hobby} session in the last two weeks" : "{n} missed {hobby} sessions in the last two weeks", vars: { n: worst.missed, hobby: worst.goal.hobby }, hobbyVar: "hobby", action: { label: "Catch up", ask: "Fit my missed {hobby} sessions into the next few days" } });
   }
   for (const gp of goalProgress) {
     if (!gp.total || gp.timeFrac < 0.1) continue;

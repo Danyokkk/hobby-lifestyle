@@ -75,7 +75,8 @@ export async function* streamResponse(opts: {
     method: "POST",
     headers: { "content-type": "application/json", authorization: `Bearer ${s.key}` },
     body: JSON.stringify(body),
-    signal: opts.signal,
+    // A provider that hangs must not freeze a chat or a plan forever.
+    signal: opts.signal ? AbortSignal.any([opts.signal, AbortSignal.timeout(180_000)]) : AbortSignal.timeout(180_000),
   });
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => "");
@@ -94,7 +95,7 @@ export async function* streamResponse(opts: {
   for (;;) {
     const { value, done } = await reader.read();
     if (done) break;
-    buffer += decoder.decode(value, { stream: true });
+    buffer += decoder.decode(value, { stream: true }).replace(/\r\n/g, "\n");
     let idx: number;
     while ((idx = buffer.indexOf("\n\n")) >= 0) {
       const chunk = buffer.slice(0, idx);

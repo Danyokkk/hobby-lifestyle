@@ -443,6 +443,7 @@ export const RU: Record<string, string> = {
   "Add the server": "Добавьте сервер",
   "{n}× {min} min a week": "{n}× по {min} мин в неделю",
   "{n} sessions this month · {done} done": "Занятий в этом месяце: {n} · выполнено: {done}",
+  "1 session this month · {done} done": "1 занятие в этом месяце · выполнено: {done}",
   "week {n}": "неделя {n}",
   "Session skipped. The rest of your plan stays the same.": "Занятие пропущено. Остальной план не меняется.",
   "Gemini app: Customize → Connected Apps → + Custom → Cloud MCP → paste the URL → Next. Sign in to Hobby Lifestyle and press Allow.": "Приложение Gemini: Customize → Connected Apps → + Custom → Cloud MCP → вставьте адрес → Next. Войдите в Hobby Lifestyle и нажмите «Разрешить».",
@@ -486,6 +487,7 @@ export const RU: Record<string, string> = {
   "Halfway: {m} minutes of real practice. Keep the quality high.": "Половина пути: {m} мин настоящей практики. Держите качество.",
   "Check my technique for this step": "Проверьте мою технику на этом шаге",
   "Show me a metronome": "Покажите метроном",
+  "Give me one quick tip": "Дайте один быстрый совет",
   "I'm losing focus, help": "Теряю концентрацию, помогите",
   "Ask your coach for a video of this step.": "Попросите тренера найти видео к этому шагу.",
   "Coach": "Тренер",
@@ -566,6 +568,7 @@ export const RU: Record<string, string> = {
   "{title} today keeps your {n}-day streak alive": "«{title}» сегодня сохранит вашу серию: {n} дн.",
   "Your {n}-day streak needs one practice today": "Серии в {n} дн. сегодня нужно одно занятие",
   "{n} missed {hobby} sessions in the last two weeks": "Пропущено занятий за две недели ({hobby}): {n}",
+  "1 missed {hobby} session in the last two weeks": "Одно пропущенное занятие за две недели ({hobby})",
   "{hobby} is behind pace: {done}% done, {time}% of the time gone": "{hobby} отстаёт: сделано {done}%, прошло {time}% времени",
   "Connect Google Calendar so lessons fit around your timetable": "Подключите Google Календарь, чтобы занятия вписывались в ваше расписание",
   "{hobby} is on track: {done} of {total} sessions done": "{hobby} идёт по плану: {done} из {total} занятий",
@@ -694,4 +697,23 @@ export const RU: Record<string, string> = {
   "(you)": "(вы)",
   "Level {n}": "Уровень {n}",
   "The board is empty. Finish a session to be the first.": "Рейтинг пуст. Завершите занятие, чтобы стать первым.",
+
+  // Goal check (new goal wizard, plan API)
+  "Checking…": "Проверяем…",
+  "Continue anyway": "Всё равно продолжить",
+  "Try one of these:": "Попробуйте так:",
+  "Change my goal": "Изменить цель",
+  "That looks like random letters. Tell us what you want to learn in a few real words.":
+    "Похоже на случайный набор букв. Опишите парой обычных слов, чему хотите научиться.",
+  "Add a few more words so your coach knows what to plan.": "Добавьте пару слов, чтобы тренер понял, что планировать.",
+  "That does not sound like a hobby or a skill you can practise. Try something you would like to learn.":
+    "Это не похоже на хобби или навык, который можно тренировать. Выберите то, чему хотите научиться.",
+  "Hobby Lifestyle cannot make a plan for that. Pick another goal.": "Для этого Hobby Lifestyle не может составить план. Выберите другую цель.",
+  "This goal sounds like a different hobby. Go back and pick the hobby it belongs to.":
+    "Похоже, эта цель относится к другому хобби. Вернитесь и выберите подходящее хобби.",
+  "Your goal is a bit vague. A clear target makes a much better plan.": "Цель немного размыта. С конкретной целью план получится намного лучше.",
+  // UI polish pass
+  "Times per week": "Раз в неделю",
+  "Could not save. Try again.": "Не удалось сохранить. Попробуйте ещё раз.",
+  "Sync did not finish. Try again in a moment.": "Синхронизация не завершилась. Попробуйте ещё раз чуть позже.",
 };

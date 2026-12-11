@@ -3,6 +3,7 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
 import { ArrowRight, BookOpen, Check, ExternalLink, Footprints, ListChecks, NotebookPen, Pause, Play, SkipForward, Sparkles, X } from "lucide-react";
 import type { SessionWithGoal } from "@/server/data";
@@ -184,12 +185,17 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
     setRunning(false);
     // Time away from the screen counts, within reason (up to twice the planned length).
     const focus = Math.min(elapsed + awaySecs, s.minutes * 120);
-    const r = await completeSessionAction(s.id, { focusSeconds: Math.max(focus, 60), note });
-    setSaving(false);
-    localStorage.removeItem(key(s.id));
-    bigCelebration();
-    setFinished({ points: r?.reward.points ?? 0, level: r?.reward.level ?? 1, levelUp: r?.reward.levelUp ?? false, milestone: r?.milestone ?? null });
-    router.refresh();
+    try {
+      const r = await completeSessionAction(s.id, { focusSeconds: Math.max(focus, 60), note });
+      localStorage.removeItem(key(s.id));
+      bigCelebration();
+      setFinished({ points: r?.reward.points ?? 0, level: r?.reward.level ?? 1, levelUp: r?.reward.levelUp ?? false, milestone: r?.milestone ?? null });
+      router.refresh();
+    } catch {
+      toast.error(t("Could not save. Try again."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const goAway = () => {
@@ -201,7 +207,9 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
     setAwayAt(null);
   };
 
-  const suggestions = [t("Check my technique for this step"), t("Show me a metronome"), t("I'm losing focus, help")];
+  // A metronome only makes sense for music; other hobbies get a quick tip instead.
+  const musical = /guitar|piano|drum|ukulele|violin|cello|bass|sing|vocal|music|гитар|пианин|фортепиан|барабан|укулеле|скрипк|пени|вокал|музык/i.test(row.g.hobby);
+  const suggestions = [t("Check my technique for this step"), musical ? t("Show me a metronome") : t("Give me one quick tip"), t("I'm losing focus, help")];
   const panel = (which: Tab) => {
     if (which === "coach")
       return (
@@ -225,7 +233,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
             <button key={i} onClick={() => goTo(i)} className={cn("flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition", i === index ? "bg-white/10" : "hover:bg-white/5")}>
               <CheckBurst checked={done[i] ?? false} color={row.g.color} size={22} />
               <span className="min-w-0 flex-1">
-                <span className={cn("block text-[14px]", done[i] ? "text-white/40 line-through" : "text-white/90")}>{st.title}</span>
+                <span className={cn("block break-words text-[14px]", done[i] ? "text-white/40 line-through" : "text-white/90")}>{st.title}</span>
                 {st.tip && i === index && <span className="mt-0.5 block text-[12px] text-white/50">{st.tip}</span>}
               </span>
               <span className="tabular text-[12px] text-white/40">{st.minutes}′</span>
@@ -252,7 +260,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
                   <span className="min-w-0 flex-1">
                     <span className="line-clamp-2 text-[14px] font-medium text-white">{r.title}</span>
                     <span className="text-[12px] text-white/50">
-                      {r.kind} · {r.source}
+                      {t(r.kind)} · {r.source}
                     </span>
                   </span>
                   <ExternalLink className="size-4 shrink-0 text-white/40" />
@@ -377,7 +385,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
               <AnimatePresence mode="wait">
                 <motion.div key={index} initial={{ opacity: 0, y: 14, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10, filter: "blur(8px)" }} transition={{ duration: 0.4, ease }} className="shrink-0 text-center">
                   <div className="text-[12px] font-medium uppercase tracking-[0.12em] text-white/45">{t("Step {n} of {total}", { n: index + 1, total: steps.length })}</div>
-                  <h1 className="mx-auto mt-2 max-w-2xl text-[clamp(24px,4.2dvh,46px)] font-bold leading-[1.05] tracking-[-0.035em]">{step.title}</h1>
+                  <h1 className="mx-auto mt-2 max-w-2xl text-[clamp(24px,4.2dvh,46px)] font-bold leading-[1.05] tracking-[-0.035em] break-words">{step.title}</h1>
                   {step.tip && <p className="mx-auto mt-2 line-clamp-2 max-w-xl text-[clamp(14px,2dvh,17px)] leading-relaxed text-white/65">{step.tip}</p>}
                 </motion.div>
               </AnimatePresence>

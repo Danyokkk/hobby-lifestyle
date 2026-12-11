@@ -81,7 +81,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     {query.trim().length > 2 && (
                       <Command.Group heading={t("Assistant")}>
                         <Item value={ASK} icon={<Sparkles className="size-4 text-accent" />} onSelect={() => run(() => openAssistant(query))}>
-                          {t("Ask: “")}{query}”
+                          <span className="min-w-0 truncate">{t("Ask: “")}{query}”</span>
                         </Item>
                       </Command.Group>
                     )}

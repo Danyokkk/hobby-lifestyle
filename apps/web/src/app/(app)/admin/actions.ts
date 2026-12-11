@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
+import { allow, clientIp } from "@/server/rate-limit";
 import { eq } from "drizzle-orm";
 import { assistantKnowledge, db, newId } from "@hobby/db";
 import { currentUser } from "@/lib/session";
@@ -13,7 +15,12 @@ async function guard() {
 }
 
 export async function unlockAdminAction(password: string) {
-  const ok = await unlockAdmin(password);
+  // Only signed-in people may try, and only a few times: the password must not be guessable by brute force.
+  const u = await currentUser();
+  if (!u) return false;
+  const ip = clientIp(await headers());
+  if (!allow(`admin:${u.id}`, 5, 15 * 60_000) || !allow(`admin-ip:${ip}`, 10, 15 * 60_000)) return false;
+  const ok = await unlockAdmin(String(password ?? "").slice(0, 200));
   if (ok) revalidatePath("/admin");
   return ok;
 }

@@ -26,7 +26,6 @@ docs
 feedback
 tests
 scripts
-!scripts/serve.py
 pytest.ini
 requirements-dev.txt
 Dockerfile

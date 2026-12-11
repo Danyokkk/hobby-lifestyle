@@ -3,6 +3,7 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
+import { toast } from "sonner";
 import { Flame, Plus, Trash2 } from "lucide-react";
 import type { HabitWithDays } from "@/server/data";
 import { createHabitAction, deleteHabitAction, toggleHabitAction } from "@/app/actions";
@@ -36,10 +37,15 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
           e.preventDefault();
           if (!title.trim()) return;
           setAdding(true);
-          await createHabitAction({ title: title.trim(), emoji, perWeek });
-          setTitle("");
-          setAdding(false);
-          router.refresh();
+          try {
+            await createHabitAction({ title: title.trim(), emoji, perWeek });
+            setTitle("");
+            router.refresh();
+          } catch {
+            toast.error(t("That did not work. Try again."));
+          } finally {
+            setAdding(false);
+          }
         }}
         data-tour="habit-form" className="card mb-6 flex flex-wrap items-center gap-3 p-3"
       >
@@ -51,7 +57,7 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
           ))}
         </div>
         <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("New habit, e.g. 5 minutes of scales")} className="h-10 min-w-48 flex-1" />
-        <select value={perWeek} onChange={(e) => setPerWeek(Number(e.target.value))} className="h-10 rounded-full border border-line-strong bg-surface px-3 text-[14px] text-ink">
+        <select aria-label={t("Times per week")} value={perWeek} onChange={(e) => setPerWeek(Number(e.target.value))} className="h-10 rounded-full border border-line-strong bg-surface px-3 text-[14px] text-ink">
           {[7, 6, 5, 4, 3, 2, 1].map((n) => (
             <option key={n} value={n}>
               {n === 7 ? t("Every day") : t("{n}× a week", { n })}
@@ -63,7 +69,7 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
       </form>
 
       {habits.length ? (
-        <div data-tour="habit-list" className="grid gap-4 xl:grid-cols-2">
+        <div data-tour="habit-list" className="grid grid-cols-1 gap-4 xl:grid-cols-2">
           <AnimatePresence>
             {habits.map((h, i) => (
               <HabitCard key={h.id} h={h} i={i} monday={monday} today={today} onChange={() => router.refresh()} />
@@ -94,9 +100,19 @@ function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: num
       return n;
     });
     if (on) burst(originOf(el), 0.5);
-    const r = await toggleHabitAction(h.id, date);
-    if (r?.reward) rewardToast(r.reward, h.title);
-    onChange();
+    try {
+      const r = await toggleHabitAction(h.id, date);
+      if (r?.reward) rewardToast(r.reward, h.title);
+      onChange();
+    } catch {
+      setDays((s) => {
+        const n = new Set(s);
+        if (on) n.delete(date);
+        else n.add(date);
+        return n;
+      });
+      toast.error(t("That did not work. Try again."));
+    }
   };
 
   return (
@@ -104,14 +120,14 @@ function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: num
       <div className="flex items-start gap-3">
         <span className="grid size-11 place-items-center rounded-2xl bg-wash text-[22px]">{h.emoji}</span>
         <div className="min-w-0 flex-1">
-          <div className="font-semibold text-ink">{h.title}</div>
+          <div className="break-words font-semibold text-ink">{h.title}</div>
           <div className="text-[13px] text-muted">
             {h.perWeek === 7 ? t("Every day") : t("{n}× a week", { n: h.perWeek })} · {weekDone}/{h.perWeek} {t("this week")}</div>
         </div>
         <div className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-semibold text-ink">
           <FlameIcon lit={days.has(today)} size={20} /> {streak}
         </div>
-        <button onClick={async () => { await deleteHabitAction(h.id); onChange(); }} className="grid size-8 place-items-center rounded-full text-faint transition hover:bg-wash hover:text-red" aria-label={t("Delete habit")}>
+        <button onClick={async () => { try { await deleteHabitAction(h.id); onChange(); } catch { toast.error(t("That did not work. Try again.")); } }} className="grid size-8 place-items-center rounded-full text-faint transition hover:bg-wash hover:text-red" aria-label={t("Delete habit")}>
           <Trash2 className="size-4" />
         </button>
       </div>

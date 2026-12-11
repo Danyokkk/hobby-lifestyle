@@ -45,7 +45,7 @@ export function StatsView({ s }: { s: S }) {
   return (
     <div>
       <PageHeader eyebrow={t("Stats")} title={t("Your progress")} subtitle={t("Every minute you practise, counted.")} />
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
           { k: "Practised", v: <Counter to={Math.round(s.totalMinutes / 60)} suffix={lang === "ru" ? " ч" : " h"} />, sub: minutesLabel(s.totalMinutes, lang) },
           { k: "Sessions done", v: <Counter to={s.sessionsDone} />, sub: t("{n}% of planned", { n: Math.round(s.completion * 100) }) },
@@ -60,8 +60,8 @@ export function StatsView({ s }: { s: S }) {
         ))}
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="card p-5">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="card min-w-0 p-5">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-[17px] font-semibold">{t("Minutes per week")}</h2>
             <span className="text-[13px] text-faint">{t("last 12 weeks")}</span>
@@ -71,7 +71,7 @@ export function StatsView({ s }: { s: S }) {
               <BarChart data={chart} margin={{ left: -18, right: 0, top: 6, bottom: 0 }}>
                 <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: "var(--faint)", fontSize: 11 }} />
                 <YAxis tickLine={false} axisLine={false} tick={{ fill: "var(--faint)", fontSize: 11 }} />
-                <Tooltip cursor={{ fill: "var(--wash)" }} contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 14, fontSize: 13 }} labelStyle={{ color: "var(--ink)" }} formatter={(v) => [`${v} min`, "Practised"]} />
+                <Tooltip cursor={{ fill: "var(--wash)" }} contentStyle={{ background: "var(--surface)", border: "1px solid var(--line)", borderRadius: 14, fontSize: 13 }} labelStyle={{ color: "var(--ink)" }} formatter={(v) => [minutesLabel(Number(v), lang), t("Practised")]} />
                 <Bar dataKey="minutes" fill="var(--accent)" radius={[8, 8, 3, 3]} animationDuration={900} />
               </BarChart>
             </ResponsiveContainer>
@@ -91,7 +91,7 @@ export function StatsView({ s }: { s: S }) {
                 s.byHobby.map((h) => (
                   <div key={h.hobby}>
                     <div className="flex justify-between text-[13px]">
-                      <span className="font-medium text-ink">{h.hobby}</span>
+                      <span className="font-medium text-ink">{t(h.hobby)}</span>
                       <span className="text-muted">{minutesLabel(h.minutes, lang)}</span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-wash">
@@ -107,8 +107,8 @@ export function StatsView({ s }: { s: S }) {
         </div>
       </div>
 
-      <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="card p-5">
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="card min-w-0 p-5">
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="text-[17px] font-semibold">{t("Practice heatmap")}</h2>
             <span className="text-[13px] text-faint">{t("20 weeks")}</span>
@@ -124,7 +124,7 @@ export function StatsView({ s }: { s: S }) {
           <div className="space-y-2">
             {s.recentXp.map((x) => (
               <div key={x.id} className="flex items-center justify-between gap-3 text-[14px]">
-                <span className="truncate text-body">{x.label || x.kind}</span>
+                <span className="truncate text-body">{x.label || t(x.kind)}</span>
                 <span className={x.points >= 0 ? "font-semibold text-accent-deep" : "text-faint"}>
                   {x.points >= 0 ? "+" : ""}
                   {x.points}
