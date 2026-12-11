@@ -156,7 +156,47 @@ Targets by page (use only these; give the page path for each step):
   },
 ];
 
+/** Tools that take the person to another page: not offered during a live lesson. */
+export const NAV_TOOLS = new Set(["open_page", "start_tutorial", "guide", "fill_new_goal"]);
+
+/** Only in lesson mode: put a visual next to the lesson. */
+export const LESSON_TOOLS: ToolDef[] = [
+  {
+    type: "function",
+    name: "show_visual",
+    description:
+      "Show a visual aid in the live lesson: metronome (bpm, beats_per_bar), breathing pacer (inhale, hold, exhale seconds, rounds), interval timer (work, rest seconds, rounds), checklist (items: short form cues), or video (url of a YouTube tutorial). Always give a short title.",
+    parameters: {
+      type: "object",
+      properties: {
+        kind: { type: "string", enum: ["metronome", "breathing", "timer", "checklist", "video"] },
+        title: { type: "string" },
+        bpm: { type: "integer", minimum: 30, maximum: 240 },
+        beats_per_bar: { type: "integer", minimum: 1, maximum: 12 },
+        inhale: { type: "integer", minimum: 1, maximum: 15 },
+        hold: { type: "integer", minimum: 0, maximum: 15 },
+        exhale: { type: "integer", minimum: 1, maximum: 15 },
+        work: { type: "integer", minimum: 5, maximum: 1800 },
+        rest: { type: "integer", minimum: 0, maximum: 600 },
+        rounds: { type: "integer", minimum: 1, maximum: 30 },
+        items: { type: "array", items: { type: "string" }, maxItems: 8 },
+        url: { type: "string" },
+      },
+      required: ["kind", "title"],
+      additionalProperties: false,
+    },
+  },
+];
+
+export type Visual =
+  | { kind: "metronome"; title: string; bpm: number; beats: number }
+  | { kind: "breathing"; title: string; inhale: number; hold: number; exhale: number; rounds: number }
+  | { kind: "timer"; title: string; work: number; rest: number; rounds: number }
+  | { kind: "checklist"; title: string; items: string[] }
+  | { kind: "video"; title: string; url: string };
+
 export type ClientEffect =
+  | { kind: "visual"; visual: Visual }
   | { kind: "navigate"; href: string }
   | { kind: "tour"; name: string }
   | { kind: "refresh" }
@@ -190,6 +230,8 @@ export function toolLabel(name: string, args: Record<string, unknown>, lang = "e
       return tr("Showing you where to click");
     case "fill_new_goal":
       return tr("Filling in your new goal: {hobby}", { hobby: tr(v("hobby")) });
+    case "show_visual":
+      return tr("Showing: {title}", { title: v("title") });
     default:
       return name;
   }
@@ -257,6 +299,25 @@ export async function runTool(
         .filter((x) => /^[a-z0-9-]{2,40}$/.test(x.target) && (!x.path || /^\/[a-z0-9/_-]*$/i.test(x.path)));
       if (!steps.length) return { result: "Error: give at least one step with a known target." };
       return { result: `Guiding the user on screen (${steps.length} steps). Their chat panel is tucked away; reply with one short line.`, effect: { kind: "guide", steps } };
+    }
+    case "show_visual": {
+      const n = (k: string, lo: number, hi: number, d: number) => Math.max(lo, Math.min(hi, Math.round(Number(args[k]) || d)));
+      const title = s("title").slice(0, 60) || "Visual";
+      const kind = s("kind");
+      const visual: Visual | null =
+        kind === "metronome"
+          ? { kind, title, bpm: n("bpm", 30, 240, 80), beats: n("beats_per_bar", 1, 12, 4) }
+          : kind === "breathing"
+            ? { kind, title, inhale: n("inhale", 1, 15, 4), hold: n("hold", 0, 15, 0), exhale: n("exhale", 1, 15, 6), rounds: n("rounds", 1, 30, 5) }
+            : kind === "timer"
+              ? { kind, title, work: n("work", 5, 1800, 60), rest: n("rest", 0, 600, 15), rounds: n("rounds", 1, 30, 3) }
+              : kind === "checklist"
+                ? { kind, title, items: (Array.isArray(args.items) ? args.items : []).map((x) => String(x).slice(0, 80)).filter(Boolean).slice(0, 8) }
+                : kind === "video" && /^https:\/\//.test(s("url"))
+                  ? { kind, title, url: s("url") }
+                  : null;
+      if (!visual) return { result: "Error: unknown visual, or a video without an https URL." };
+      return { result: `Showing the ${kind} on their screen now.`, effect: { kind: "visual", visual } };
     }
     case "fill_new_goal": {
       const hobby = s("hobby").trim().slice(0, 32);

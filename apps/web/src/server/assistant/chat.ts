@@ -6,7 +6,7 @@ import { AIError, aiSettings, streamResponse, type InputItem } from "../ai/opena
 import { getSetting } from "../settings";
 import * as data from "../data";
 import { relevantKnowledge } from "./knowledge";
-import { TOOLS, runTool, toolLabel, type ClientEffect } from "./tools";
+import { LESSON_TOOLS, NAV_TOOLS, TOOLS, runTool, toolLabel, type ClientEffect } from "./tools";
 
 const MAX_ROUNDS = 5;
 
@@ -43,6 +43,22 @@ ${knowledge ? `\nLearned from earlier conversations (use when relevant; it may o
 ${extra ? `\nInstructions from the Hobby Lifestyle team:\n${extra}` : ""}`;
 }
 
+/** What the live coach needs to know about the lesson happening right now. */
+async function lessonContext(userId: string, l: { sessionId: string; step: number; elapsed: number }): Promise<string> {
+  const row = await data.getSession(userId, l.sessionId);
+  if (!row) return "";
+  const s = row.s;
+  const steps = s.steps.length ? s.steps : [{ title: s.title, minutes: s.minutes, tip: s.detail }];
+  const cur = steps[Math.min(l.step, steps.length - 1)]!;
+  return `
+
+LIVE LESSON: ${row.g.hobby}, "${s.title}" (week ${s.week}, ${s.minutes} min). They are practising right now, ${Math.round(l.elapsed / 60)} min in.
+Steps: ${steps.map((x, i) => `${i + 1}. ${x.title} (${x.minutes} min)${i === Math.min(l.step, steps.length - 1) ? " ← NOW" : ""}`).join("; ")}.
+Current step: "${cur.title}"${cur.tip ? ` — cue: ${cur.tip}` : ""}.
+Tutorials attached: ${s.resources.map((r) => `${r.title} (${r.url})`).join("; ") || "none"}.
+Be the coach at their side: 1-2 short sentences, one concrete cue or fix, warm and energising (they may be holding an instrument or mid-exercise). Use show_visual whenever seeing helps: a metronome for rhythm or tempo, a breathing pacer for calm, stretching or yoga, an interval timer for drills, a checklist for form cues, a video when they need to watch the technique (prefer the attached tutorials). Do not open other pages.`;
+}
+
 async function userContext(userId: string): Promise<string> {
   const d = await data.dashboard(userId);
   const goals = d.goals.map((g) => `- ${g.goal.emoji} ${g.goal.hobby}: "${g.goal.target}" (id ${g.goal.id}), ${g.done}/${g.total} sessions done, deadline ${g.goal.deadline}`).join("\n");
@@ -70,6 +86,7 @@ export async function* chat(opts: {
   message: string;
   page: string;
   voice: boolean;
+  lesson?: { sessionId: string; step: number; elapsed: number };
   lang?: string;
   signal?: AbortSignal;
 }): AsyncGenerator<ChatEvent> {
@@ -103,11 +120,14 @@ export async function* chat(opts: {
     learnable: opts.learnable,
   });
 
-  const [context, knowledgeRows, extra] = await Promise.all([
+  const [context, knowledgeRows, extra, live] = await Promise.all([
     userContext(opts.userId),
     relevantKnowledge(opts.message).catch(() => []),
     getSetting<string>("assistant.instructions", ""),
+    opts.lesson ? lessonContext(opts.userId, opts.lesson) : Promise.resolve(""),
   ]);
+  // In a live lesson the coach stays on this screen: no page changes, but it can show visuals.
+  const tools = live ? TOOLS.filter((t) => t.type !== "function" || !NAV_TOOLS.has(t.name)).concat(LESSON_TOOLS) : TOOLS;
   const knowledge = knowledgeRows.map((k) => `- [${k.kind}] ${k.title}: ${k.content}`).join("\n");
 
   const input: InputItem[] = [
@@ -123,9 +143,9 @@ export async function* chat(opts: {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const calls: { call_id: string; name: string; arguments: string }[] = [];
       for await (const e of streamResponse({
-        instructions: instructions(opts.firstName, context, knowledge, extra, opts.lang ?? "en"),
+        instructions: instructions(opts.firstName, context, knowledge, extra, opts.lang ?? "en") + live,
         input,
-        tools: TOOLS,
+        tools,
         effort: s.assistantEffort,
         signal: opts.signal,
       })) {

@@ -10,6 +10,8 @@ const body = z.object({
   threadId: z.string().max(60).optional(),
   page: z.string().max(200).default("/"),
   voice: z.boolean().default(false),
+  /** Sent from lesson mode: the assistant becomes a live coach for this lesson. */
+  lesson: z.object({ sessionId: z.string().max(60), step: z.number().int().min(0).max(50), elapsed: z.number().int().min(0).max(86400) }).optional(),
 });
 
 /** The assistant: streams JSON lines (thread, delta, tool, effect, done, error). Every turn is logged. */
@@ -31,6 +33,7 @@ export async function POST(req: Request) {
           message: parsed.data.message,
           page: parsed.data.page,
           voice: parsed.data.voice,
+          lesson: parsed.data.lesson,
           lang: profile.lang,
           signal: req.signal,
         })) {

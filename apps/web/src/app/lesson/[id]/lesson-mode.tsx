@@ -3,8 +3,8 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
-import { ArrowRight, Check, ExternalLink, Pause, Play, SkipForward, Sparkles, X } from "lucide-react";
+import { AnimatePresence, motion, useDragControls } from "motion/react";
+import { ArrowRight, BookOpen, Check, ExternalLink, Footprints, ListChecks, NotebookPen, Pause, Play, SkipForward, Sparkles, X } from "lucide-react";
 import type { SessionWithGoal } from "@/server/data";
 import { completeSessionAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -12,8 +12,10 @@ import { Textarea } from "@/components/ui/primitives";
 import { CheckBurst } from "@/components/ui/animated-icon";
 import { VoiceButton } from "@/components/voice/voice-button";
 import { bigCelebration } from "@/lib/celebrate";
+import { useNow } from "@/lib/hooks";
 import { ease } from "@/lib/motion";
-import { cn } from "@/lib/utils";
+import { cn, youtubeId } from "@/lib/utils";
+import { CoachPanel, type CoachMsg } from "./coach-panel";
 
 function fmt(sec: number) {
   const s = Math.max(0, Math.round(sec));
@@ -41,6 +43,12 @@ function chime() {
   }
 }
 
+/** Where the lesson stands, kept on this device so leaving and coming back resumes it. */
+type Saved = { index: number; left: number; elapsed: number; done: boolean[]; note: string; awayAt: number | null };
+const key = (id: string) => `hl.lesson.${id}`;
+
+type Tab = "coach" | "steps" | "tutorials" | "notes";
+
 export function LessonMode({ row }: { row: SessionWithGoal }) {
   const t = useT();
   const router = useRouter();
@@ -52,8 +60,55 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
   const [elapsed, setElapsed] = React.useState(0);
   const [done, setDone] = React.useState<boolean[]>(() => steps.map(() => false));
   const [note, setNote] = React.useState(s.note);
+  const [awayAt, setAwayAt] = React.useState<number | null>(null);
   const [finished, setFinished] = React.useState<null | { points: number; level: number; levelUp: boolean; milestone: string | null }>(null);
   const [saving, setSaving] = React.useState(false);
+  const [tab, setTab] = React.useState<Tab>("coach");
+  const [drawer, setDrawer] = React.useState(false);
+  const dragControls = useDragControls();
+  const [restored, setRestored] = React.useState(false);
+  const now = useNow(15_000);
+  const alreadyDone = s.status === "done";
+
+  // The coach's own lines: free, instant, and they make the lesson feel accompanied.
+  const [msgs, setMsgs] = React.useState<CoachMsg[]>(() => [
+    {
+      id: "hello",
+      role: "coach",
+      local: true,
+      text: t("Let's go. First: {step}. {tip}", { step: steps[0]!.title, tip: steps[0]!.tip ?? "" }).trim(),
+    },
+  ]);
+  const say = React.useCallback((text: string) => setMsgs((m) => [...m, { id: `l-${Date.now()}-${m.length}`, role: "coach", local: true, text }]), []);
+
+  // Resume where they left off (after a reload, or coming back from practising away from the screen).
+  React.useEffect(() => {
+    const id = setTimeout(() => {
+      try {
+        const raw = localStorage.getItem(key(s.id));
+        if (raw && !alreadyDone) {
+          const v = JSON.parse(raw) as Saved;
+          if (v.done?.length === steps.length) {
+            setIndex(Math.min(v.index, steps.length - 1));
+            setLeft(v.left);
+            setElapsed(v.elapsed);
+            setDone(v.done);
+            if (v.note) setNote(v.note);
+            setAwayAt(v.awayAt);
+          }
+        }
+      } catch {
+        /* nothing saved */
+      }
+      setRestored(true);
+    }, 0);
+    return () => clearTimeout(id);
+  }, [s.id, steps.length, alreadyDone]);
+  React.useEffect(() => {
+    if (!restored || finished) return;
+    const v: Saved = { index, left, elapsed, done, note, awayAt };
+    localStorage.setItem(key(s.id), JSON.stringify(v));
+  }, [restored, finished, index, left, elapsed, done, note, awayAt, s.id]);
 
   React.useEffect(() => {
     if (!running) return;
@@ -76,9 +131,29 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
     return () => clearInterval(id);
   }, [running, index, steps]);
 
+  // A line from the coach whenever a new step begins, and at the halfway mark.
+  const lastIndex = React.useRef(0);
+  React.useEffect(() => {
+    if (index === lastIndex.current) return;
+    lastIndex.current = index;
+    const st = steps[index]!;
+    const id = setTimeout(() => {
+      say(index === steps.length - 1 ? t("Last step: {step}. Finish strong.", { step: st.title }) : t("Step {n}: {step}. {tip}", { n: index + 1, step: st.title, tip: st.tip ?? "" }).trim());
+    }, 0);
+    return () => clearTimeout(id);
+  }, [index, steps, say, t]);
+  const half = React.useRef(false);
+  const totalSecs = React.useMemo(() => steps.reduce((a, x) => a + x.minutes * 60, 0), [steps]);
+  React.useEffect(() => {
+    if (half.current || elapsed < totalSecs / 2 || totalSecs < 240) return;
+    half.current = true;
+    const id = setTimeout(() => say(t("Halfway: {m} minutes of real practice. Keep the quality high.", { m: Math.round(elapsed / 60) })), 0);
+    return () => clearTimeout(id);
+  }, [elapsed, totalSecs, say, t]);
+
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLTextAreaElement) return;
+      if (e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement) return;
       if (e.code === "Space") {
         e.preventDefault();
         setRunning((r) => !r);
@@ -92,6 +167,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
   const total = steps[index]!.minutes * 60;
   const progress = 1 - left / Math.max(1, total);
   const overall = (done.filter(Boolean).length + (done[index] ? 0 : progress)) / steps.length;
+  const awaySecs = awayAt && now ? Math.max(0, Math.round((now - awayAt) / 1000)) : 0;
 
   const goTo = (i: number) => {
     setIndex(i);
@@ -106,18 +182,108 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
   const finish = async () => {
     setSaving(true);
     setRunning(false);
-    const r = await completeSessionAction(s.id, { focusSeconds: elapsed, note });
+    // Time away from the screen counts, within reason (up to twice the planned length).
+    const focus = Math.min(elapsed + awaySecs, s.minutes * 120);
+    const r = await completeSessionAction(s.id, { focusSeconds: Math.max(focus, 60), note });
     setSaving(false);
+    localStorage.removeItem(key(s.id));
     bigCelebration();
     setFinished({ points: r?.reward.points ?? 0, level: r?.reward.level ?? 1, levelUp: r?.reward.levelUp ?? false, milestone: r?.milestone ?? null });
     router.refresh();
   };
 
-  const R = 132;
-  const C = 2 * Math.PI * R;
+  const goAway = () => {
+    setRunning(false);
+    setAwayAt(Date.now());
+  };
+  const comeBack = () => {
+    setElapsed((e) => e + awaySecs);
+    setAwayAt(null);
+  };
+
+  const suggestions = [t("Check my technique for this step"), t("Show me a metronome"), t("I'm losing focus, help")];
+  const panel = (which: Tab) => {
+    if (which === "coach")
+      return (
+        <CoachPanel
+          sessionId={s.id}
+          step={index}
+          elapsed={elapsed}
+          color={row.g.color}
+          msgs={msgs}
+          setMsgs={setMsgs}
+          suggestions={suggestions}
+          onVisual={() => {
+            setTab("coach");
+          }}
+        />
+      );
+    if (which === "steps")
+      return (
+        <div className="h-full space-y-1 overflow-y-auto">
+          {steps.map((st, i) => (
+            <button key={i} onClick={() => goTo(i)} className={cn("flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition", i === index ? "bg-white/10" : "hover:bg-white/5")}>
+              <CheckBurst checked={done[i] ?? false} color={row.g.color} size={22} />
+              <span className="min-w-0 flex-1">
+                <span className={cn("block text-[14px]", done[i] ? "text-white/40 line-through" : "text-white/90")}>{st.title}</span>
+                {st.tip && i === index && <span className="mt-0.5 block text-[12px] text-white/50">{st.tip}</span>}
+              </span>
+              <span className="tabular text-[12px] text-white/40">{st.minutes}′</span>
+            </button>
+          ))}
+        </div>
+      );
+    if (which === "tutorials")
+      return (
+        <div className="h-full space-y-1 overflow-y-auto">
+          {s.resources.length ? (
+            s.resources.map((r, i) => {
+              const vid = youtubeId(r.url);
+              return (
+                <a key={i} href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl p-2 transition hover:bg-white/5">
+                  {vid ? (
+                    // eslint-disable-next-line @next/next/no-img-element -- YouTube thumbnail
+                    <img src={`https://i.ytimg.com/vi/${vid}/mqdefault.jpg`} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
+                  ) : (
+                    <span className="grid h-12 w-20 shrink-0 place-items-center rounded-lg bg-white/10">
+                      <BookOpen className="size-5 text-white/60" />
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 text-[14px] font-medium text-white">{r.title}</span>
+                    <span className="text-[12px] text-white/50">
+                      {r.kind} · {r.source}
+                    </span>
+                  </span>
+                  <ExternalLink className="size-4 shrink-0 text-white/40" />
+                </a>
+              );
+            })
+          ) : (
+            <p className="p-2 text-[14px] text-white/50">{t("Ask your coach for a video of this step.")}</p>
+          )}
+        </div>
+      );
+    return (
+      <div className="flex h-full flex-col">
+        <div className="mb-2 flex items-center justify-between">
+          <span className="text-[13px] text-white/50">{t("How did it go? Talk or type.")}</span>
+          <VoiceButton size="sm" className="bg-white/10 text-white hover:bg-white/15" onText={(x) => setNote((n) => (n ? `${n} ${x}` : x))} />
+        </div>
+        <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("How did it go? Talk or type.")} className="min-h-0 flex-1 resize-none border-white/10 bg-transparent text-white placeholder:text-white/35 focus:border-white/40 focus:shadow-none" />
+      </div>
+    );
+  };
+
+  const TABS: { key: Tab; label: string; icon: typeof Sparkles }[] = [
+    { key: "coach", label: t("Coach"), icon: Sparkles },
+    { key: "steps", label: t("Steps"), icon: ListChecks },
+    { key: "tutorials", label: t("Tutorials"), icon: BookOpen },
+    { key: "notes", label: t("Notes"), icon: NotebookPen },
+  ];
 
   return (
-    <div className="dark relative min-h-dvh overflow-hidden bg-[#070707] text-white">
+    <div className="dark relative flex h-dvh flex-col overflow-hidden bg-[#070707] text-white">
       <motion.div
         className="pointer-events-none absolute left-1/2 top-[38%] size-[720px] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[120px]"
         style={{ background: row.g.color }}
@@ -126,13 +292,14 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
       />
       <div className="grain pointer-events-none absolute inset-0" />
 
-      <header className="relative z-10 flex items-center justify-between px-5 py-4 sm:px-8">
-        <div className="flex items-center gap-3">
-          <span className="grid size-10 place-items-center rounded-2xl bg-white/10 text-[20px]">{row.g.emoji}</span>
-          <div>
-            <div className="text-[13px] text-white/55">
-              {row.g.hobby} {t("· week")}{" "}{s.week} {t("· lesson")}</div>
-            <div className="text-[15px] font-semibold">{s.title}</div>
+      <header className="relative z-10 flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8">
+        <div className="flex min-w-0 items-center gap-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white/10 text-[20px]">{row.g.emoji}</span>
+          <div className="min-w-0">
+            <div className="truncate text-[13px] text-white/55">
+              {t(row.g.hobby)} {t("· week")} {s.week} {t("· lesson")}
+            </div>
+            <div className="truncate text-[15px] font-semibold">{s.title}</div>
           </div>
         </div>
         <Button asChild variant="ghost" size="icon" className="text-white/70 hover:bg-white/10 hover:text-white">
@@ -142,28 +309,39 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
         </Button>
       </header>
 
-      <div className="relative z-10 mx-auto h-1 max-w-5xl overflow-hidden rounded-full bg-white/10 px-0 sm:mx-8 lg:mx-auto">
-        <motion.div className="h-full rounded-full" style={{ background: row.g.color }} animate={{ width: `${overall * 100}%` }} transition={{ duration: 0.5 }} />
+      <div className="relative z-10 mx-4 h-1 shrink-0 overflow-hidden rounded-full bg-white/10 sm:mx-8">
+        <motion.div className="h-full rounded-full" style={{ background: row.g.color }} animate={{ width: `${(finished ? 1 : overall) * 100}%` }} transition={{ duration: 0.5 }} />
       </div>
 
       <AnimatePresence mode="wait">
-        {finished ? (
-          <motion.div key="done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease }} className="relative z-10 mx-auto flex max-w-xl flex-col items-center px-6 pt-20 text-center">
-            <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className="orb grid size-28 place-items-center rounded-full">
-              <Check className="size-12 text-white" strokeWidth={3} />
+        {finished || alreadyDone ? (
+          <motion.div key="done" initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.5, ease }} className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
+            <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className="orb grid size-24 place-items-center rounded-full sm:size-28">
+              <Check className="size-11 text-white" strokeWidth={3} />
             </motion.div>
-            <h1 className="mt-8 text-[44px] font-bold leading-none tracking-[-0.04em] text-white">{t("Lesson done!")}</h1>
+            <h1 className="mt-7 text-[40px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[44px]">{t("Lesson done!")}</h1>
             <p className="mt-3 text-[17px] text-white/70">
-              {Math.max(1, Math.round(elapsed / 60))} {t("focused minutes. That is how skills are built.")}</p>
-            <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mt-8 flex flex-wrap justify-center gap-3">
-              <span className="rounded-full bg-white/10 px-4 py-2 text-[15px] font-semibold">+{finished.points} XP</span>
-              {finished.levelUp && <span className="rounded-full bg-accent px-4 py-2 text-[15px] font-semibold">{t("Level")}{" "}{finished.level}!</span>}
-              {finished.milestone && <span className="rounded-full bg-white/10 px-4 py-2 text-[15px]">{t("🏁 Milestone:")}{" "}{finished.milestone}</span>}
-            </motion.div>
-            <div className="mt-10 flex gap-3">
+              {finished ? `${Math.max(1, Math.round((elapsed + awaySecs) / 60))} ${t("focused minutes. That is how skills are built.")}` : t("This lesson is already marked done.")}
+            </p>
+            {finished && (
+              <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mt-7 flex flex-wrap justify-center gap-3">
+                <span className="rounded-full bg-white/10 px-4 py-2 text-[15px] font-semibold">+{finished.points} XP</span>
+                {finished.levelUp && (
+                  <span className="rounded-full bg-accent px-4 py-2 text-[15px] font-semibold">
+                    {t("Level")} {finished.level}!
+                  </span>
+                )}
+                {finished.milestone && (
+                  <span className="rounded-full bg-white/10 px-4 py-2 text-[15px]">
+                    {t("🏁 Milestone:")} {finished.milestone}
+                  </span>
+                )}
+              </motion.div>
+            )}
+            <div className="mt-9 flex gap-3">
               <Button asChild variant="accent" size="lg">
                 <Link href="/today">
-                  {t("Back to today")}{" "}<ArrowRight />
+                  {t("Back to today")} <ArrowRight />
                 </Link>
               </Button>
               <Button asChild size="lg" className="bg-white/10 text-white hover:bg-white/15">
@@ -171,32 +349,52 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
               </Button>
             </div>
           </motion.div>
+        ) : awayAt ? (
+          <motion.div key="away" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
+            <motion.span className="text-[64px]" animate={{ y: [0, -8, 0] }} transition={{ duration: 2.4, repeat: Infinity }}>
+              {row.g.emoji}
+            </motion.span>
+            <h1 className="mt-4 text-[32px] font-bold leading-tight tracking-[-0.03em] sm:text-[40px]">{t("Go practise. Your place is saved.")}</h1>
+            <p className="mx-auto mt-3 max-w-md text-[16px] text-white/65">
+              {t("Close the app if you like. When you are done, come back here and mark it done.")}
+            </p>
+            <div className="mt-6 rounded-full bg-white/10 px-4 py-2 text-[15px] tabular" suppressHydrationWarning>
+              {t("Away for {m} min", { m: Math.round(awaySecs / 60) })}
+            </div>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Button variant="accent" size="xl" loading={saving} onClick={finish}>
+                <Check /> {t("I'm done: mark it done")}
+              </Button>
+              <Button size="xl" className="bg-white/10 text-white hover:bg-white/15" onClick={comeBack}>
+                {t("Back to the timer")}
+              </Button>
+            </div>
+          </motion.div>
         ) : (
-          <motion.div key="lesson" className="relative z-10 mx-auto grid max-w-6xl gap-8 px-5 pb-16 pt-8 sm:px-8 lg:grid-cols-[minmax(0,1fr)_380px]">
-            <div className="flex flex-col items-center">
+          <motion.div key="lesson" className="relative z-10 flex min-h-0 flex-1 gap-6 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-4 sm:px-8 lg:pb-6">
+            {/* Stage: the step, the timer, the controls — always fits the screen */}
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center">
               <AnimatePresence mode="wait">
-                <motion.div key={index} initial={{ opacity: 0, y: 14, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10, filter: "blur(8px)" }} transition={{ duration: 0.4, ease }} className="text-center">
-                  <div className="text-[13px] font-medium uppercase tracking-[0.12em] text-white/45">
-                    {t("Step {n} of {total}", { n: index + 1, total: steps.length })}
-                  </div>
-                  <h1 className="mx-auto mt-3 max-w-2xl text-[34px] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[46px]">{step.title}</h1>
-                  {step.tip && <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-white/65">{step.tip}</p>}
+                <motion.div key={index} initial={{ opacity: 0, y: 14, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10, filter: "blur(8px)" }} transition={{ duration: 0.4, ease }} className="shrink-0 text-center">
+                  <div className="text-[12px] font-medium uppercase tracking-[0.12em] text-white/45">{t("Step {n} of {total}", { n: index + 1, total: steps.length })}</div>
+                  <h1 className="mx-auto mt-2 max-w-2xl text-[clamp(24px,4.2dvh,46px)] font-bold leading-[1.05] tracking-[-0.035em]">{step.title}</h1>
+                  {step.tip && <p className="mx-auto mt-2 line-clamp-2 max-w-xl text-[clamp(14px,2dvh,17px)] leading-relaxed text-white/65">{step.tip}</p>}
                 </motion.div>
               </AnimatePresence>
 
-              <div className="relative mt-10 grid place-items-center">
-                <svg width={R * 2 + 24} height={R * 2 + 24} className="-rotate-90">
-                  <circle cx={R + 12} cy={R + 12} r={R} stroke="rgb(255 255 255 / 8%)" strokeWidth={10} fill="none" />
-                  <motion.circle cx={R + 12} cy={R + 12} r={R} stroke={row.g.color} strokeWidth={10} fill="none" strokeLinecap="round" strokeDasharray={C} animate={{ strokeDashoffset: C * (1 - progress) }} transition={{ duration: 0.9, ease: "linear" }} />
+              <div className="relative my-[clamp(10px,2.6dvh,36px)] grid aspect-square w-[min(64vw,31dvh,300px)] shrink-0 place-items-center lg:w-[min(64vw,38dvh,300px)]">
+                <svg viewBox="0 0 300 300" className="absolute inset-0 size-full -rotate-90">
+                  <circle cx="150" cy="150" r="140" stroke="rgb(255 255 255 / 8%)" strokeWidth="10" fill="none" />
+                  <motion.circle cx="150" cy="150" r="140" stroke={row.g.color} strokeWidth="10" fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * 140} animate={{ strokeDashoffset: 2 * Math.PI * 140 * (1 - progress) }} transition={{ duration: 0.9, ease: "linear" }} />
                 </svg>
-                <div className="absolute text-center">
-                  <div className="tabular text-[64px] font-bold leading-none tracking-[-0.04em]">{fmt(left)}</div>
-                  <div className="mt-2 text-[13px] text-white/50">{running ? t("Focus. Space to pause.") : t("Press play when ready")}</div>
+                <div className="relative text-center">
+                  <div className="tabular text-[clamp(40px,7.5dvh,64px)] font-bold leading-none tracking-[-0.04em]">{fmt(left)}</div>
+                  <div className="mt-2 text-[12px] text-white/50">{running ? t("Focus. Space to pause.") : t("Press play when ready")}</div>
                 </div>
               </div>
 
-              <div className="mt-8 flex items-center gap-3">
-                <motion.button whileTap={{ scale: 0.92 }} onClick={() => setRunning((r) => !r)} className="grid size-16 place-items-center rounded-full bg-white text-black shadow-[0_10px_40px_-10px_rgb(255_255_255/50%)]" aria-label={running ? "Pause" : "Play"}>
+              <div className="flex shrink-0 items-center gap-3">
+                <motion.button whileTap={{ scale: 0.92 }} onClick={() => setRunning((r) => !r)} className="grid size-16 place-items-center rounded-full bg-white text-black shadow-[0_10px_40px_-10px_rgb(255_255_255/50%)]" aria-label={running ? t("Pause") : t("Play")}>
                   {running ? <Pause className="size-7 fill-current" /> : <Play className="ml-1 size-7 fill-current" />}
                 </motion.button>
                 <Button size="lg" className="bg-white/10 text-white hover:bg-white/15" onClick={nextStep}>
@@ -204,50 +402,81 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
                 </Button>
               </div>
 
-              <Button variant="accent" size="xl" className="mt-10" loading={saving} onClick={finish}>
-                <Sparkles /> {t("Finish lesson")}</Button>
+              <div className="mt-[clamp(10px,2.6dvh,32px)] flex shrink-0 items-center justify-center gap-2">
+                <Button variant="accent" size="lg" loading={saving} onClick={finish}>
+                  <Sparkles /> {t("Finish lesson")}
+                </Button>
+                <Button size="lg" variant="ghost" className="text-white/70 hover:bg-white/10 hover:text-white max-sm:px-3" onClick={goAway} title={t("Practise away from the screen")}>
+                  <Footprints /> <span className="max-sm:hidden">{t("Practise away from the screen")}</span>
+                  <span className="sm:hidden">{t("Away")}</span>
+                </Button>
+              </div>
+
+              {/* Phones: the panels open as a drawer */}
+              <div className="mt-[clamp(8px,2dvh,16px)] flex shrink-0 gap-1.5 lg:hidden">
+                {TABS.map((x) => (
+                  <button
+                    key={x.key}
+                    onClick={() => {
+                      setTab(x.key);
+                      setDrawer(true);
+                    }}
+                    className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-[12px] font-medium text-white/85"
+                  >
+                    <x.icon className="size-3.5" /> {x.label}
+                  </button>
+                ))}
+              </div>
             </div>
 
-            <aside className="space-y-5">
-              <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur">
-                <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">{t("Steps")}</div>
-                <div className="space-y-1">
-                  {steps.map((st, i) => (
-                    <button key={i} onClick={() => goTo(i)} className={cn("flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition", i === index ? "bg-white/10" : "hover:bg-white/5")}>
-                      <CheckBurst checked={done[i] ?? false} color={row.g.color} size={22} />
-                      <span className={cn("flex-1 text-[14px]", done[i] ? "text-white/40 line-through" : "text-white/90")}>{st.title}</span>
-                      <span className="tabular text-[12px] text-white/40">{st.minutes}′</span>
-                    </button>
-                  ))}
-                </div>
+            {/* Desktop: the coach and the lesson's panels beside the stage */}
+            <aside className="hidden min-h-0 w-[400px] shrink-0 flex-col rounded-[24px] border border-white/10 bg-white/[0.04] p-3 backdrop-blur lg:flex">
+              <div className="mb-3 flex shrink-0 gap-1 rounded-full bg-white/[0.06] p-1">
+                {TABS.map((x) => (
+                  <button key={x.key} onClick={() => setTab(x.key)} className={cn("relative flex h-8 flex-1 items-center justify-center gap-1.5 rounded-full text-[12px] font-medium transition-colors", tab === x.key ? "text-black" : "text-white/60 hover:text-white")}>
+                    {tab === x.key && <motion.span layoutId="lesson-tab" className="absolute inset-0 rounded-full bg-white" transition={{ type: "spring", stiffness: 500, damping: 38 }} />}
+                    <x.icon className="relative size-3.5" />
+                    <span className="relative">{x.label}</span>
+                  </button>
+                ))}
               </div>
-
-              {s.resources.length > 0 && (
-                <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4">
-                  <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">{t("Tutorials for this lesson")}</div>
-                  {s.resources.map((r, i) => (
-                    <a key={i} href={r.url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-2xl p-2.5 transition hover:bg-white/5">
-                      <span className="min-w-0">
-                        <span className="block truncate text-[14px] font-medium text-white">{r.title}</span>
-                        <span className="text-[12px] text-white/50">
-                          {r.kind} · {r.source}
-                        </span>
-                      </span>
-                      <ExternalLink className="size-4 shrink-0 text-white/40" />
-                    </a>
-                  ))}
-                </div>
-              )}
-
-              <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4">
-                <div className="mb-2 flex items-center justify-between">
-                  <div className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">{t("Notes")}</div>
-                  <VoiceButton size="sm" className="bg-white/10 text-white hover:bg-white/15" onText={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
-                </div>
-                <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("How did it go? Talk or type.")} className="border-white/10 bg-transparent text-white placeholder:text-white/35 focus:border-white/40 focus:shadow-none" />
-              </div>
+              <div className="min-h-0 flex-1 px-1">{panel(tab)}</div>
             </aside>
           </motion.div>
+        )}
+      </AnimatePresence>
+
+      <AnimatePresence>
+        {drawer && (
+          <>
+            <motion.div key="shade" className="fixed inset-0 z-40 bg-black/50 lg:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setDrawer(false)} />
+            <motion.div
+              key="drawer"
+              className="fixed inset-x-0 bottom-0 z-50 flex h-[78dvh] flex-col rounded-t-[28px] border-t border-white/10 bg-[#121212] px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-2 lg:hidden"
+              initial={{ y: "100%" }}
+              animate={{ y: 0 }}
+              exit={{ y: "100%" }}
+              transition={{ type: "spring", stiffness: 380, damping: 38 }}
+              drag="y"
+              dragControls={dragControls}
+              dragListener={false}
+              dragConstraints={{ top: 0, bottom: 0 }}
+              dragElastic={{ top: 0, bottom: 0.6 }}
+              onDragEnd={(_, info) => info.offset.y > 120 && setDrawer(false)}
+            >
+              <div className="-mx-4 -mt-2 flex shrink-0 touch-none justify-center pb-2 pt-3" onPointerDown={(e) => dragControls.start(e)}>
+                <div className="h-1.5 w-10 rounded-full bg-white/25" />
+              </div>
+              <div className="mb-3 flex shrink-0 gap-1 rounded-full bg-white/[0.06] p-1">
+                {TABS.map((x) => (
+                  <button key={x.key} onClick={() => setTab(x.key)} className={cn("flex h-8 flex-1 items-center justify-center gap-1 rounded-full text-[12px] font-medium", tab === x.key ? "bg-white text-black" : "text-white/60")}>
+                    <x.icon className="size-3.5" /> {x.label}
+                  </button>
+                ))}
+              </div>
+              <div className="min-h-0 flex-1">{panel(tab)}</div>
+            </motion.div>
+          </>
         )}
       </AnimatePresence>
     </div>
