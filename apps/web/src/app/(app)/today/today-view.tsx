@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Empty, Ring } from "@/components/ui/primitives";
 import { CheckBurst, FlameIcon } from "@/components/ui/animated-icon";
 import { SessionSheet, formatDay } from "@/components/app/session-sheet";
+import { QuickAdd } from "@/components/app/quick-add";
 import { openAssistant } from "@/components/assistant/bus";
 import { VoiceButton } from "@/components/voice/voice-button";
 import { burst, originOf, rewardToast } from "@/lib/celebrate";
@@ -76,7 +77,12 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
 
           {/* This week: a day strip, the chosen day's sessions below */}
           <motion.div variants={fadeUp}>
-            <WeekCard rows={data.weekRows} onOpen={setOpen} />
+            <WeekCard
+              rows={data.weekRows}
+              onOpen={setOpen}
+              goals={data.goals.map((g) => ({ id: g.goal.id, hobby: g.goal.hobby, emoji: g.goal.emoji }))}
+              minutes={data.profile.sessionMinutes}
+            />
           </motion.div>
 
           {/* Goals */}
@@ -457,7 +463,7 @@ function CoachNotes({ notes }: { notes: CoachNote[] }) {
 }
 
 /** Mon–Sun with a dot per session (filled = done, ring = planned, faded = missed); tap a day to see it. */
-function WeekCard({ rows, onOpen }: { rows: SessionWithGoal[]; onOpen: (r: SessionWithGoal) => void }) {
+function WeekCard({ rows, onOpen, goals, minutes }: { rows: SessionWithGoal[]; onOpen: (r: SessionWithGoal) => void; goals: { id: string; hobby: string; emoji: string }[]; minutes: number }) {
   const t = useT();
   const locale = useLocale();
   const today = isoDate();
@@ -475,6 +481,9 @@ function WeekCard({ rows, onOpen }: { rows: SessionWithGoal[]; onOpen: (r: Sessi
             {t("Calendar →")}
           </Link>
         </span>
+      </div>
+      <div className="mb-3">
+        <QuickAdd goals={goals} defaultMinutes={minutes} onAdded={(d) => d >= monday && d <= addDays(monday, 6) && setDay(d)} />
       </div>
       <div className="grid grid-cols-7 gap-1.5">
         {Array.from({ length: 7 }, (_, i) => {

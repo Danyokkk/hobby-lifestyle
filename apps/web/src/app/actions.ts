@@ -103,3 +103,20 @@ export async function markTourSeenAction(tour: string) {
   const p = await currentProfile(u.id);
   if (!p.toursSeen.includes(tour)) await data.updateProfile(u.id, { toursSeen: [...p.toursSeen, tour] });
 }
+
+const quickAdd = z.object({
+  goalId: z.string().min(1).max(60),
+  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  start: z.string().regex(/^\d{2}:\d{2}$/),
+  minutes: z.number().int().min(5).max(600),
+  title: z.string().trim().min(1).max(120),
+});
+
+/** "Guitar tomorrow 7pm 30 min scales" from the quick-add bar, already parsed in the browser. */
+export async function quickAddSessionAction(input: z.infer<typeof quickAdd>) {
+  const u = await requireUser();
+  const v = quickAdd.parse(input);
+  const row = await data.addSession(u.id, v);
+  revalidatePath("/", "layout");
+  return row ? { id: row.id, date: row.date, start: row.start } : null;
+}

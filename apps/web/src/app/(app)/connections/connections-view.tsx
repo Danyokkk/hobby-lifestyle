@@ -105,12 +105,24 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = 
       ],
     },
     Gemini: {
-      steps: ["Gemini CLI: add this to ~/.gemini/settings.json, then run gemini and type /mcp."],
-      code: [{ label: "~/.gemini/settings.json", value: JSON.stringify({ mcpServers: { "hobby-lifestyle": { httpUrl: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2) }],
+      steps: [
+        "Gemini app: Customize → Connected Apps → + Custom → Cloud MCP → paste the URL → Next. Sign in to Hobby Lifestyle and press Allow.",
+        "Gemini CLI: add this to ~/.gemini/settings.json, then run gemini and type /mcp.",
+      ],
+      code: [
+        { label: "MCP server URL", value: mcpUrl },
+        { label: "~/.gemini/settings.json", value: JSON.stringify({ mcpServers: { "hobby-lifestyle": { httpUrl: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2) },
+      ],
     },
     Cursor: {
-      steps: ["Cursor → Settings → MCP → Add new global MCP server, paste this into mcp.json."],
-      code: [{ label: "~/.cursor/mcp.json", value: JSON.stringify({ mcpServers: { "hobby-lifestyle": { url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2) }],
+      steps: [
+        "Cursor → Settings → Tools & MCP → Add Custom MCP, paste this into mcp.json. Then press Connect next to Hobby Lifestyle and sign in.",
+        "Prefer a token? Use the second version instead.",
+      ],
+      code: [
+        { label: "~/.cursor/mcp.json", value: JSON.stringify({ mcpServers: { "hobby-lifestyle": { url: mcpUrl } } }, null, 2) },
+        { label: "With a token", value: JSON.stringify({ mcpServers: { "hobby-lifestyle": { url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2) },
+      ],
     },
     OpenClaw: {
       steps: [

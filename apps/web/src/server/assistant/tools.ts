@@ -104,7 +104,7 @@ export const TOOLS: ToolDef[] = [
     description: `Walk the user through doing something on the real screen: each step highlights one button in orange with your short hint, and moves on when they click it (your chat panel tucks away meanwhile). Use for any "how do I / help me / show me where" (connect Google Calendar, delete or archive a goal, add a habit, turn on reminders, install the app, add a passkey, change language, start a lesson, use the AI tools). For destructive actions, guide them to the button; they click it themselves.
 Targets by page (use only these; give the page path for each step):
 - any page: new-goal, nav-today, nav-calendar, nav-goals, nav-habits, nav-stats, nav-connections, notifications (bell), search (search and commands), user-menu (account: settings, theme, sign out)
-- /today: next-up, start-lesson, streak, ask
+- /today: next-up, start-lesson, streak, ask, quick-add (type a practice in one line)
 - /new: own-hobby, goal-target, build-plan
 - /goals: goal-card (their first goal)
 - /goals/<goal_id>: goal-next-lesson, goal-add-calendar, goal-library, goal-archive, goal-delete
