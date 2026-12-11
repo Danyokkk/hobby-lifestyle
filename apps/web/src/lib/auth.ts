@@ -7,6 +7,7 @@ import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { nextCookies } from "better-auth/next-js";
 import { passkey as passkeyPlugin } from "@better-auth/passkey";
 import { BRAND } from "@hobby/config";
+import { PASSKEY_EMAIL_DOMAIN } from "@/lib/utils";
 import { env, features } from "@hobby/config/env";
 import { account, db, passkey, profile, session, user, verification } from "@hobby/db";
 
@@ -36,6 +37,17 @@ export const CALENDAR_SCOPES = [
   "https://www.googleapis.com/auth/calendar.app.created",
   "https://www.googleapis.com/auth/calendar.freebusy",
 ];
+
+const PASSKEY_NEW = "new_";
+function passkeyName(context: string | null | undefined): string {
+  let name = "";
+  try {
+    name = String((JSON.parse(context ?? "{}") as { name?: unknown }).name ?? "");
+  } catch {
+    name = context ?? "";
+  }
+  return name.replace(/\s+/g, " ").trim().slice(0, 60) || "Friend";
+}
 
 function origins(): string[] {
   const e = env();
@@ -99,7 +111,29 @@ function createAuth() {
       },
     },
     plugins: [
-      passkeyPlugin({ rpID: host, rpName: BRAND.name, origin: origins() }),
+      passkeyPlugin({
+        rpID: host,
+        rpName: BRAND.name,
+        origin: origins(),
+        registration: {
+          // Passkey-first sign-up: "Create account" asks only for a name, then Face ID / Touch ID.
+          // Signed-in people adding a passkey still get it on their own account (the plugin uses the session).
+          requireSession: false,
+          resolveUser: ({ context }) => {
+            const name = passkeyName(context);
+            return { id: `${PASSKEY_NEW}${crypto.randomUUID().replace(/-/g, "")}`, name, displayName: name };
+          },
+          afterVerification: async ({ ctx, user: who, context }) => {
+            if (!who.id.startsWith(PASSKEY_NEW)) return; // an existing account adding a passkey
+            const created = await ctx.context.internalAdapter.createUser({
+              name: passkeyName(context),
+              email: `${who.id.slice(PASSKEY_NEW.length)}@${PASSKEY_EMAIL_DOMAIN}`,
+              emailVerified: false,
+            }, { method: "passkey" });
+            return { userId: created.id };
+          },
+        },
+      }),
       nextCookies(),
     ],
   });

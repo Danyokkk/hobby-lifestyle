@@ -63,3 +63,10 @@ export function greeting(now = new Date()): string {
 }
 
 export const DAY_NAMES = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"] as const;
+
+/** Accounts made with a passkey only get a placeholder email on this domain (never mailed). */
+export const PASSKEY_EMAIL_DOMAIN = "passkey.hobby.local";
+/** The email to show for an account: nothing for passkey-only accounts. */
+export function shownEmail(email: string): string {
+  return email.endsWith(`@${PASSKEY_EMAIL_DOMAIN}`) ? "" : email;
+}

@@ -11,7 +11,7 @@ import { PageHeader, useTheme } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented, Switch } from "@/components/ui/primitives";
 import { startTour } from "@/components/tour/bus";
-import { cn, DAY_NAMES } from "@/lib/utils";
+import { cn, DAY_NAMES, shownEmail } from "@/lib/utils";
 
 type Slot = { day: number; start: string; end: string };
 const PARTS = [
@@ -78,7 +78,7 @@ export function SettingsView({
           <Button type="submit" className="self-end" variant="soft" disabled={!name.trim() || name === user.name}>
             {t("Save")}</Button>
         </form>
-        <p className="mt-2 text-[13px] text-faint">{user.email}</p>
+        <p className="mt-2 text-[13px] text-faint">{shownEmail(user.email) || t("You sign in with a passkey.")}</p>
       </Section>
 
       <Section title={t("Free time")} hint={t("New plans and the assistant use these times. Your time zone: detected automatically.")}>

@@ -10,7 +10,7 @@ import { ChevronsLeft, LogOut, Moon, Plus, Settings, Shield, Sparkles, Sun, type
 import { openAssistant } from "@/components/assistant/bus";
 import { BRAND } from "@hobby/config";
 import { signOut } from "@/lib/auth-client";
-import { cn } from "@/lib/utils";
+import { cn, shownEmail } from "@/lib/utils";
 import { AnimatedIcon, FlameIcon } from "@/components/ui/animated-icon";
 import { NotificationBell } from "./notifications";
 import { Avatar, Kbd, Tip } from "@/components/ui/primitives";
@@ -284,7 +284,7 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
           {!collapsed && !compact && (
             <span className="min-w-0 flex-1">
               <span className="block truncate text-[13px] font-medium text-ink">{user.name}</span>
-              <span className="block truncate text-[12px] text-faint">{user.email}</span>
+              <span className="block truncate text-[12px] text-faint">{shownEmail(user.email) || t("Passkey account")}</span>
             </span>
           )}
         </button>

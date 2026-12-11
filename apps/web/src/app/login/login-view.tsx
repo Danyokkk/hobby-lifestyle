@@ -20,6 +20,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
   const [password, setPassword] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
   const [problem, setProblem] = React.useState(error ? "Google sign-in did not finish. Try again." : "");
+  const [emailOpen, setEmailOpen] = React.useState(false);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -56,124 +57,187 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
     router.refresh();
   };
 
+  const createWithPasskey = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProblem("");
+    if (!name.trim()) {
+      setProblem("Tell us your name first.");
+      return;
+    }
+    setBusy("create-passkey");
+    const r = await authClient.passkey.addPasskey({
+      name: deviceLabel(),
+      context: JSON.stringify({ name: name.trim() }),
+      createSession: true,
+    });
+    setBusy(null);
+    if (r?.error) {
+      setProblem(/cancel|not allowed|timed out|abort/i.test(r.error.message ?? "") ? "The passkey was not created. Try again, or use email below." : (r.error.message ?? "Could not create the passkey."));
+      return;
+    }
+    router.push("/new");
+    router.refresh();
+  };
+
+  const emailForm = (
+    <form onSubmit={submit} className="grid gap-3">
+      <div>
+        <Label htmlFor="email">Email</Label>
+        <Input id="email" type="email" autoComplete={mode === "signup" ? "email" : "username"} required value={email} onChange={(e) => setEmail(e.target.value)} />
+      </div>
+      <div>
+        <Label htmlFor="password">Password</Label>
+        <Input
+          id="password"
+          type="password"
+          autoComplete={mode === "signup" ? "new-password" : "current-password"}
+          required
+          minLength={8}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+        />
+      </div>
+      <Button type="submit" size="lg" variant={mode === "signup" ? "outline" : "primary"} loading={busy === "email"}>
+        {mode === "signup" ? "Create account with email" : "Sign in"}
+      </Button>
+    </form>
+  );
+
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
-      <div className="flex flex-col px-6 py-8 sm:px-12">
-        <Link href="/" className="flex items-center gap-2.5">
+    <div className="grid h-dvh overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+      <div className="flex h-dvh min-h-0 flex-col px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 sm:px-12 sm:pt-7">
+        <Link href="/" className="flex shrink-0 items-center gap-2.5">
           <Logo size={32} />
           <span className="text-[16px] font-semibold text-ink">{BRAND.name}</span>
         </Link>
-        <div className="mx-auto flex w-full max-w-[400px] flex-1 flex-col justify-center py-12">
-          <motion.h1 className="title" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease }}>
-            {mode === "signup" ? "Start your hobby" : "Welcome back"}
-          </motion.h1>
-          <p className="mt-2 text-muted">{mode === "signup" ? "Free. Your coach plans every session." : "Your sessions are waiting."}</p>
+        {/* Auto margins centre it, and on short phones it scrolls from the top instead of being clipped. */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-5">
+          <div className="m-auto w-full max-w-[400px]">
+            <motion.h1 key={mode} className="text-[34px] font-bold leading-[1.05] tracking-[-0.04em] text-ink sm:text-[44px]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
+              {mode === "signup" ? "Start your hobby" : "Welcome back"}
+            </motion.h1>
+            <p className="mt-2 text-muted">{mode === "signup" ? "Free. Your coach plans every session." : "Your sessions are waiting."}</p>
+            <Segmented
+              fill
+              className="mt-6"
+              value={mode}
+              onChange={(v) => {
+                setMode(v);
+                setProblem("");
+                setEmailOpen(false);
+              }}
+              options={[
+                { value: "signin", label: "Sign in" },
+                { value: "signup", label: "Create account" },
+              ]}
+              layoutId="auth-mode"
+            />
 
-          <Segmented
-            className="mt-7"
-            value={mode}
-            onChange={(v) => {
-              setMode(v);
-              setProblem("");
-            }}
-            options={[
-              { value: "signin", label: "Sign in" },
-              { value: "signup", label: "Create account" },
-            ]}
-            layoutId="auth-mode"
-          />
+            <div className="mt-5 grid gap-2.5">
+              {google && (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  loading={busy === "google"}
+                  onClick={async () => {
+                    setBusy("google");
+                    await signIn.social({ provider: "google", callbackURL: "/today", newUserCallbackURL: "/new", errorCallbackURL: "/login?error=google" });
+                  }}
+                >
+                  <GoogleMark /> Continue with Google
+                </Button>
+              )}
+              {mode === "signin" && (
+                <Button
+                  variant="outline"
+                  size="lg"
+                  loading={busy === "passkey"}
+                  onClick={async () => {
+                    setBusy("passkey");
+                    setProblem("");
+                    const r = await authClient.signIn.passkey();
+                    setBusy(null);
+                    if (r?.error) setProblem("No passkey found for this device. Sign in another way, or create an account with a passkey.");
+                    else {
+                      router.push("/today");
+                      router.refresh();
+                    }
+                  }}
+                >
+                  <Fingerprint /> Sign in with a passkey
+                </Button>
+              )}
+            </div>
 
-          <div className="mt-6 grid gap-2.5">
-            {google && (
-              <Button
-                variant="outline"
-                size="lg"
-                loading={busy === "google"}
-                onClick={async () => {
-                  setBusy("google");
-                  await signIn.social({ provider: "google", callbackURL: "/today", newUserCallbackURL: "/new", errorCallbackURL: "/login?error=google" });
-                }}
-              >
-                <GoogleMark /> Continue with Google
-              </Button>
-            )}
-            {mode === "signin" && (
-              <Button
-                variant="outline"
-                size="lg"
-                loading={busy === "passkey"}
-                onClick={async () => {
-                  setBusy("passkey");
-                  const r = await authClient.signIn.passkey();
-                  setBusy(null);
-                  if (r?.error) setProblem("No passkey found for this device. Sign in another way, then add one in Settings.");
-                  else {
-                    router.push("/today");
-                    router.refresh();
-                  }
-                }}
-              >
-                <Fingerprint /> Sign in with a passkey
-              </Button>
-            )}
-          </div>
-
-          <div className="my-6 flex items-center gap-3 text-[12px] text-faint">
-            <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
-          </div>
-
-          <form onSubmit={submit} className="grid gap-4">
-            <AnimatePresence initial={false}>
-              {mode === "signup" && (
-                <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
-                  <Label htmlFor="name">Name</Label>
-                  <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} />
+            <AnimatePresence mode="wait" initial={false}>
+              {mode === "signup" ? (
+                <motion.div key="signup" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease }}>
+                  <form onSubmit={createWithPasskey} className="mt-2.5 grid gap-2.5">
+                    <Input aria-label="Your name" placeholder="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="h-12 text-center text-[15px]" />
+                    <Button type="submit" size="lg" loading={busy === "create-passkey"}>
+                      <Fingerprint /> Create passkey
+                    </Button>
+                    <p className="text-center text-[12px] text-faint">No password to remember: Face ID, Touch ID or your phone.</p>
+                  </form>
+                  <div className="mt-4">
+                    {emailOpen ? (
+                      <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="overflow-hidden">
+                        <div className="mb-3 flex items-center gap-3 text-[12px] text-faint">
+                          <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
+                        </div>
+                        {emailForm}
+                      </motion.div>
+                    ) : (
+                      <button type="button" onClick={() => setEmailOpen(true)} className="w-full text-center text-[13px] text-muted transition hover:text-ink">
+                        Use email and password instead
+                      </button>
+                    )}
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div key="signin" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease }}>
+                  <div className="my-5 flex items-center gap-3 text-[12px] text-faint">
+                    <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
+                  </div>
+                  {emailForm}
                 </motion.div>
               )}
             </AnimatePresence>
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete={mode === "signup" ? "new-password" : "current-password"}
-                required
-                minLength={8}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-              />
-            </div>
+
             <AnimatePresence>
               {problem && (
-                <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="rounded-2xl bg-red-bg px-4 py-2.5 text-[14px] text-red">
+                <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 rounded-2xl bg-red-bg px-4 py-2.5 text-[14px] text-red">
                   {problem}
                 </motion.p>
               )}
             </AnimatePresence>
-            <Button type="submit" size="lg" loading={busy === "email"}>
-              {mode === "signup" ? "Create account" : "Sign in"}
-            </Button>
-          </form>
 
-          <button onClick={demo} disabled={busy !== null} className="group mt-6 flex items-center justify-center gap-2 text-[14px] font-medium text-accent-deep">
-            <span className="grid size-7 place-items-center rounded-full bg-accent-wash transition group-hover:bg-accent group-hover:text-white">
-              {busy === "demo" ? <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Play className="size-3 fill-current" />}
-            </span>
-            Just look around: open a demo account
-          </button>
+            <button onClick={demo} disabled={busy !== null} className="group mx-auto mt-5 flex items-center justify-center gap-2 text-[14px] font-medium text-accent-deep">
+              <span className="grid size-7 place-items-center rounded-full bg-accent-wash transition group-hover:bg-accent group-hover:text-white">
+                {busy === "demo" ? <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Play className="size-3 fill-current" />}
+              </span>
+              Just look around: open a demo account
+            </button>
+          </div>
         </div>
-        <p className="text-center text-[12px] text-faint">
+        <p className="shrink-0 text-center text-[12px] text-faint">
           By continuing you agree to the <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.
         </p>
       </div>
-
       <AuthArt />
     </div>
   );
+}
+
+/** A label for the passkey in the person's password manager. */
+function deviceLabel(): string {
+  const ua = typeof navigator === "undefined" ? "" : navigator.userAgent;
+  if (/iPhone/.test(ua)) return "iPhone";
+  if (/iPad/.test(ua)) return "iPad";
+  if (/Android/.test(ua)) return "Android";
+  if (/Mac/.test(ua)) return "Mac";
+  if (/Windows/.test(ua)) return "Windows";
+  return "This device";
 }
 
 function AuthArt() {
