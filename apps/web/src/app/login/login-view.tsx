@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented } from "@/components/ui/primitives";
 import { Logo } from "@/components/shell/logo";
 import { ease } from "@/lib/motion";
+import { useClientValue } from "@/lib/hooks";
 
 export function LoginView({ google, initialMode, error }: { google: boolean; initialMode: "signin" | "signup"; error: string }) {
   const router = useRouter();
@@ -21,6 +22,17 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
   const [busy, setBusy] = React.useState<string | null>(null);
   const [problem, setProblem] = React.useState(error ? "Google sign-in did not finish. Try again." : "");
   const [emailOpen, setEmailOpen] = React.useState(false);
+  // Opened by an AI app (ChatGPT, Claude…) to connect: show who is asking; signing in continues there.
+  const oauth = useClientValue(() => /[?&]client_id=/.test(location.search) && /[?&]sig=/.test(location.search), false);
+  const [appName, setAppName] = React.useState("");
+  React.useEffect(() => {
+    if (!oauth) return;
+    const id = new URLSearchParams(location.search).get("client_id") ?? "";
+    authClient
+      .$fetch<{ client_name?: string }>("/oauth2/public-client-prelogin", { method: "POST", body: { client_id: id } })
+      .then((r) => setAppName(r.data?.client_name ?? ""))
+      .catch(() => {});
+  }, [oauth]);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,6 +53,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
       );
       return;
     }
+    if (oauth) return; // the sign-in continues the AI app's connect flow (the auth client redirects)
     router.push(mode === "signup" ? "/new" : "/today");
     router.refresh();
   };
@@ -75,6 +88,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
       setProblem(/cancel|not allowed|timed out|abort/i.test(r.error.message ?? "") ? "The passkey was not created. Try again, or use email below." : (r.error.message ?? "Could not create the passkey."));
       return;
     }
+    if (oauth) return;
     router.push("/new");
     router.refresh();
   };
@@ -117,6 +131,11 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
               {mode === "signup" ? "Start your hobby" : "Welcome back"}
             </motion.h1>
             <p className="mt-2 text-muted">{mode === "signup" ? "Free. Your coach plans every session." : "Your sessions are waiting."}</p>
+            {oauth && (
+              <p className="mt-4 rounded-2xl bg-accent-wash px-4 py-3 text-[14px] text-accent-deep">
+                Sign in to connect <b>{appName || "your AI app"}</b> to Hobby Lifestyle. You will be asked to allow it next.
+              </p>
+            )}
             <Segmented
               fill
               className="mt-6"
@@ -158,7 +177,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
                     const r = await authClient.signIn.passkey();
                     setBusy(null);
                     if (r?.error) setProblem("No passkey found for this device. Sign in another way, or create an account with a passkey.");
-                    else {
+                    else if (!oauth) {
                       router.push("/today");
                       router.refresh();
                     }
@@ -212,7 +231,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
               )}
             </AnimatePresence>
 
-            <button onClick={demo} disabled={busy !== null} className="group mx-auto mt-5 flex items-center justify-center gap-2 text-[14px] font-medium text-accent-deep">
+            <button onClick={demo} disabled={busy !== null} hidden={oauth} className="group mx-auto mt-5 flex items-center justify-center gap-2 text-[14px] font-medium text-accent-deep">
               <span className="grid size-7 place-items-center rounded-full bg-accent-wash transition group-hover:bg-accent group-hover:text-white">
                 {busy === "demo" ? <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Play className="size-3 fill-current" />}
               </span>

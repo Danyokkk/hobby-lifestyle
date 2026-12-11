@@ -5,14 +5,16 @@ import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { Bot, CalendarCheck2, Check, Copy, KeyRound, RefreshCw, Terminal, Trash2, Unplug } from "lucide-react";
+import { Bot, CalendarCheck2, Check, Copy, KeyRound, RefreshCw, Sparkles, Terminal, Trash2, Unplug } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { PageHeader } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Input } from "@/components/ui/primitives";
 import { bigCelebration } from "@/lib/celebrate";
 import { cn } from "@/lib/utils";
-import { createTokenAction, disconnectCalendarAction, revokeTokenAction, syncNowAction } from "./actions";
+import { createTokenAction, disconnectAppAction, disconnectCalendarAction, revokeTokenAction, syncNowAction } from "./actions";
+
+type App = { clientId: string; name: string; uri: string | null; createdAt: Date | null };
 import { useSynced } from "@/lib/hooks";
 
 type Cal = { connected: boolean; hasGoogle: boolean; status: string; lastSyncAt: Date | null; lastError: string; calendarId: string };
@@ -55,7 +57,7 @@ function CopyBox({ value, label }: { value: string; label?: string }) {
 
 const CLIENTS = ["ChatGPT", "Claude", "Gemini", "Cursor", "OpenClaw", "CLI"] as const;
 
-export function ConnectionsView({ base, googleEnabled, calendar, tokens, justConnected, isDemo }: { base: string; googleEnabled: boolean; calendar: Cal; tokens: Tok[]; justConnected: boolean; isDemo: boolean }) {
+export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = [], justConnected, isDemo }: { base: string; googleEnabled: boolean; calendar: Cal; tokens: Tok[]; apps?: App[]; justConnected: boolean; isDemo: boolean }) {
   const locale = useLocale();
   const t = useT();
   const router = useRouter();
@@ -81,14 +83,25 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
   const mcpUrl = `${base}/api/mcp`;
   const snippets: Record<(typeof CLIENTS)[number], { steps: string[]; code: { label: string; value: string }[] }> = {
     ChatGPT: {
-      steps: ["Settings → Apps & Connectors → Advanced → turn on Developer mode.", "Create → name it Hobby Lifestyle → paste the URL below → Authentication: none (the token is in the URL).", "In a chat, pick Hobby Lifestyle from + → ask “What should I practise tonight?”"],
-      code: [{ label: "MCP server URL", value: `${mcpUrl}/${token}` }],
+      steps: [
+        "Settings → Apps & Connectors → Advanced → turn on Developer mode.",
+        "Create → name it Hobby Lifestyle → paste the URL below → Authentication: OAuth → Create. Sign in to Hobby Lifestyle and press Allow.",
+        "In a chat, pick Hobby Lifestyle from + → ask “What should I practise tonight?”",
+      ],
+      code: [
+        { label: "MCP server URL", value: mcpUrl },
+        { label: "Or without signing in: the URL with your token (Authentication: none)", value: `${mcpUrl}/${token}` },
+      ],
     },
     Claude: {
-      steps: ["Claude (web or desktop): Settings → Connectors → Add custom connector → paste the URL.", "Claude Code: run the command below in your terminal."],
+      steps: [
+        "Claude (web or desktop): Settings → Connectors → Add custom connector → paste the URL → Connect. Sign in to Hobby Lifestyle and press Allow.",
+        "Claude Code: run the command below, then type /mcp and choose Authenticate.",
+      ],
       code: [
-        { label: "Connector URL", value: `${mcpUrl}/${token}` },
-        { label: "Claude Code", value: `claude mcp add --transport http hobby-lifestyle ${mcpUrl} --header "Authorization: Bearer ${token}"` },
+        { label: "Connector URL", value: mcpUrl },
+        { label: "Claude Code", value: `claude mcp add --transport http hobby-lifestyle ${mcpUrl}` },
+        { label: "Or with a token instead of signing in", value: `claude mcp add --transport http hobby-lifestyle ${mcpUrl} --header "Authorization: Bearer ${token}"` },
       ],
     },
     Gemini: {
@@ -281,6 +294,25 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
                 </div>
               ))}
             </div>
+            {apps.length > 0 && (
+              <div className="mt-5" data-guide="connected-apps">
+                <div className="mb-2 text-[13px] font-semibold text-ink">{t("Apps you signed in to")}</div>
+                <div className="space-y-2">
+                  {apps.map((a) => (
+                    <div key={a.clientId} className="flex items-center gap-3 rounded-2xl border border-line p-3">
+                      <Sparkles className="size-4 text-accent" />
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate text-[14px] font-medium text-ink">{a.name}</div>
+                        <div className="text-[12px] text-faint">{t("Connected {when}", { when: ago(a.createdAt, locale, t) })}</div>
+                      </div>
+                      <Button variant="ghost" size="sm" onClick={async () => { await disconnectAppAction(a.clientId); toast(t("{app} is disconnected", { app: a.name })); router.refresh(); }}>
+                        {t("Disconnect")}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
 
           <div>

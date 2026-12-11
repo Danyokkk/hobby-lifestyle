@@ -1,5 +1,9 @@
 import { createMcpHandler } from "mcp-handler";
 import { z } from "zod";
+import { requireMcpAuth } from "@better-auth/mcp";
+import { and, eq } from "drizzle-orm";
+import { db, oauthConsent } from "@hobby/db";
+import { auth, mcpResource } from "@/lib/auth";
 import { bearer, userForToken } from "@/server/tokens";
 import { runTool } from "@/server/assistant/tools";
 import { aiDraft, builtinDraft, weeksBetween, type GoalInput } from "@/server/planner";
@@ -97,13 +101,42 @@ function handlerFor(userId: string) {
 
 async function handle(req: Request, ctx: { params: Promise<{ token?: string[] }> }) {
   const { token } = await ctx.params;
-  const u = await userForToken(bearer(req) ?? token?.[0]);
-  if (!u)
-    return Response.json(
-      { error: "Add a personal token: create one at https://hobby.daan1k.xyz/connections and send it as 'Authorization: Bearer hl_…' or put it in the URL." },
-      { status: 401, headers: { "www-authenticate": 'Bearer realm="hobby-lifestyle"' } },
-    );
-  return handlerFor(u.userId)(req);
+  const given = bearer(req) ?? token?.[0];
+  // A personal token (hl_…) in the header or the URL.
+  if (given?.startsWith("hl_") || token?.length) {
+    const u = await userForToken(given);
+    if (!u)
+      return Response.json(
+        { error: "That token is not valid. Create one at /connections, or connect with 'Sign in to Hobby Lifestyle'." },
+        { status: 401, headers: { "www-authenticate": 'Bearer realm="hobby-lifestyle"' } },
+      );
+    return handlerFor(u.userId)(req);
+  }
+  // Otherwise OAuth: AI apps (ChatGPT, Claude…) sign the person in and send an access token. Without
+  // one, the 401 tells them where to start (RFC 9728 protected resource metadata).
+  return requireMcpAuth(
+    auth(),
+    async (r, claims) => {
+      // Access tokens are signed and short-lived; a Disconnect in /connections still takes effect at once.
+      if (!(await stillAllowed(String(claims.sub), String(claims.azp ?? ""))))
+        return Response.json(
+          { error: "This app was disconnected. Connect it again to continue." },
+          { status: 401, headers: { "www-authenticate": `Bearer error="invalid_token", resource_metadata="${new URL(mcpResource()).origin}/.well-known/oauth-protected-resource${new URL(mcpResource()).pathname}"` } },
+        );
+      return handlerFor(String(claims.sub))(r);
+    },
+    { resource: mcpResource() },
+  )(req);
+}
+
+async function stillAllowed(userId: string, clientId: string): Promise<boolean> {
+  if (!userId || !clientId) return false;
+  const [row] = await db()
+    .select({ id: oauthConsent.id })
+    .from(oauthConsent)
+    .where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)))
+    .limit(1);
+  return Boolean(row);
 }
 
 export { handle as GET, handle as POST, handle as DELETE };

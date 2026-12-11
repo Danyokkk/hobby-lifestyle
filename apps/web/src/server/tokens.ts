@@ -1,7 +1,7 @@
 import "server-only";
 import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq } from "drizzle-orm";
-import { apiToken, db, newId, user } from "@hobby/db";
+import { apiToken, db, newId, oauthAccessToken, oauthClient, oauthConsent, oauthRefreshToken, user } from "@hobby/db";
 
 /**
  * Personal access tokens for the MCP server and the CLI. The token is shown once; only its
@@ -45,4 +45,23 @@ export async function userForToken(token: string | null | undefined) {
 export function bearer(req: Request): string | null {
   const h = req.headers.get("authorization") ?? "";
   return h.toLowerCase().startsWith("bearer ") ? h.slice(7).trim() : null;
+}
+
+/** AI apps the person allowed through "Sign in to Hobby Lifestyle" (OAuth), newest first. */
+export async function connectedApps(userId: string) {
+  const rows = await db()
+    .select({ clientId: oauthConsent.clientId, name: oauthClient.name, uri: oauthClient.uri, createdAt: oauthConsent.createdAt })
+    .from(oauthConsent)
+    .innerJoin(oauthClient, eq(oauthClient.clientId, oauthConsent.clientId))
+    .where(eq(oauthConsent.userId, userId))
+    .orderBy(desc(oauthConsent.createdAt));
+  return rows.map((r) => ({ ...r, name: r.name || "AI app" }));
+}
+
+/** Disconnects an AI app: its permission and every token it holds stop working at once. */
+export async function disconnectApp(userId: string, clientId: string) {
+  const mine = and(eq(oauthAccessToken.userId, userId), eq(oauthAccessToken.clientId, clientId));
+  await db().delete(oauthAccessToken).where(mine);
+  await db().delete(oauthRefreshToken).where(and(eq(oauthRefreshToken.userId, userId), eq(oauthRefreshToken.clientId, clientId)));
+  await db().delete(oauthConsent).where(and(eq(oauthConsent.userId, userId), eq(oauthConsent.clientId, clientId)));
 }

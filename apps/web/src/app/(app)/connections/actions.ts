@@ -1,7 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
-import { createToken, revokeToken } from "@/server/tokens";
+import { createToken, disconnectApp, revokeToken } from "@/server/tokens";
 import { calendarStatus, disconnectCalendar, syncUser } from "@/server/google/sync";
 
 export async function createTokenAction(name: string) {
@@ -14,6 +14,12 @@ export async function createTokenAction(name: string) {
 export async function revokeTokenAction(id: string) {
   const u = await requireUser();
   await revokeToken(u.id, id);
+  revalidatePath("/connections");
+}
+
+export async function disconnectAppAction(clientId: string) {
+  const u = await requireUser();
+  await disconnectApp(u.id, clientId);
   revalidatePath("/connections");
 }
 

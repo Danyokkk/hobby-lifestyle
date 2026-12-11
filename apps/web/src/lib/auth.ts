@@ -6,10 +6,28 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { hashPassword, verifyPassword } from "better-auth/crypto";
 import { nextCookies } from "better-auth/next-js";
 import { passkey as passkeyPlugin } from "@better-auth/passkey";
+import { jwt } from "better-auth/plugins";
+import { mcp } from "@better-auth/mcp";
 import { BRAND } from "@hobby/config";
 import { PASSKEY_EMAIL_DOMAIN } from "@/lib/utils";
 import { env, features } from "@hobby/config/env";
-import { account, db, passkey, profile, session, user, verification } from "@hobby/db";
+import {
+  account,
+  db,
+  jwks,
+  oauthAccessToken,
+  oauthClient,
+  oauthClientAssertion,
+  oauthClientResource,
+  oauthConsent,
+  oauthRefreshToken,
+  oauthResource,
+  passkey,
+  profile,
+  session,
+  user,
+  verification,
+} from "@hobby/db";
 
 const scrypt = promisify(scryptCb) as (
   password: string,
@@ -49,6 +67,11 @@ function passkeyName(context: string | null | undefined): string {
   return name.replace(/\s+/g, " ").trim().slice(0, 60) || "Friend";
 }
 
+/** The MCP server address that OAuth access tokens are issued for. */
+export function mcpResource(): string {
+  return `${env().PUBLIC_URL.replace(/\/$/, "")}/api/mcp`;
+}
+
 function origins(): string[] {
   const e = env();
   return [e.PUBLIC_URL, ...e.TRUSTED_ORIGINS.split(",")].map((o) => o.trim()).filter(Boolean);
@@ -64,7 +87,7 @@ function createAuth() {
     trustedOrigins: origins(),
     database: drizzleAdapter(db(), {
       provider: "pg",
-      schema: { user, session, account, verification, passkey },
+      schema: { user, session, account, verification, passkey, jwks, oauthClient, oauthResource, oauthClientResource, oauthRefreshToken, oauthAccessToken, oauthConsent, oauthClientAssertion },
     }),
     emailAndPassword: {
       enabled: true,
@@ -133,6 +156,20 @@ function createAuth() {
             return { userId: created.id };
           },
         },
+      }),
+      // "Sign in with Hobby Lifestyle" for AI apps (ChatGPT, Claude, Cursor…): OAuth 2.1 for the MCP server.
+      jwt(),
+      mcp({
+        loginPage: "/login",
+        consentPage: "/oauth/consent",
+        resource: mcpResource(),
+        // AI apps register themselves the first time they connect (no manual client setup).
+        allowDynamicClientRegistration: true,
+        allowUnauthenticatedClientRegistration: true,
+        // Desktop tools (Claude Code, Cursor) call back to http://localhost without saying they are native apps.
+        clientRegistrationDefaultApplicationType: "infer",
+        // The sign-in page can say which app is asking (the request is signed, so only real flows can ask).
+        allowPublicClientPrelogin: true,
       }),
       nextCookies(),
     ],
