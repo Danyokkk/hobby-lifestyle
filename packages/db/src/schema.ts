@@ -149,6 +149,9 @@ export const goal = hl.table(
     summary: text("summary").notNull().default(""),
     status: text("status").notNull().default("active"), // active | done | archived
     source: text("source").notNull().default("ai"), // ai | builtin | imported
+    /** Free courses, channels and tutorials picked for this goal (filled in the background). */
+    library: jsonb("library").$type<LibraryItem[]>().notNull().default([]),
+    libraryAt: timestamp("library_at", { withTimezone: true }),
     createdAt: created(),
     updatedAt: updated(),
   },
@@ -172,6 +175,16 @@ export const milestone = hl.table(
 
 export type LessonStep = { title: string; minutes: number; tip?: string };
 export type Resource = { title: string; url: string; kind: string; source: string };
+export type LibraryItem = {
+  title: string;
+  url: string;
+  kind: "course" | "video" | "channel" | "article" | "app" | "book";
+  source: string;
+  why: string;
+  free: boolean;
+  /** Which week of the plan it fits best (0 = the whole way). */
+  week: number;
+};
 
 /** One planned practice session (a "lesson"). */
 export const practice = hl.table(
@@ -198,6 +211,8 @@ export const practice = hl.table(
     note: text("note").notNull().default(""),
     mood: integer("mood"),
     gcalEventId: text("gcal_event_id"),
+    /** When the "starts soon" push reminder went out. */
+    remindedAt: timestamp("reminded_at", { withTimezone: true }),
     createdAt: created(),
     updatedAt: updated(),
   },
@@ -390,3 +405,22 @@ export const appSetting = hl.table("app_setting", {
   value: jsonb("value").notNull(),
   updatedAt: updated(),
 });
+
+/** A browser or phone that asked for reminders (Web Push). */
+export const pushSubscription = hl.table(
+  "push_subscription",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    userAgent: text("user_agent").notNull().default(""),
+    /** The local date of the last evening "keep your streak" nudge. */
+    lastNudgeOn: date("last_nudge_on"),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("push_endpoint_idx").on(t.endpoint), index("push_user_idx").on(t.userId)],
+);

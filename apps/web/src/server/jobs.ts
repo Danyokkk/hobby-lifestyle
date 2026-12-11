@@ -4,7 +4,8 @@ import "server-only";
  * Background work of the single server process (started from instrumentation.ts):
  * - the assistant's learning review every 10 minutes,
  * - Google Calendar sync for everyone connected every 5 minutes (changes made in Google come back),
- * - removal of demo accounts older than 7 days, every hour.
+ * - removal of demo accounts older than 7 days, every hour,
+ * - lesson reminders and streak nudges (Web Push), every 2 minutes.
  */
 const g = globalThis as unknown as { __hobbyJobs?: boolean };
 
@@ -41,6 +42,13 @@ export function startJobs() {
     const n = await removeOldDemos();
     if (n) console.log(`[jobs] removed ${n} old demo accounts`);
   });
+  const reminders = safe("reminders", async () => {
+    const { runReminders } = await import("./push");
+    const r = await runReminders();
+    if (r.lessons || r.nudges) console.log(`[jobs] reminders: ${r.lessons} lessons, ${r.nudges} streak nudges`);
+  });
+  setTimeout(reminders, 20_000);
+  setInterval(reminders, 2 * 60_000);
   setTimeout(review, 60_000);
   setInterval(review, 10 * 60_000);
   setTimeout(calendar, 30_000);

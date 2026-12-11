@@ -4,8 +4,9 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Popover as P } from "radix-ui";
-import { Bell, CalendarClock, CalendarX2, Flame, ListChecks, Sparkles, Target } from "lucide-react";
+import { Bell, BellRing, CalendarClock, CalendarX2, Flame, ListChecks, Sparkles, Target } from "lucide-react";
 import type { Notice } from "@/server/notifications";
+import { usePwa } from "@/components/pwa";
 import { plural } from "@/lib/i18n";
 import { useLang, useLocale, useT } from "@/lib/i18n-client";
 import { useClientValue } from "@/lib/hooks";
@@ -133,6 +134,7 @@ export function NotificationBell({
               items.map((n, i) => <Row key={n.id} n={n} fresh={Date.parse(n.at) > seen} i={i} onGo={() => setOpen(false)} />)
             )}
           </div>
+          <PushOffer />
         </P.Content>
       </P.Portal>
     </P.Root>
@@ -205,5 +207,37 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
         {fresh && <span className="mt-2 size-2 shrink-0 rounded-full bg-accent" aria-label={t("New")} />}
       </Link>
     </motion.div>
+  );
+}
+
+/** A one-tap way to get the same reminders on the lock screen. */
+function PushOffer() {
+  const t = useT();
+  const pwa = usePwa();
+  const [note, setNote] = React.useState("");
+  if (!note && (pwa.push === "on" || pwa.push === "unknown")) return null;
+  const go = async () => {
+    const problem = await pwa.enablePush();
+    setNote(
+      !problem
+        ? t("Reminders are on. A test notification is on its way.")
+        : problem === "ios-install"
+          ? t("On iPhone, add the app to your Home Screen first, then turn reminders on there.")
+          : problem === "denied"
+            ? t("Notifications are blocked for this site. Allow them in the browser settings.")
+            : t("This browser cannot show reminders."),
+    );
+  };
+  return (
+    <div className="border-t border-line px-4 py-3">
+      {note ? (
+        <p className="text-[13px] text-muted">{note}</p>
+      ) : (
+        <button onClick={() => void go()} disabled={pwa.busy || pwa.push === "denied"} className="flex w-full items-center gap-2.5 text-left text-[13px] font-medium text-accent-deep disabled:opacity-60">
+          <BellRing className="size-4" />
+          {pwa.push === "denied" ? t("Notifications are blocked for this site. Allow them in the browser settings.") : t("Remind me 15 minutes before each lesson")}
+        </button>
+      )}
+    </div>
   );
 }

@@ -21,7 +21,7 @@ const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: new URL("../../", import.meta.url).pathname,
   transpilePackages: ["@hobby/config", "@hobby/db"],
-  serverExternalPackages: ["postgres"],
+  serverExternalPackages: ["postgres", "web-push"],
   poweredByHeader: false,
   turbopack: {
     rules: {
@@ -42,6 +42,14 @@ const nextConfig: NextConfig = {
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "Permissions-Policy", value: "microphone=(self), camera=()" },
+        ],
+      },
+      {
+        // The service worker must always be checked for updates.
+        source: "/sw.js",
+        headers: [
+          { key: "Cache-Control", value: "no-cache, no-store, must-revalidate" },
+          { key: "Service-Worker-Allowed", value: "/" },
         ],
       },
     ];

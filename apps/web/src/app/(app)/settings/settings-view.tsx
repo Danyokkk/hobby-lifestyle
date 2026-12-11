@@ -1,4 +1,5 @@
 "use client";
+import { usePwa } from "@/components/pwa";
 import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -195,6 +196,10 @@ export function SettingsView({
           <Fingerprint /> {t("Add a passkey")}</Button>
       </Section>
 
+      <Section title={t("App and reminders")} hint={t("Install Hobby Lifestyle on your phone or computer, and get a nudge 15 minutes before each lesson.")}>
+        <AppAndReminders />
+      </Section>
+
       <Section title={t("Live tutorials")} hint={t("Replay the guided tours any time, or ask the assistant to show you something.")}>
         <div className="flex flex-wrap gap-2">
           {[
@@ -209,6 +214,53 @@ export function SettingsView({
           ))}
         </div>
       </Section>
+    </div>
+  );
+}
+
+function AppAndReminders() {
+  const t = useT();
+  const pwa = usePwa();
+  const onReminders = async (on: boolean) => {
+    if (!on) return void pwa.disablePush();
+    const problem = await pwa.enablePush();
+    if (!problem) toast(t("Reminders are on. A test notification is on its way."));
+    else if (problem === "ios-install") toast(t("On iPhone, add the app to your Home Screen first, then turn reminders on there."));
+    else if (problem === "denied") toast.error(t("Notifications are blocked for this site. Allow them in the browser settings."));
+    else toast.error(t("This browser cannot show reminders."));
+  };
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
+        <div className="min-w-0">
+          <div className="font-medium text-ink">{t("Install the app")}</div>
+          <div className="text-[13px] text-muted">
+            {pwa.installed
+              ? t("Installed. Open it from your Home Screen or Dock.")
+              : pwa.ios
+                ? t("On iPhone: tap Share, then Add to Home Screen.")
+                : pwa.canInstall
+                  ? t("Opens in its own window, works offline, starts faster.")
+                  : t("Use your browser menu: Install app, or Add to Home Screen.")}
+          </div>
+        </div>
+        {!pwa.installed && pwa.canInstall && (
+          <Button variant="soft" onClick={() => void pwa.install()}>
+            <Download /> {t("Install")}
+          </Button>
+        )}
+      </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
+        <div className="min-w-0">
+          <div className="font-medium text-ink">{t("Lesson reminders on this device")}</div>
+          <div className="text-[13px] text-muted">
+            {pwa.push === "denied"
+              ? t("Notifications are blocked for this site. Allow them in the browser settings.")
+              : t("15 minutes before each lesson, and one evening nudge if your streak is about to break.")}
+          </div>
+        </div>
+        <Switch checked={pwa.push === "on"} disabled={pwa.busy || pwa.push === "denied"} onCheckedChange={(v) => void onReminders(v)} label={t("Lesson reminders on this device")} />
+      </div>
     </div>
   );
 }
