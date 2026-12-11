@@ -48,7 +48,7 @@ export default async function GoalsPage() {
             const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
             const left = daysBetween(today, g.deadline);
             return (
-              <Link key={g.id} href={`/goals/${g.id}`} className="card group relative overflow-hidden p-6 transition hover:-translate-y-0.5 hover:border-line-strong">
+              <Link key={g.id} href={`/goals/${g.id}`} data-guide="goal-card" className="card group relative overflow-hidden p-6 transition hover:-translate-y-0.5 hover:border-line-strong">
                 <div className="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full opacity-15 blur-2xl transition group-hover:opacity-30" style={{ background: g.color }} />
                 <div className="flex items-start justify-between">
                   <span className="grid size-12 place-items-center rounded-2xl bg-wash text-[24px]">{g.emoji}</span>

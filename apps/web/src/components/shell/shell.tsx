@@ -104,6 +104,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <SideLink key={item.href} item={item} active={pathname.startsWith(item.href)} collapsed={collapsed} />
           ))}
           <button
+            data-guide="search"
             onClick={() => setPaletteOpen(true)}
             className={cn(
               "mt-3 flex h-10 items-center gap-3 rounded-full px-3.5 text-[14px] text-muted transition hover:bg-wash hover:text-ink",
@@ -205,6 +206,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             )}
             <Link
               href={item.href}
+              data-tour={item.tour}
               className={cn("relative flex w-16 flex-col items-center gap-0.5 py-1 text-[11px]", active ? "text-ink" : "text-faint")}
             >
               {active && (
@@ -275,6 +277,7 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
     <DM.Root>
       <DM.Trigger asChild>
         <button
+          data-guide="user-menu"
           className={cn(
             "flex w-full items-center gap-2.5 rounded-full p-1.5 text-left transition hover:bg-wash",
             (collapsed || compact) && "w-auto justify-center",

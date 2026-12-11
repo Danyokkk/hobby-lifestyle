@@ -21,9 +21,9 @@ const PARTS = [
   { key: "evening", label: "Evening", start: "18:30", end: "21:00" },
 ] as const;
 
-function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
+function Section({ title, hint, children, guide }: { title: string; hint?: string; children: React.ReactNode; guide?: string }) {
   return (
-    <motion.section initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 border-t border-line py-8 first:border-t-0 first:pt-0 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <motion.section data-guide={guide} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 border-t border-line py-8 first:border-t-0 first:pt-0 lg:grid-cols-[280px_minmax(0,1fr)]">
       <div>
         <h2 className="text-[16px] font-semibold">{title}</h2>
         {hint && <p className="mt-1 text-[14px] text-muted">{hint}</p>}
@@ -82,7 +82,7 @@ export function SettingsView({
         <p className="mt-2 text-[13px] text-faint">{shownEmail(user.email) || t("You sign in with a passkey.")}</p>
       </Section>
 
-      <Section title={t("Free time")} hint={t("New plans and the assistant use these times. Your time zone: detected automatically.")}>
+      <Section guide="settings-free-time" title={t("Free time")} hint={t("New plans and the assistant use these times. Your time zone: detected automatically.")}>
         <div className="overflow-x-auto">
           <div className="grid min-w-[520px] grid-cols-[84px_repeat(7,1fr)] gap-1.5">
             <div />
@@ -130,7 +130,7 @@ export function SettingsView({
           {t("Save free time")}</Button>
       </Section>
 
-      <Section title={t("Look and language")}>
+      <Section guide="settings-language" title={t("Look and language")}>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" onClick={toggle}>
             {dark ? <Sun /> : <Moon />} {dark ? t("Light theme") : t("Dark theme")}
@@ -151,7 +151,7 @@ export function SettingsView({
         </div>
       </Section>
 
-      <Section title={t("Privacy")} hint={t("You are in control of what is shared.")}>
+      <Section guide="settings-privacy" title={t("Privacy")} hint={t("You are in control of what is shared.")}>
         <div className="space-y-4">
           <label className="flex items-start justify-between gap-6 rounded-2xl border border-line p-4">
             <span>
@@ -183,7 +183,7 @@ export function SettingsView({
         </div>
       </Section>
 
-      <Section title={t("Sign-in")} hint={t("Passkeys use Face ID, Touch ID or your phone: no password to remember.")}>
+      <Section guide="settings-passkey" title={t("Sign-in")} hint={t("Passkeys use Face ID, Touch ID or your phone: no password to remember.")}>
         <Button
           variant="outline"
           disabled={user.isDemo}
@@ -196,7 +196,7 @@ export function SettingsView({
           <Fingerprint /> {t("Add a passkey")}</Button>
       </Section>
 
-      <Section title={t("App and reminders")} hint={t("Install Hobby Lifestyle on your phone or computer, and get a nudge 15 minutes before each lesson.")}>
+      <Section guide="settings-app" title={t("App and reminders")} hint={t("Install Hobby Lifestyle on your phone or computer, and get a nudge 15 minutes before each lesson.")}>
         <AppAndReminders />
       </Section>
 
@@ -231,7 +231,7 @@ function AppAndReminders() {
   };
   return (
     <div className="grid gap-3">
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
+      <div data-guide={pwa.canInstall ? undefined : "settings-install"} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-line p-4">
         <div className="min-w-0">
           <div className="font-medium text-ink">{t("Install the app")}</div>
           <div className="text-[13px] text-muted">
@@ -245,7 +245,7 @@ function AppAndReminders() {
           </div>
         </div>
         {!pwa.installed && pwa.canInstall && (
-          <Button variant="soft" onClick={() => void pwa.install()}>
+          <Button variant="soft" data-guide="settings-install" onClick={() => void pwa.install()}>
             <Download /> {t("Install")}
           </Button>
         )}
@@ -259,7 +259,7 @@ function AppAndReminders() {
               : t("15 minutes before each lesson, and one evening nudge if your streak is about to break.")}
           </div>
         </div>
-        <Switch checked={pwa.push === "on"} disabled={pwa.busy || pwa.push === "denied"} onCheckedChange={(v) => void onReminders(v)} label={t("Lesson reminders on this device")} />
+        <Switch guide="settings-reminders" checked={pwa.push === "on"} disabled={pwa.busy || pwa.push === "denied"} onCheckedChange={(v) => void onReminders(v)} label={t("Lesson reminders on this device")} />
       </div>
     </div>
   );

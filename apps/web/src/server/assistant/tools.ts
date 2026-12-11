@@ -98,9 +98,70 @@ export const TOOLS: ToolDef[] = [
       additionalProperties: false,
     },
   },
+  {
+    type: "function",
+    name: "guide",
+    description: `Walk the user through doing something on the real screen: each step highlights one button in orange with your short hint, and moves on when they click it (your chat panel tucks away meanwhile). Use for any "how do I / help me / show me where" (connect Google Calendar, delete or archive a goal, add a habit, turn on reminders, install the app, add a passkey, change language, start a lesson, use the AI tools). For destructive actions, guide them to the button; they click it themselves.
+Targets by page (use only these; give the page path for each step):
+- any page: new-goal, nav-today, nav-calendar, nav-goals, nav-habits, nav-stats, nav-connections, notifications (bell), search (search and commands), user-menu (account: settings, theme, sign out)
+- /today: next-up, start-lesson, streak, ask
+- /new: own-hobby, goal-target, build-plan
+- /goals: goal-card (their first goal)
+- /goals/<goal_id>: goal-next-lesson, goal-add-calendar, goal-library, goal-archive, goal-delete
+- /calendar: cal-views, cal-grid
+- /habits: habit-form, habit-list
+- /connections: connect-google, mcp, cli
+- /settings: settings-free-time, settings-language, settings-privacy, settings-passkey (passkeys), settings-app, settings-reminders (lesson reminders switch), settings-install`,
+    parameters: {
+      type: "object",
+      properties: {
+        steps: {
+          type: "array",
+          minItems: 1,
+          maxItems: 6,
+          items: {
+            type: "object",
+            properties: {
+              path: { type: "string", description: "The page this step is on, e.g. /connections or /goals/goal_123" },
+              target: { type: "string" },
+              text: { type: "string", description: "What to do here, max 12 words, in the user's language" },
+            },
+            required: ["path", "target", "text"],
+            additionalProperties: false,
+          },
+        },
+      },
+      required: ["steps"],
+      additionalProperties: false,
+    },
+  },
+  {
+    type: "function",
+    name: "fill_new_goal",
+    description:
+      "Create a new goal for the user by filling in the New goal form on their screen while they watch (hobby, goal, level, deadline, time), then building the AI plan. Call it once you know the hobby and the goal in their words; ask in one short message for what is missing and offer defaults (Beginner, 8 weeks, 30 minutes, 3 times a week) so they can simply agree.",
+    parameters: {
+      type: "object",
+      properties: {
+        hobby: { type: "string", description: "Hobby name, e.g. Guitar, Running, Pottery (max 32 characters)" },
+        target: { type: "string", description: "The goal in the user's words, e.g. Play 5 songs around a campfire" },
+        level: { type: "string", enum: ["Beginner", "Some experience", "Intermediate", "Advanced"] },
+        weeks: { type: "integer", minimum: 1, maximum: 26 },
+        minutes: { type: "integer", enum: [15, 20, 30, 45, 60, 90] },
+        per_week: { type: "integer", minimum: 1, maximum: 7 },
+      },
+      required: ["hobby", "target", "level", "weeks", "minutes", "per_week"],
+      additionalProperties: false,
+    },
+  },
 ];
 
-export type ClientEffect = { kind: "navigate"; href: string } | { kind: "tour"; name: string } | { kind: "refresh" };
+export type ClientEffect =
+  | { kind: "navigate"; href: string }
+  | { kind: "tour"; name: string }
+  | { kind: "refresh" }
+  | { kind: "guide"; steps: { path: string; target: string; text: string }[] }
+  | { kind: "wizard"; fill: { hobby: string; target: string; level: string; weeks: number; minutes: number; perWeek: number; build: boolean } };
 
 /** Short, human labels for the tool chips in the chat, in the app's language. */
 export function toolLabel(name: string, args: Record<string, unknown>, lang = "en"): string {
@@ -125,6 +186,10 @@ export function toolLabel(name: string, args: Record<string, unknown>, lang = "e
       return tr("Opening {path}", { path: v("path") });
     case "start_tutorial":
       return tr("Starting a live tutorial");
+    case "guide":
+      return tr("Showing you where to click");
+    case "fill_new_goal":
+      return tr("Filling in your new goal: {hobby}", { hobby: tr(v("hobby")) });
     default:
       return name;
   }
@@ -184,6 +249,33 @@ export async function runTool(
     }
     case "start_tutorial":
       return { result: "The tutorial is running on the user's screen now.", effect: { kind: "tour", name: s("name") || "app" } };
+    case "guide": {
+      const raw = Array.isArray(args.steps) ? (args.steps as Record<string, unknown>[]) : [];
+      const steps = raw
+        .slice(0, 6)
+        .map((x) => ({ path: String(x.path ?? ""), target: String(x.target ?? ""), text: String(x.text ?? "").slice(0, 140) }))
+        .filter((x) => /^[a-z0-9-]{2,40}$/.test(x.target) && (!x.path || /^\/[a-z0-9/_-]*$/i.test(x.path)));
+      if (!steps.length) return { result: "Error: give at least one step with a known target." };
+      return { result: `Guiding the user on screen (${steps.length} steps). Their chat panel is tucked away; reply with one short line.`, effect: { kind: "guide", steps } };
+    }
+    case "fill_new_goal": {
+      const hobby = s("hobby").trim().slice(0, 32);
+      const target = s("target").trim().slice(0, 200);
+      if (!hobby || target.length < 3) return { result: "Error: hobby and a goal of at least 3 characters are needed." };
+      const LEVELS = ["Beginner", "Some experience", "Intermediate", "Advanced"];
+      const MINUTES = [15, 20, 30, 45, 60, 90];
+      const want = Number(args.minutes) || 30;
+      const fill = {
+        hobby,
+        target,
+        level: LEVELS.includes(s("level")) ? s("level") : "Beginner",
+        weeks: Math.max(1, Math.min(26, Math.round(Number(args.weeks) || 8))),
+        minutes: MINUTES.reduce((a, b) => (Math.abs(b - want) < Math.abs(a - want) ? b : a)),
+        perWeek: Math.max(1, Math.min(7, Math.round(Number(args.per_week) || 3))),
+        build: true,
+      };
+      return { result: `The New goal form is filling itself in on screen and will build the plan (about 20 seconds). Tell them in one line to watch it happen.`, effect: { kind: "wizard", fill } };
+    }
     default:
       return { result: `Error: unknown tool ${name}.` };
   }

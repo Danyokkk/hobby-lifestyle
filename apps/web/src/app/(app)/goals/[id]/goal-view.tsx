@@ -53,7 +53,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
         subtitle={goal.summary}
         actions={
           <>
-            <Button variant="outline" onClick={() => setCalendarOpen(true)}>
+            <Button variant="outline" data-guide="goal-add-calendar" onClick={() => setCalendarOpen(true)}>
               <CalendarPlus /> <span className="max-sm:sr-only">{t("Add to calendar")}</span></Button>
             <Button variant="ghost" onClick={() => router.push(`/calendar?view=month&date=${today}`)}>
               <CalendarDays /> <span className="max-sm:sr-only">{t("Calendar")}</span></Button>
@@ -65,9 +65,9 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
               </>
             ) : (
               <>
-                <Button variant="ghost" onClick={async () => { await archiveGoalAction(goal.id); toast(t("Goal archived")); router.push("/goals"); }}>
+                <Button variant="ghost" data-guide="goal-archive" onClick={async () => { await archiveGoalAction(goal.id); toast(t("Goal archived")); router.push("/goals"); }}>
                   <Archive /> <span className="max-sm:sr-only">{t("Archive")}</span></Button>
-                <Button variant="ghost" onClick={() => setConfirm(true)}>
+                <Button variant="ghost" data-guide="goal-delete" onClick={() => setConfirm(true)}>
                   <Trash2 /> <span className="max-sm:sr-only">{t("Delete")}</span></Button>
               </>
             )}

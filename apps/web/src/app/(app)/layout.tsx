@@ -9,6 +9,7 @@ import { TimezoneSync } from "@/components/shell/timezone";
 import { LangProvider } from "@/lib/i18n-client";
 
 export const dynamic = "force-dynamic";
+import { GuideLayer } from "@/components/guide/guide-layer";
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
@@ -38,6 +39,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         noticeSeen={profile.learningNoticeSeen}
       />
       <TourHost seen={profile.toursSeen} />
+      <GuideLayer />
       <TimezoneSync current={profile.timezone} />
     </Shell>
     </LangProvider>

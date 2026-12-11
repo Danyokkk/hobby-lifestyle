@@ -118,14 +118,17 @@ export function Switch({
   onCheckedChange,
   disabled,
   label,
+  guide,
 }: {
   checked: boolean;
   onCheckedChange: (v: boolean) => void;
   disabled?: boolean;
   label?: string;
+  guide?: string;
 }) {
   return (
     <S.Root
+      data-guide={guide}
       checked={checked}
       onCheckedChange={onCheckedChange}
       disabled={disabled}

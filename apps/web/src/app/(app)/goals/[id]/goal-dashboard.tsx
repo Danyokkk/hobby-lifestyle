@@ -90,7 +90,7 @@ export function GoalDashboard({ detail, onOpen }: { detail: Detail; onOpen: (row
               )}
               <div className="mt-6 flex flex-wrap gap-2.5">
                 <Button asChild variant="accent" size="lg">
-                  <Link href={`/lesson/${next.id}`}>
+                  <Link href={`/lesson/${next.id}`} data-guide="goal-next-lesson">
                     <Play className="fill-current" /> {t("Start lesson")}
                   </Link>
                 </Button>
@@ -227,7 +227,7 @@ function Library({ goalId, initial, ready, week }: { goalId: string; initial: Li
     .sort((a, b) => Number(b.week === week) - Number(a.week === week));
 
   return (
-    <section className="card p-4 sm:p-5">
+    <section className="card p-4 sm:p-5" data-guide="goal-library">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <span className="grid size-9 place-items-center rounded-full bg-accent-wash text-accent-deep">

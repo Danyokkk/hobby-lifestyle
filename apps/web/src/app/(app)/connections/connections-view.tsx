@@ -172,7 +172,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
               {!googleEnabled ? (
                 <p className="text-[14px] text-muted">{t("Google sign-in is not set up on this server.")}</p>
               ) : !cal.connected || cal.status === "reconnect" ? (
-                <Button variant="accent" size="lg" loading={busy === "connect"} onClick={connect} disabled={isDemo}>
+                <Button variant="accent" size="lg" loading={busy === "connect"} onClick={connect} disabled={isDemo} data-guide="connect-google">
                   <CalendarCheck2 /> {cal.status === "reconnect" ? t("Reconnect") : t("Connect Google Calendar")}
                 </Button>
               ) : (

@@ -11,6 +11,9 @@ import { VoiceButton } from "@/components/voice/voice-button";
 import { bigCelebration } from "@/lib/celebrate";
 import { addDays, cn, DAY_NAMES, isoDate } from "@/lib/utils";
 import { ease } from "@/lib/motion";
+import { spotlight, takeWizardFill, type WizardFill } from "@/components/guide/bus";
+
+const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 type Slot = { day: number; start: string; end: string };
 const PARTS = [
@@ -62,6 +65,101 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
     return { day: Number(d), start: p.start, end: p.end };
   });
 
+  // The assistant's autopilot: fills every step on screen, highlighting each choice, then builds the plan.
+  const [auto, setAuto] = React.useState(false);
+  // A plan the assistant built opens by itself when it is ready.
+  const [autoBuilt, setAutoBuilt] = React.useState(false);
+  React.useEffect(() => {
+    let cancelled = false;
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const type = async (set: (v: string) => void, text: string) => {
+      const per = Math.max(12, Math.min(40, 1100 / Math.max(1, text.length)));
+      for (let i = 1; i <= text.length && !cancelled; i++) {
+        set(text.slice(0, i));
+        await wait(per);
+      }
+    };
+    const run = async (f: WizardFill) => {
+      setAuto(true);
+      const to = (n: number) => {
+        setDir(1);
+        setStep(n);
+      };
+      to(0);
+      await wait(450);
+      const known = HOBBIES.find((h) => h.name.toLowerCase() === f.hobby.toLowerCase());
+      if (known) {
+        spotlight(`hobby-${slug(known.name)}`, t("Picking {hobby}", { hobby: t(known.name) }));
+        await wait(800);
+        setOwnOpen(false);
+        setHobby(known.name);
+      } else {
+        spotlight("own-hobby", t("Your own hobby: {hobby}", { hobby: f.hobby }));
+        await wait(800);
+        setOwnOpen(true);
+        await wait(250);
+        await type(setOwn, f.hobby);
+      }
+      await wait(650);
+      if (cancelled) return;
+      to(1);
+      await wait(550);
+      spotlight("goal-target", t("Your goal, in your words"));
+      await type(setTarget, f.target);
+      await wait(650);
+      if (cancelled) return;
+      to(2);
+      await wait(550);
+      spotlight(`level-${slug(f.level)}`, t(f.level));
+      await wait(700);
+      setLevel(f.level);
+      await wait(450);
+      const preset = f.weeks === 4 ? 27 : f.weeks === 8 ? 55 : f.weeks === 12 || f.weeks === 13 ? 89 : 0;
+      spotlight(preset ? `deadline-${preset}` : "deadline-date", t("By when: {n} weeks", { n: f.weeks }));
+      await wait(700);
+      setDeadline(addDays(isoDate(), preset || f.weeks * 7 - 1));
+      await wait(650);
+      if (cancelled) return;
+      to(3);
+      await wait(550);
+      spotlight(`minutes-${f.minutes}`, t("{n} minutes a session", { n: f.minutes }));
+      await wait(650);
+      setMinutes(f.minutes);
+      spotlight(`per-week-${f.perWeek}`, t("{n} times a week", { n: f.perWeek }));
+      await wait(650);
+      setPerWeek(f.perWeek);
+      // Keep the free times they already had; otherwise evenings that fit the rhythm (changeable any time).
+      setFree((prev) => (prev.size ? prev : new Set([0, 2, 4, 1, 3, 5, 6].slice(0, f.perWeek).map((d) => `${d}:evening`))));
+      spotlight("free-grid", t("Evenings to start with; you can change them any time"));
+      await wait(1100);
+      if (cancelled) return;
+      spotlight("build-plan", t("Building your plan"));
+      await wait(800);
+      spotlight(null);
+      setAutoBuilt(true);
+      if (f.build) to(4);
+      setAuto(false);
+    };
+    // Taken a tick later, so a mount that is immediately undone (React's development double mount) leaves it for the real one.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const check = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        const f = takeWizardFill();
+        if (f) void run(f);
+      }, 0);
+    };
+    check();
+    window.addEventListener("hobby:wizard-fill", check);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      spotlight(null);
+      window.removeEventListener("hobby:wizard-fill", check);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- set up once; reads only setters and t
+  }, []);
+
   // Enter continues from any field (Shift+Enter keeps a new line in the goal box).
   const onEnter = (e: React.KeyboardEvent) => {
     if (e.key !== "Enter" || e.shiftKey || e.nativeEvent.isComposing || step >= 4) return;
@@ -108,6 +206,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                         transition={{ delay: i * 0.03 }}
                         whileHover={{ y: -3 }}
                         whileTap={{ scale: 0.96 }}
+                        data-guide={`hobby-${slug(h.name)}`}
                         onClick={() => {
                           setOwnOpen(false);
                           setHobby(h.name);
@@ -128,12 +227,12 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                 <div className="mt-4">
                   {ownOpen ? (
                     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2">
-                      <Input autoFocus value={own} maxLength={32} onChange={(e) => setOwn(e.target.value)} placeholder={t("Name your hobby (e.g. any skill you want)")} />
+                      <Input autoFocus data-guide="own-hobby" value={own} maxLength={32} onChange={(e) => setOwn(e.target.value)} placeholder={t("Name your hobby (e.g. any skill you want)")} />
                       <Button variant="ghost" onClick={() => setOwnOpen(false)}>
                         {t("Cancel")}</Button>
                     </motion.div>
                   ) : (
-                    <Button variant="outline" onClick={() => setOwnOpen(true)}>
+                    <Button variant="outline" data-guide="own-hobby" onClick={() => setOwnOpen(true)}>
                       <Plus /> {t("Your own hobby")}</Button>
                   )}
                 </div>
@@ -147,6 +246,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                 <div className="relative">
                   <Textarea
                     autoFocus
+                    data-guide="goal-target"
                     value={target}
                     onChange={(e) => setTarget(e.target.value)}
                     maxLength={200}
@@ -169,6 +269,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                       key={l}
                       type="button"
                       whileTap={{ scale: 0.98 }}
+                      data-guide={`level-${slug(l)}`}
                       onClick={() => setLevel(l)}
                       className={cn(
                         "flex items-center gap-3 rounded-[20px] border p-4 text-left transition-colors",
@@ -197,6 +298,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                         <button
                           key={label}
                           type="button"
+                          data-guide={`deadline-${d}`}
                           onClick={() => setDeadline(value)}
                           className={cn(
                             "h-10 rounded-full border px-4 text-[14px] transition",
@@ -207,7 +309,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                         </button>
                       );
                     })}
-                    <Input type="date" min={addDays(isoDate(), 1)} value={deadline} onChange={(e) => setDeadline(e.target.value)} className="h-10 w-auto" />
+                    <Input type="date" data-guide="deadline-date" min={addDays(isoDate(), 1)} value={deadline} onChange={(e) => setDeadline(e.target.value)} className="h-10 w-auto" />
                   </div>
                 </div>
               </div>
@@ -220,7 +322,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                     <div className="mb-3 text-[15px] font-medium text-ink">{t("Minutes per session")}</div>
                     <div className="flex flex-wrap gap-2">
                       {[15, 20, 30, 45, 60, 90].map((m) => (
-                        <button key={m} type="button" onClick={() => setMinutes(m)} className={cn("h-10 min-w-14 rounded-full border px-3 text-[14px] tabular transition", minutes === m ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink")}>
+                        <button key={m} type="button" data-guide={`minutes-${m}`} onClick={() => setMinutes(m)} className={cn("h-10 min-w-14 rounded-full border px-3 text-[14px] tabular transition", minutes === m ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink")}>
                           {m}
                         </button>
                       ))}
@@ -230,7 +332,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                     <div className="mb-3 text-[15px] font-medium text-ink">{t("Sessions per week")}</div>
                     <div className="flex flex-wrap gap-2">
                       {[1, 2, 3, 4, 5, 6, 7].map((n) => (
-                        <button key={n} type="button" onClick={() => setPerWeek(n)} className={cn("size-10 rounded-full border text-[14px] tabular transition", perWeek === n ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink")}>
+                        <button key={n} type="button" data-guide={`per-week-${n}`} onClick={() => setPerWeek(n)} className={cn("size-10 rounded-full border text-[14px] tabular transition", perWeek === n ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink")}>
                           {n}
                         </button>
                       ))}
@@ -245,7 +347,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
                       <Check className="size-3.5" /> {t("Google Calendar is connected: lessons avoid your meetings and classes.")}
                     </p>
                   )}
-                  <div className="overflow-x-auto">
+                  <div className="overflow-x-auto" data-guide="free-grid">
                     <div className="grid min-w-[560px] grid-cols-[90px_repeat(7,1fr)] gap-1.5">
                       <div />
                       {DAY_NAMES.map((d) => (
@@ -293,6 +395,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
             {step === 4 && (
               <Generate
                 payload={{ hobby: chosenHobby, target: target.trim(), level, deadline, minutes: minutes!, perWeek: perWeek!, freeSlots: slots }}
+                auto={autoBuilt}
                 onDone={(goalId) => router.push(`/goals/${goalId}?new=1`)}
               />
             )}
@@ -304,7 +407,7 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
         <div className="mt-8 flex items-center justify-between border-t border-line pt-6">
           <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
             <ArrowLeft /> {t("Back")}</Button>
-          <Button variant={step === 3 ? "accent" : "primary"} size="lg" disabled={!canNext} onClick={() => go(step + 1)}>
+          <Button variant={step === 3 ? "accent" : "primary"} size="lg" disabled={!canNext || auto} data-guide={step === 3 ? "build-plan" : "wizard-next"} onClick={() => go(step + 1)}>
             {step === 3 ? (
               <>
                 <Wand2 /> {t("Build my plan")}</>
@@ -323,9 +426,11 @@ export function NewGoalWizard({ firstName, firstTime, google = false }: { firstN
 function Generate({
   payload,
   onDone,
+  auto = false,
 }: {
   payload: { hobby: string; target: string; level: string; deadline: string; minutes: number; perWeek: number; freeSlots: Slot[] };
   onDone: (goalId: string) => void;
+  auto?: boolean;
 }) {
   const t = useT();
   const [summary, setSummary] = React.useState("");
@@ -333,6 +438,20 @@ function Generate({
   const [outline, setOutline] = React.useState<{ week: number; title: string }[]>([]);
   const [status, setStatus] = React.useState("Reading your goal");
   const [saved, setSaved] = React.useState<{ goalId: string; sessions: number; weeks: number; ms: number } | null>(null);
+  // Built by the assistant: point at the result, then open it.
+  const doneRef = React.useRef(onDone);
+  React.useEffect(() => {
+    doneRef.current = onDone;
+  });
+  React.useEffect(() => {
+    if (!auto || !saved) return;
+    spotlight("open-plan", t("Your plan is ready. Opening it…"));
+    const id = setTimeout(() => {
+      spotlight(null);
+      doneRef.current(saved.goalId);
+    }, 1800);
+    return () => clearTimeout(id);
+  }, [auto, saved, t]);
   const [error, setError] = React.useState("");
   const [fallback, setFallback] = React.useState(false);
   React.useEffect(() => {
@@ -411,7 +530,7 @@ function Generate({
           </div>
         </div>
         {saved && (
-          <Button variant="accent" onClick={() => onDone(saved.goalId)}>
+          <Button variant="accent" data-guide="open-plan" onClick={() => onDone(saved.goalId)}>
             {t("Open my plan")}{" "}<ArrowRight />
           </Button>
         )}

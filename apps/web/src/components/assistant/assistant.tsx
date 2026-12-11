@@ -7,6 +7,7 @@ import { ArrowUp, Check, Mic, Plus, Sparkles, Square, ThumbsDown, ThumbsUp, Volu
 import { updateProfileAction } from "@/app/actions";
 import { useDictation } from "@/components/voice/voice-button";
 import { startTour } from "@/components/tour/bus";
+import { queueWizardFill, startGuide, type GuideStep, type WizardFill } from "@/components/guide/bus";
 import { cn } from "@/lib/utils";
 import { ease } from "@/lib/motion";
 
@@ -148,7 +149,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
           const line = buf.slice(0, i);
           buf = buf.slice(i + 1);
           if (!line.trim()) continue;
-          const ev = JSON.parse(line) as { type: string; id?: string; text?: string; label?: string; effect?: { kind: string; href?: string; name?: string }; messageId?: string; latencyMs?: number; message?: string };
+          const ev = JSON.parse(line) as { type: string; id?: string; text?: string; label?: string; effect?: { kind: string; href?: string; name?: string; steps?: GuideStep[]; fill?: WizardFill }; messageId?: string; latencyMs?: number; message?: string };
           if (ev.type === "thread" && ev.id) setThreadId(ev.id);
           if (ev.type === "delta" && ev.text) {
             full += ev.text;
@@ -158,6 +159,22 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
           if (ev.type === "effect" && ev.effect) {
             if (ev.effect.kind === "refresh") refresh = true;
             if (ev.effect.kind === "navigate" && ev.effect.href) router.push(ev.effect.href);
+            if (ev.effect.kind === "guide" && ev.effect.steps?.length) {
+              const steps = ev.effect.steps;
+              // Tuck the panel away so it never covers what the person has to click.
+              setTimeout(() => {
+                setOpen(false);
+                startGuide(steps);
+              }, 700);
+            }
+            if (ev.effect.kind === "wizard" && ev.effect.fill) {
+              const fill = ev.effect.fill;
+              setTimeout(() => {
+                setOpen(false);
+                queueWizardFill(fill);
+                if (window.location.pathname !== "/new") router.push("/new");
+              }, 700);
+            }
             if (ev.effect.kind === "tour" && ev.effect.name) {
               const name = ev.effect.name;
               setTimeout(() => {
