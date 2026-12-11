@@ -42,6 +42,25 @@ Goal: replace the Python/Reflex app with a Next.js + TypeScript app that beats T
 | 16 | Community | XP leaderboard (opt-in) | P1 |
 | 17 | Skill board | Kanban of skills: To learn, Practising, Mastered (TickTick's kanban made hobby-specific) | P1 |
 
+## Status on 11 Dec (checked on production)
+Every page was opened on desktop and phone (no errors, no sideways scrolling), the MCP server was driven by a real MCP
+client, Claude Code, mcp-remote and the CLI, and the main flows were clicked through by Playwright against the live app.
+
+| # | Area | Status |
+|---|---|---|
+| 1 | Landing | Done. The hero shows a live app preview instead of the planned hobby orbit. |
+| 2 | Auth | Done. Google accepts the client and redirect; a real Google sign-in and passkeys need the real domain. 4 v1 accounts imported. |
+| 3 | Onboarding | Done. Outline on screen in about 3 s, the whole 8-week AI plan saved in about 24 s. |
+| 4–8 | Today, Calendar, Lesson mode, Habits, Stats | Done (drag to reschedule, session sheet, timer, steps, XP, heatmaps). |
+| 9 | Assistant | Done. First words in about 2 s; voice works in English and Russian on any browser. |
+| 10 | Learning loop | Done. Runs by itself every 10 minutes; the first production review made a live coaching tip. |
+| 11 | Admin | Done, with a line showing when the loop last ran. |
+| 12 | Google Calendar | Done. The imported connection syncs every 5 minutes; connecting a new account needs a real Google account test. |
+| 13 | Connections | Done with personal tokens (URL or Bearer header) for ChatGPT, Claude, Gemini, Cursor, OpenClaw and the CLI. **Not done:** OAuth sign-in for connectors (planned follow-up). |
+| 14 | Live tutorials | Done. |
+| 15 | Shell | Done, including the notifications bell, ⌘K and EN/RU. |
+| 16–17 | Community, Skill board | Done. |
+
 ## Build order (two days)
 1. **Foundation:** monorepo, config and env schema, design tokens and base components, DB schema and migration to `hl`,
    Better Auth, app shell, landing skeleton, Dockerfile.
