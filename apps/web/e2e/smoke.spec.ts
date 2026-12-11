@@ -19,6 +19,11 @@ test("demo account: Today, live tutorial, habit, calendar, lesson", async ({ pag
   await page.keyboard.press("Escape");
   await expect(page.getByText(/Live tutorial/)).toBeHidden();
 
+  // The bell lists what needs you: the demo always has a next lesson.
+  await page.locator('[data-tour="notifications"]:visible').first().click();
+  await expect(page.getByRole("dialog").getByText(/Next:|at \d\d:\d\d/).first()).toBeVisible();
+  await page.keyboard.press("Escape");
+
   // The demo always has a lesson today.
   await expect(page.locator('[data-tour="next-up"]')).toContainText("Start lesson");
 

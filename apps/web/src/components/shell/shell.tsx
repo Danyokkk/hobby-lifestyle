@@ -11,6 +11,7 @@ import { BRAND } from "@hobby/config";
 import { signOut } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
 import { AnimatedIcon, FlameIcon } from "@/components/ui/animated-icon";
+import { NotificationBell } from "./notifications";
 import { Avatar, Kbd, Tip } from "@/components/ui/primitives";
 import { NAV } from "./nav";
 import { CommandPalette } from "./command";
@@ -73,7 +74,13 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <Logo size={30} />
             {!collapsed && <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">{BRAND.name}</span>}
           </Link>
+          {!collapsed && <NotificationBell className="ml-auto" side="right" align="start" />}
         </div>
+        {collapsed && (
+          <div className="flex justify-center pb-2">
+            <NotificationBell side="right" align="start" />
+          </div>
+        )}
 
         <div className={cn("px-3 pb-2", collapsed && "px-2")}>
           <Link
@@ -155,6 +162,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
           <span className="text-[15px] font-semibold text-ink">{BRAND.short}</span>
         </Link>
         <div className="flex items-center gap-2">
+          <NotificationBell />
           <span className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-medium text-ink">
             <FlameIcon lit={user.streakToday} size={16} /> {user.streak}
           </span>
