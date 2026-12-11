@@ -5,8 +5,8 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowRight, Clock, Play, Plus, Sparkles, Target } from "lucide-react";
-import type { dashboard, SessionWithGoal } from "@/server/data";
+import { ArrowRight, CalendarPlus, CalendarX2, Clock, Flame, Play, Plus, Repeat, Sparkles, Target, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import type { AskIdea, CoachNote, dashboard, SessionWithGoal } from "@/server/data";
 import { completeSessionAction, toggleHabitAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
 import { Badge, Empty, Ring } from "@/components/ui/primitives";
@@ -15,7 +15,7 @@ import { SessionSheet, formatDay } from "@/components/app/session-sheet";
 import { openAssistant } from "@/components/assistant/bus";
 import { VoiceButton } from "@/components/voice/voice-button";
 import { burst, originOf, rewardToast } from "@/lib/celebrate";
-import { addDays, daysBetween, greeting, isoDate, minutesLabel, minutesToTime, timeToMinutes, weekStart } from "@/lib/utils";
+import { addDays, cn, daysBetween, greeting, isoDate, minutesLabel, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import { fadeUp, stagger } from "@/lib/motion";
 import { useClientValue, useSynced } from "@/lib/hooks";
 
@@ -61,6 +61,12 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
         </motion.div>
       </div>
 
+      {data.notes.length > 0 && (
+        <motion.div variants={fadeUp} className="-mt-3 mb-6">
+          <CoachNotes notes={data.notes} />
+        </motion.div>
+      )}
+
       <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
         <div className="space-y-5">
           {/* Next up */}
@@ -68,23 +74,10 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
             {next ? <NextUp row={next} onOpen={() => setOpen(next)} /> : <NoNext />}
           </motion.div>
 
-          {/* Today's sessions */}
-          <motion.section variants={fadeUp} className="card p-5">
-            <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[17px] font-semibold">{t("Today")}</h2>
-              <Link href="/calendar" className="text-[13px] text-muted hover:text-ink">
-                {t("Calendar →")}</Link>
-            </div>
-            {data.today.length ? (
-              <div className="space-y-2">
-                {data.today.map((r) => (
-                  <SessionRow key={r.s.id} row={r} onOpen={() => setOpen(r)} />
-                ))}
-              </div>
-            ) : (
-              <p className="text-[14px] text-muted">{t("Nothing planned today. A rest day counts too.")}</p>
-            )}
-          </motion.section>
+          {/* This week: a day strip, the chosen day's sessions below */}
+          <motion.div variants={fadeUp}>
+            <WeekCard rows={data.weekRows} onOpen={setOpen} />
+          </motion.div>
 
           {/* Goals */}
           <motion.section variants={fadeUp}>
@@ -94,9 +87,10 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
                 {t("All goals →")}</Link>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
-              {data.goals.map(({ goal, total, done }) => {
+              {data.goals.map(({ goal, total, done, missed, timeFrac, next: gNext }) => {
                 const left = Math.max(0, daysBetween(today, goal.deadline));
                 const pct = total ? done / total : 0;
+                const behind = timeFrac - pct > 0.15;
                 return (
                   <Link key={goal.id} href={`/goals/${goal.id}`} className="card group relative overflow-hidden p-5 transition hover:border-line-strong">
                     <div
@@ -121,6 +115,21 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
                       </div>
                       <span className="tabular text-[13px] font-medium text-ink">{Math.round(pct * 100)}%</span>
                     </div>
+                    <div className="mt-3 flex items-center justify-between gap-2 border-t border-line pt-3 text-[12px]">
+                      <span className="min-w-0 truncate text-muted">
+                        {gNext ? (
+                          <>
+                            <Clock className="mr-1 inline size-3.5 -translate-y-px" />
+                            {gNext.date === today ? t("Today") : gNext.date === addDays(today, 1) ? t("Tomorrow") : formatShort(gNext.date, locale)} {gNext.start} · {gNext.title}
+                          </>
+                        ) : (
+                          t("No lessons ahead")
+                        )}
+                      </span>
+                      <span className={cn("shrink-0 font-medium", missed || behind ? "text-amber" : "text-green")}>
+                        {missed ? t("{n} to catch up", { n: missed }) : behind ? t("Behind pace") : t("On track")}
+                      </span>
+                    </div>
                   </Link>
                 );
               })}
@@ -139,7 +148,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
             <HabitsCard habits={data.habits} />
           </motion.div>
           <motion.div variants={fadeUp}>
-            <QuickAsk />
+            <QuickAsk ideas={data.asks} />
           </motion.div>
         </div>
       </div>
@@ -355,10 +364,10 @@ function HabitsCard({ habits }: { habits: Data["habits"] }) {
   );
 }
 
-function QuickAsk() {
+function QuickAsk({ ideas: raw }: { ideas: AskIdea[] }) {
   const t = useT();
   const [text, setText] = React.useState("");
-  const ideas = ["Move tonight's session to tomorrow", "What should I focus on this week?", "Give me a 10-minute warm-up"];
+  const ideas = raw.map((i) => t(i.text, i.hobby ? { hobby: t(i.hobby) } : undefined));
   return (
     <div className="card p-5">
       <div className="mb-3 flex items-center gap-2">
@@ -385,11 +394,124 @@ function QuickAsk() {
       </form>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {ideas.map((i) => (
-          <button key={i} onClick={() => openAssistant(t(i))} className="rounded-full border border-line px-3 py-1.5 text-[12px] text-body transition hover:border-line-strong hover:text-ink">
-            {t(i)}
+          <button key={i} onClick={() => openAssistant(i)} className="rounded-full border border-line px-3 py-1.5 text-[12px] text-body transition hover:border-line-strong hover:text-ink">
+            {i}
           </button>
         ))}
       </div>
     </div>
+  );
+}
+
+function formatShort(date: string, locale?: string) {
+  return parseIso(date).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
+}
+
+const NOTE_STYLE: Record<CoachNote["kind"], { icon: LucideIcon; tone: string }> = {
+  streak: { icon: Flame, tone: "bg-accent-wash text-accent-deep" },
+  missed: { icon: CalendarX2, tone: "bg-amber-bg text-amber" },
+  pace: { icon: TrendingDown, tone: "bg-amber-bg text-amber" },
+  ahead: { icon: TrendingUp, tone: "bg-green-bg text-green" },
+  calendar: { icon: CalendarPlus, tone: "bg-wash text-ink" },
+  rhythm: { icon: Repeat, tone: "bg-wash text-ink" },
+};
+
+/** The coach's notes: up to three things that matter right now, each with the one tap that handles it. */
+function CoachNotes({ notes }: { notes: CoachNote[] }) {
+  const t = useT();
+  const locale = useLocale();
+  const router = useRouter();
+  return (
+    <div className="-mx-4 flex snap-x snap-mandatory gap-2.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:-mx-6 sm:px-6 md:mx-0 md:grid md:grid-cols-3 md:overflow-visible md:px-0 md:pb-0">
+      {notes.map((n, i) => {
+        const st = NOTE_STYLE[n.kind];
+        const vars: Record<string, string | number> = { ...n.vars };
+        if (n.hobbyVar && typeof vars[n.hobbyVar] === "string") vars[n.hobbyVar] = t(String(vars[n.hobbyVar]));
+        if (n.weekday !== undefined) vars.day = new Date(2024, 0, 1 + n.weekday).toLocaleDateString(locale, { weekday: "long" });
+        const act = n.action;
+        return (
+          <motion.div
+            key={n.id}
+            initial={{ opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 + i * 0.06 }}
+            className={cn("flex min-w-[86%] snap-start items-center gap-3 rounded-2xl border border-line bg-surface p-3 md:min-w-0", notes.length === 1 && "min-w-full")}
+          >
+            <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", st.tone)}>
+              <st.icon className="size-[18px]" />
+            </span>
+            <span className="min-w-0 flex-1 text-[13px] leading-snug text-body">{t(n.text, vars)}</span>
+            {act && (
+              <button
+                onClick={() => (act.href ? router.push(act.href) : act.ask ? openAssistant(t(act.ask, vars)) : undefined)}
+                className="shrink-0 rounded-full bg-ink px-3 py-1.5 text-[12px] font-medium text-on-ink transition hover:opacity-85"
+              >
+                {t(act.label)}
+              </button>
+            )}
+          </motion.div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Mon–Sun with a dot per session (filled = done, ring = planned, faded = missed); tap a day to see it. */
+function WeekCard({ rows, onOpen }: { rows: SessionWithGoal[]; onOpen: (r: SessionWithGoal) => void }) {
+  const t = useT();
+  const locale = useLocale();
+  const today = isoDate();
+  const monday = weekStart(today);
+  const [day, setDay] = React.useState(today);
+  const list = rows.filter((r) => r.s.date === day);
+  const done = rows.filter((r) => r.s.status === "done").length;
+  return (
+    <section className="card p-4 sm:p-5">
+      <div className="mb-3 flex items-center justify-between">
+        <h2 className="text-[17px] font-semibold">{t("This week")}</h2>
+        <span className="flex items-center gap-3 text-[13px] text-muted">
+          <span className="tabular">{t("{done} of {total} done", { done, total: rows.length })}</span>
+          <Link href="/calendar" className="hover:text-ink">
+            {t("Calendar →")}
+          </Link>
+        </span>
+      </div>
+      <div className="grid grid-cols-7 gap-1.5">
+        {Array.from({ length: 7 }, (_, i) => {
+          const d = addDays(monday, i);
+          const dayRows = rows.filter((r) => r.s.date === d);
+          const sel = d === day;
+          return (
+            <button
+              key={d}
+              onClick={() => setDay(d)}
+              className={cn(
+                "flex flex-col items-center gap-1.5 rounded-2xl py-2 transition",
+                sel ? "bg-ink text-on-ink" : d === today ? "bg-accent-wash text-ink" : "text-muted hover:bg-wash",
+              )}
+            >
+              <span className="text-[11px] uppercase tracking-wide opacity-70">{parseIso(d).toLocaleDateString(locale, { weekday: "short" }).replace(".", "")}</span>
+              <span className="text-[16px] font-semibold tabular">{parseIso(d).getDate()}</span>
+              <span className="flex h-2 items-center gap-0.5">
+                {dayRows.slice(0, 3).map((r) => (
+                  <span
+                    key={r.s.id}
+                    className={cn("size-1.5 rounded-full", r.s.status === "planned" && d < today && "opacity-30")}
+                    style={r.s.status === "done" ? { background: r.g.color } : { boxShadow: `inset 0 0 0 1.5px ${r.g.color}` }}
+                  />
+                ))}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+      <div className="mt-3 space-y-2">
+        {list.length ? (
+          list.map((r) => <SessionRow key={r.s.id} row={r} onOpen={() => onOpen(r)} />)
+        ) : (
+          <p className="px-1 py-2 text-[14px] text-muted">{day === today ? t("Nothing planned today. A rest day counts too.") : t("Nothing planned that day.")}</p>
+        )}
+      </div>
+    </section>
   );
 }

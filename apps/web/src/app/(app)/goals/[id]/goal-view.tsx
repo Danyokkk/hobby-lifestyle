@@ -12,6 +12,7 @@ import { PageHeader } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Segmented } from "@/components/ui/primitives";
 import { SessionSheet, formatDay } from "@/components/app/session-sheet";
+import { GoalDashboard } from "./goal-dashboard";
 import { bigCelebration } from "@/lib/celebrate";
 import { cn, daysBetween, isoDate } from "@/lib/utils";
 import { useSynced } from "@/lib/hooks";
@@ -40,8 +41,6 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
   }, [fresh, goal.id, router]);
 
   const today = isoDate();
-  const done = sessions.filter((s) => s.status === "done").length;
-  const pct = sessions.length ? done / sessions.length : 0;
   const g = { hobby: goal.hobby, emoji: goal.emoji, color: goal.color, status: goal.status };
   const currentWeek = Math.max(1, Math.min(goal.weeks, Math.floor(daysBetween(goal.startDate, today) / 7) + 1));
 
@@ -54,7 +53,7 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
         actions={
           <>
             <Button variant="outline" onClick={() => router.push(`/calendar?view=month&date=${today}`)}>
-              <CalendarDays /> {t("Calendar")}</Button>
+              <CalendarDays /> <span className="max-sm:sr-only">{t("Calendar")}</span></Button>
             {confirm ? (
               <>
                 <Button variant="danger" onClick={async () => { await deleteGoalAction(goal.id); toast(t("Goal deleted")); router.push("/goals"); }}>
@@ -64,29 +63,18 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
             ) : (
               <>
                 <Button variant="ghost" onClick={async () => { await archiveGoalAction(goal.id); toast(t("Goal archived")); router.push("/goals"); }}>
-                  <Archive /> {t("Archive")}</Button>
+                  <Archive /> <span className="max-sm:sr-only">{t("Archive")}</span></Button>
                 <Button variant="ghost" onClick={() => setConfirm(true)}>
-                  <Trash2 /> {t("Delete")}</Button>
+                  <Trash2 /> <span className="max-sm:sr-only">{t("Delete")}</span></Button>
               </>
             )}
           </>
         }
       />
 
-      <div className="mb-6 grid gap-4 sm:grid-cols-4">
-        {[
-          ["Progress", `${Math.round(pct * 100)}%`],
-          ["Sessions done", `${done} / ${sessions.length}`],
-          ["Week", `${currentWeek} of ${goal.weeks}`],
-          ["Deadline", formatDay(goal.deadline, locale).split(",").slice(-1)[0]?.trim() ?? goal.deadline],
-        ].map(([k, v], i) => (
-          <motion.div key={k} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="card p-4">
-            <div className="text-[12px] text-faint">{k}</div>
-            <div className="mt-1 text-[22px] font-semibold tracking-[-0.02em] text-ink tabular">{v}</div>
-          </motion.div>
-        ))}
-      </div>
+      <GoalDashboard detail={detail} onOpen={setOpen} />
 
+      <h2 className="mb-3 text-[18px] font-semibold tracking-[-0.02em] text-ink">{t("The whole plan")}</h2>
       <Segmented
         className="mb-6"
         value={tab}

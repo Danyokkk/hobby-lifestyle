@@ -13,13 +13,16 @@ export type InputItem =
   | { type: "function_call"; call_id: string; name: string; arguments: string }
   | { type: "function_call_output"; call_id: string; output: string };
 
-export type ToolDef = {
-  type: "function";
-  name: string;
-  description: string;
-  parameters: Record<string, unknown>;
-  strict?: boolean;
-};
+export type ToolDef =
+  | {
+      type: "function";
+      name: string;
+      description: string;
+      parameters: Record<string, unknown>;
+      strict?: boolean;
+    }
+  /** OpenAI's hosted web search: the model looks things up and cites real pages. */
+  | { type: "web_search" };
 
 export type FunctionCall = { call_id: string; name: string; arguments: string };
 

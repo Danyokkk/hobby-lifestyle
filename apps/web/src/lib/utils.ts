@@ -70,3 +70,9 @@ export const PASSKEY_EMAIL_DOMAIN = "passkey.hobby.local";
 export function shownEmail(email: string): string {
   return email.endsWith(`@${PASSKEY_EMAIL_DOMAIN}`) ? "" : email;
 }
+
+/** The 11-character id of a YouTube video link, or null. */
+export function youtubeId(url: string): string | null {
+  const m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);
+  return m ? m[1]! : null;
+}

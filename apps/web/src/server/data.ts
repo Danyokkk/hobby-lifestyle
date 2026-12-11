@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, lte, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lt, lte, or, sql } from "drizzle-orm";
 import { XP, hobbyStyle, levelFor } from "@hobby/config";
 import {
   db,
@@ -15,7 +15,7 @@ import {
   xpEvent,
   type FreeSlot,
 } from "@hobby/db";
-import { addDays, isoDate, weekStart } from "@/lib/utils";
+import { addDays, daysBetween, isoDate, parseIso, weekStart } from "@/lib/utils";
 import type { GoalInput, PlanDraft, ScheduledSession } from "./planner";
 import { schedule, steps, weeksBetween } from "./planner";
 import { queueCalendarSync } from "./google/queue";
@@ -169,6 +169,8 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
       .where(eq(profile.userId, userId));
   });
   queueCalendarSync(userId);
+  // The coach's library of free courses and tutorials fills in the background (the plan is already saved).
+  void import("./coach/library").then((m) => m.ensureLibrary(goalId)).catch(() => {});
   return { goalId, sessions: scheduled.length, weeks };
 }
 
@@ -365,11 +367,27 @@ export async function moveSkill(userId: string, skillId: string, stage: "todo" |
 
 /* ------------------------------------------------------------------ Dashboard and stats */
 
+/** One short, data-driven nudge on Today, with the action that resolves it. Texts are English keys for t(). */
+export type CoachNote = {
+  id: string;
+  kind: "streak" | "missed" | "pace" | "ahead" | "calendar" | "rhythm";
+  text: string;
+  vars: Record<string, string | number>;
+  /** Translate this var (a hobby name) in the client. */
+  hobbyVar?: string;
+  /** 0 = Monday … 6 = Sunday: the client names it in the app's language as {day}. */
+  weekday?: number;
+  action?: { label: string; href?: string; ask?: string };
+};
+
+/** A suggested question for the assistant: an English key for t(), with a hobby name to translate. */
+export type AskIdea = { text: string; hobby?: string };
+
 export async function dashboard(userId: string) {
   const today = isoDate();
   const weekFrom = weekStart(today);
   // One round of parallel queries: the database is a network hop away.
-  const [[p], goals, counts, upcoming, thisWeek, habits, days] = await Promise.all([
+  const [[p], goals, counts, upcoming, thisWeek, habits, days, missedRows, doneDates, calendar] = await Promise.all([
     db().select().from(profile).where(eq(profile.userId, userId)),
     goalsOf(userId),
     db()
@@ -385,23 +403,91 @@ export async function dashboard(userId: string) {
     sessionsBetween(userId, weekFrom, addDays(weekFrom, 6)),
     habitsWithLogs(userId, 42),
     activeDays(userId),
+    db()
+      .select({ goalId: practice.goalId, n: sql<number>`count(*)::int` })
+      .from(practice)
+      .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), gte(practice.date, addDays(today, -14)), lt(practice.date, today)))
+      .groupBy(practice.goalId),
+    db()
+      .select({ date: practice.date })
+      .from(practice)
+      .where(and(eq(practice.userId, userId), eq(practice.status, "done"), gte(practice.date, addDays(today, -90)))),
+    import("./google/sync").then((m) => m.hasCalendarAccess(userId)).catch(() => false),
   ]);
   const todays = upcoming.filter((r) => r.s.date === today);
   const next = upcoming.find((r) => r.s.status === "planned" && (r.s.date > today || r.s.date === today));
   const byGoal = new Map(counts.map((c) => [c.goalId, c]));
-  const goalProgress = goals.map((g) => ({ goal: g, total: byGoal.get(g.id)?.total ?? 0, done: byGoal.get(g.id)?.done ?? 0 }));
+  const missedBy = new Map(missedRows.map((m) => [m.goalId, m.n]));
+  const goalProgress = goals.map((g) => {
+    const total = byGoal.get(g.id)?.total ?? 0;
+    const done = byGoal.get(g.id)?.done ?? 0;
+    const timeFrac = Math.max(0, Math.min(1, daysBetween(g.startDate, today) / Math.max(1, g.weeks * 7)));
+    return {
+      goal: g,
+      total,
+      done,
+      missed: missedBy.get(g.id) ?? 0,
+      /** Share of the plan's time already gone, to compare with the share done. */
+      timeFrac,
+      next: upcoming.find((r) => r.s.goalId === g.id && r.s.status === "planned" && r.s.date >= today)?.s ?? null,
+    };
+  });
+  const streak = streakFrom(days);
+
+  // The coach's notes: what matters most right now, most urgent first.
+  const notes: CoachNote[] = [];
+  const laterToday = todays.find((r) => r.s.status === "planned");
+  if (streak.current > 0 && !streak.today) {
+    notes.push(
+      laterToday
+        ? { id: "streak", kind: "streak", text: "{title} today keeps your {n}-day streak alive", vars: { title: laterToday.s.title, n: streak.current }, action: { label: "Start", href: `/lesson/${laterToday.s.id}` } }
+        : { id: "streak", kind: "streak", text: "Your {n}-day streak needs one practice today", vars: { n: streak.current }, action: { label: "10-minute plan", ask: "Give me a 10-minute practice I can do today" } },
+    );
+  }
+  const worst = [...goalProgress].sort((a, b) => b.missed - a.missed)[0];
+  if (worst && worst.missed > 0) {
+    notes.push({ id: `missed-${worst.goal.id}`, kind: "missed", text: "{n} missed {hobby} sessions in the last two weeks", vars: { n: worst.missed, hobby: worst.goal.hobby }, hobbyVar: "hobby", action: { label: "Catch up", ask: "Fit my missed {hobby} sessions into the next few days" } });
+  }
+  for (const gp of goalProgress) {
+    if (!gp.total || gp.timeFrac < 0.1) continue;
+    const doneFrac = gp.done / gp.total;
+    if (gp.timeFrac - doneFrac > 0.15)
+      notes.push({ id: `pace-${gp.goal.id}`, kind: "pace", text: "{hobby} is behind pace: {done}% done, {time}% of the time gone", vars: { hobby: gp.goal.hobby, done: Math.round(doneFrac * 100), time: Math.round(gp.timeFrac * 100) }, hobbyVar: "hobby", action: { label: "Open plan", href: `/goals/${gp.goal.id}` } });
+  }
+  if (!calendar && goals.length)
+    notes.push({ id: "calendar", kind: "calendar", text: "Connect Google Calendar so lessons fit around your timetable", vars: {}, action: { label: "Connect", href: "/connections" } });
+  const ahead = goalProgress.find((gp) => gp.total && gp.done / gp.total >= gp.timeFrac && gp.done > 0 && gp.missed === 0);
+  if (ahead) notes.push({ id: `ahead-${ahead.goal.id}`, kind: "ahead", text: "{hobby} is on track: {done} of {total} sessions done", vars: { hobby: ahead.goal.hobby, done: ahead.done, total: ahead.total }, hobbyVar: "hobby" });
+  if (doneDates.length >= 4) {
+    const count = [0, 0, 0, 0, 0, 0, 0];
+    for (const d of doneDates) count[(parseIso(d.date).getDay() + 6) % 7]!++;
+    const best = count.indexOf(Math.max(...count));
+    notes.push({ id: "rhythm", kind: "rhythm", text: "You practise most on {day}", vars: {}, weekday: best });
+  }
+
+  const asks: AskIdea[] = [
+    worst && worst.missed > 0 ? { text: "Fit my missed {hobby} sessions into the next few days", hobby: worst.goal.hobby } : null,
+    { text: laterToday ? "Make today's session shorter, I'm tired" : "Move tonight's session to tomorrow" },
+    { text: "What should I focus on this week?" },
+    { text: "Give me a 10-minute warm-up" },
+  ].filter((x): x is AskIdea => x !== null).slice(0, 3);
+
   return {
     profile: p!,
     level: levelFor(p?.xp ?? 0),
-    streak: streakFrom(days),
+    streak,
     goals: goalProgress,
     today: todays,
     next: next ?? null,
+    weekRows: thisWeek,
     week: {
       planned: thisWeek.length,
       done: thisWeek.filter((r) => r.s.status === "done").length,
       minutes: thisWeek.filter((r) => r.s.status === "done").reduce((a, r) => a + r.s.minutes, 0),
     },
+    notes: notes.slice(0, 3),
+    asks,
+    calendar,
     habits,
   };
 }

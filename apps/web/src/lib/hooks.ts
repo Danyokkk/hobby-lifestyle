@@ -58,3 +58,18 @@ export function useStoredFlag(key: string, on: string): [boolean, (v: boolean) =
   );
   return [value, set];
 }
+
+/** The current time, refreshed every `ms` (for live countdowns). 0 on the server. */
+export function useNow(ms = 30_000): number {
+  const [now, setNow] = React.useState(0);
+  React.useEffect(() => {
+    const tick = () => setNow(Date.now());
+    const first = setTimeout(tick, 0);
+    const id = setInterval(tick, ms);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
+  }, [ms]);
+  return now;
+}
