@@ -25,7 +25,7 @@ test("demo account: Today, live tutorial, habit, calendar, lesson", async ({ pag
   await page.keyboard.press("Escape");
 
   // The demo always has a lesson today.
-  await expect(page.locator('[data-tour="next-up"]')).toContainText("Start lesson");
+  await expect(page.locator('[data-tour="next-up"]')).toContainText(/Start today's session \(\d+ min\)/);
 
   // Ticking a habit flips it at once.
   const habit = page.locator('[data-tour="habits"] button[aria-pressed]').first();

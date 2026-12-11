@@ -5,7 +5,8 @@ import { checkGoal } from "@/server/planner/check";
 import { reasonText } from "@/lib/goal-check";
 import { translate } from "@/lib/i18n";
 import { saveDraftAsGoal } from "@/server/data";
-import { isoDate } from "@/lib/utils";
+import { userClock } from "@/server/clock";
+import { track } from "@/server/analytics";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -22,6 +23,9 @@ const body = z.object({
     .max(30)
     .default([]),
   useAi: z.boolean().default(true),
+  /** For anonymous analytics only: how many onboarding steps were skipped, and whether it is the first plan. */
+  skipped: z.number().int().min(0).max(4).default(0),
+  first: z.boolean().default(false),
 });
 
 /**
@@ -33,7 +37,8 @@ export async function POST(req: Request) {
   if (!u) return Response.json({ error: "Sign in first." }, { status: 401 });
   const parsed = body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ error: "Some answers are missing." }, { status: 400 });
-  const input: GoalInput = { ...parsed.data, startDate: isoDate() };
+  const { skipped, first, useAi, ...answers } = parsed.data;
+  const input: GoalInput = { ...answers, startDate: (await userClock(u.id)).date };
   if (input.deadline <= input.startDate!) return Response.json({ error: "Pick a deadline after today." }, { status: 400 });
   // Never build a plan for random letters or something that is not a hobby (the wizard asked first; cached).
   const lang = await currentProfile(u.id).then((p) => p.lang).catch(() => "en");
@@ -50,7 +55,7 @@ export async function POST(req: Request) {
       try {
         let draft;
         let source: "ai" | "builtin" = "ai";
-        if (parsed.data.useAi) {
+        if (useAi) {
           const gen = aiDraft(input, weeks, req.signal);
           for (;;) {
             const next = await gen.next();
@@ -69,6 +74,8 @@ export async function POST(req: Request) {
         // The person left before the plan was ready: keep nothing.
         if (req.signal.aborted) return;
         const saved = await saveDraftAsGoal(u.id, input, draft, source);
+        track("onboarding_completed", { first, skipped, source, minutes: input.minutes, per_week: input.perWeek, free_blocks: input.freeSlots.length, ms: Date.now() - started });
+        track("session_planned", { count: saved.sessions, via: "plan" });
         send({ type: "saved", ...saved, source, ms: Date.now() - started });
       } catch (err) {
         send({ type: "error", message: err instanceof Error ? err.message : "Could not build the plan." });

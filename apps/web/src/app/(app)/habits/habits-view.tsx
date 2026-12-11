@@ -12,11 +12,12 @@ import { Button } from "@/components/ui/button";
 import { Empty, Input } from "@/components/ui/primitives";
 import { CheckBurst, FlameIcon } from "@/components/ui/animated-icon";
 import { burst, originOf, rewardToast } from "@/lib/celebrate";
-import { addDays, cn, DAY_NAMES, isoDate, weekStart } from "@/lib/utils";
+import { addDays, cn, DAY_NAMES, weekStart } from "@/lib/utils";
 import { streakOf } from "./streak";
 import { useSynced } from "@/lib/hooks";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
 import { HABIT_ICONS, type IconKey } from "@/lib/icons";
+import { useToday } from "@/lib/today-client";
 
 
 /** Names for the habit icons (screen readers and tooltips). */
@@ -29,7 +30,7 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
   const [emoji, setEmoji] = React.useState<IconKey>("check");
   const [perWeek, setPerWeek] = React.useState(7);
   const [adding, setAdding] = React.useState(false);
-  const today = isoDate();
+  const today = useToday();
   const monday = weekStart(today);
 
   return (

@@ -6,9 +6,10 @@ import { CalendarClock, CornerDownLeft, Plus, Timer } from "lucide-react";
 import { toast } from "sonner";
 import { quickAddSessionAction } from "@/app/actions";
 import { useLocale, useT } from "@/lib/i18n-client";
-import { addDays, cn, isoDate, parseIso } from "@/lib/utils";
+import { addDays, cn, parseIso } from "@/lib/utils";
 import { parseQuickAdd, type QuickToken } from "@/lib/quick-add";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
+import { useToday } from "@/lib/today-client";
 
 const TONE: Record<QuickToken["kind"], string> = {
   date: "bg-blue-500/15 text-transparent",
@@ -39,7 +40,7 @@ export function QuickAdd({
   const input = React.useRef<HTMLInputElement>(null);
   const mirror = React.useRef<HTMLDivElement>(null);
 
-  const today = isoDate();
+  const today = useToday();
   const parsed = parseQuickAdd(text, { today, goals: goals.map((g) => ({ id: g.id, hobby: g.hobby, label: t(g.hobby) })) });
   const goal = goals.find((g) => g.id === (parsed.goalId ?? pick)) ?? goals[0];
   const start = parsed.start ?? "18:30";

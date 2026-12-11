@@ -4,7 +4,11 @@ import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import Link from "next/link";
+import { QuickAdd } from "@/components/app/quick-add";
+import { TenMinutes } from "@/components/app/ten-minutes";
+import { insideFreeTime, nextFreeSlot, overlapsAny, type FreeWindow, type Taken } from "@/lib/slots";
 import type { SessionWithGoal } from "@/server/data";
 import { rescheduleSessionAction } from "@/app/actions";
 import { PageHeader } from "@/components/shell/shell";
@@ -14,17 +18,35 @@ import { SessionSheet, formatDay } from "@/components/app/session-sheet";
 import { addDays, cn, DAY_NAMES, isoDate, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import { useOpenRow, useSynced } from "@/lib/hooks";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
+import { useToday } from "@/lib/today-client";
 
 type View = "day" | "week" | "month" | "agenda";
 const HOUR_PX = 56;
 const START_H = 6;
 const END_H = 23;
 
-export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; date: string; view: View }) {
+type GoalLite = { id: string; hobby: string; emoji: string };
+
+export function CalendarView({
+  rows,
+  date,
+  view,
+  free = [],
+  minutes = 30,
+  goals = [],
+}: {
+  rows: SessionWithGoal[];
+  date: string;
+  view: View;
+  free?: FreeWindow[];
+  minutes?: number;
+  goals?: GoalLite[];
+}) {
   const t = useT();
   const locale = useLocale();
   const router = useRouter();
   const pathname = usePathname();
+  const today = useToday();
   const [local, setLocal] = useSynced(rows);
   const [open, setOpen] = useOpenRow<SessionWithGoal>(local);
 
@@ -51,17 +73,38 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
             return `${a.toLocaleDateString(locale, { day: "numeric", month: "short" })} – ${b.toLocaleDateString(locale, { day: "numeric", month: "short", year: "numeric" })}`;
           })();
 
-  const move = async (id: string, newDate: string, start: string) => {
+  // Moving a session: never on top of another one (offer the next free slot instead), always with an Undo.
+  const move = async (id: string, newDate: string, start: string, opts: { undo?: boolean } = {}) => {
+    const row = local.find((r) => r.s.id === id);
+    if (!row) return;
+    const others = local.filter((r) => r.s.id !== id && r.s.status !== "skipped").map((r) => ({ date: r.s.date, start: r.s.start, minutes: r.s.minutes, title: r.s.title }));
+    const clash = overlapsAny(newDate, start, row.s.minutes, others) as (Taken & { title?: string }) | null;
+    if (clash && !opts.undo) {
+      const slot = nextFreeSlot({ from: newDate, nowMinutes: newDate === today ? nowMinutes() : -60, minutes: row.s.minutes, free, taken: others, preferStart: start, days: 7, notice: 0 });
+      toast.error(t("That overlaps {title} at {time}.", { title: clash.title ?? "", time: clash.start }), {
+        description: slot ? t("Next free slot: {when}", { when: `${formatDay(slot.date, locale)}, ${slot.start}` }) : undefined,
+        action: slot ? { label: t("Use it"), onClick: () => void move(id, slot.date, slot.start) } : undefined,
+      });
+      return;
+    }
+    const before = { date: row.s.date, start: row.s.start };
     setLocal((rs) => rs.map((r) => (r.s.id === id ? { ...r, s: { ...r.s, date: newDate, start } } : r)));
     try {
       await rescheduleSessionAction(id, { date: newDate, start });
-      toast(t("Moved to {when}", { when: `${formatDay(newDate, locale)}, ${start}` }), { description: t("Google Calendar follows in a moment.") });
+      if (!opts.undo) {
+        const outside = free.length > 0 && !insideFreeTime(newDate, start, row.s.minutes, free);
+        toast(t("Moved to {when}", { when: `${formatDay(newDate, locale)}, ${start}` }), {
+          description: outside ? t("That is outside your usual free time. Fine if it works for you.") : t("Google Calendar follows in a moment."),
+          action: { label: t("Undo"), onClick: () => void move(id, before.date, before.start, { undo: true }) },
+        });
+      }
       router.refresh();
     } catch {
       toast.error(t("Could not move it."));
       setLocal(rows);
     }
   };
+  const todayRow = local.find((r) => r.s.date === today && r.s.status === "planned");
 
   return (
     <div>
@@ -83,11 +126,11 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
               ]}
             />
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1" data-ai-id="planner-nav">
               <Button variant="outline" size="icon" onClick={() => shift(-1)} aria-label={t("Previous")}>
                 <ChevronLeft />
               </Button>
-              <Button variant="outline" onClick={() => nav(isoDate())}>
+              <Button variant="outline" onClick={() => nav(today)}>
                 {t("Today")}</Button>
               <Button variant="outline" size="icon" onClick={() => shift(1)} aria-label={t("Next")}>
                 <ChevronRight />
@@ -96,6 +139,37 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
           </>
         }
       />
+
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
+        {goals.length > 0 && (
+          <div className="min-w-0 flex-1" data-ai-id="planner-quick-add">
+            <QuickAdd goals={goals} defaultMinutes={minutes} onAdded={(d) => nav(d)} />
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <TenMinutes sessionId={todayRow && todayRow.s.minutes > 10 ? todayRow.s.id : undefined} goalId={goals[0]?.id} variant="outline" />
+          <Button asChild variant="outline">
+            <a href="/api/calendar/ics" download data-ai-id="export-ics">
+              <Download /> {t("Export .ics")}
+            </a>
+          </Button>
+        </div>
+      </div>
+      {(view === "week" || view === "day") && (
+        <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
+          {free.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="free-block inline-block size-3 rounded-[4px]" aria-hidden /> {t("Your free time")}
+            </span>
+          )}
+          <span>{t("Drag a session to move it. Overlaps are caught for you.")}</span>
+          {!free.length && (
+            <Link href="/settings" className="text-ink underline underline-offset-4">
+              {t("Set your free time")}
+            </Link>
+          )}
+        </p>
+      )}
 
       <AnimatePresence mode="wait">
         <motion.div
@@ -106,16 +180,21 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.22 }}
         >
-          {view === "week" && <TimeGrid days={7} start={weekStart(date)} rows={local} onOpen={setOpen} onMove={move} />}
-          {view === "day" && <TimeGrid days={1} start={date} rows={local} onOpen={setOpen} onMove={move} />}
+          {view === "week" && <TimeGrid days={7} start={weekStart(date)} rows={local} free={free} onOpen={setOpen} onMove={move} />}
+          {view === "day" && <TimeGrid days={1} start={date} rows={local} free={free} onOpen={setOpen} onMove={move} />}
           {view === "month" && <Month date={date} rows={local} onOpen={setOpen} onDay={(d) => nav(d, "day")} />}
           {view === "agenda" && <Agenda from={date} rows={local} onOpen={setOpen} />}
         </motion.div>
       </AnimatePresence>
 
-      <SessionSheet row={open} open={!!open} onOpenChange={(v) => !v && setOpen(null)} />
+      <SessionSheet row={open} open={!!open} onOpenChange={(v) => !v && setOpen(null)} others={local} />
     </div>
   );
+}
+
+function nowMinutes() {
+  const d = new Date();
+  return d.getHours() * 60 + d.getMinutes();
 }
 
 function statusStyle(r: SessionWithGoal): React.CSSProperties {
@@ -129,17 +208,19 @@ function TimeGrid({
   days,
   start,
   rows,
+  free,
   onOpen,
   onMove,
 }: {
   days: number;
   start: string;
   rows: SessionWithGoal[];
+  free: FreeWindow[];
   onOpen: (r: SessionWithGoal) => void;
   onMove: (id: string, date: string, start: string) => void;
 }) {
   const t = useT();
-  const today = isoDate();
+  const today = useToday();
   const cols = Array.from({ length: days }, (_, i) => addDays(start, i));
   const gridRef = React.useRef<HTMLDivElement>(null);
   const [now, setNow] = React.useState<number | null>(null);
@@ -183,6 +264,21 @@ function TimeGrid({
               {Array.from({ length: END_H - START_H }, (_, i) => (
                 <div key={i} className="absolute inset-x-0 border-t border-line/70" style={{ top: i * HOUR_PX }} />
               ))}
+              {free
+                .filter((w) => w.day === (parseIso(d).getDay() + 6) % 7)
+                .map((w, wi) => {
+                  const a = Math.max(START_H * 60, timeToMinutes(w.start));
+                  const b = Math.min(END_H * 60, timeToMinutes(w.end));
+                  if (b <= a) return null;
+                  return (
+                    <div
+                      key={wi}
+                      aria-hidden
+                      className="free-block pointer-events-none absolute inset-x-0.5 rounded-lg"
+                      style={{ top: ((a - START_H * 60) / 60) * HOUR_PX, height: ((b - a) / 60) * HOUR_PX }}
+                    />
+                  );
+                })}
               {d === today && now !== null && now >= START_H * 60 && now <= END_H * 60 && (
                 <div className="absolute inset-x-0 z-10" style={{ top: ((now - START_H * 60) / 60) * HOUR_PX }}>
                   <div className="relative h-0.5 bg-accent">
@@ -263,7 +359,7 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
   const first = `${date.slice(0, 7)}-01`;
   const gridStart = weekStart(first);
   const month = date.slice(0, 7);
-  const today = isoDate();
+  const today = useToday();
   const cells = Array.from({ length: 42 }, (_, i) => addDays(gridStart, i));
   const monthRows = rows.filter((r) => r.s.date.startsWith(month));
   const done = monthRows.filter((r) => r.s.status === "done").length;
@@ -314,6 +410,7 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
 }
 
 function Agenda({ from, rows, onOpen }: { from: string; rows: SessionWithGoal[]; onOpen: (r: SessionWithGoal) => void }) {
+  const today = useToday();
   const locale = useLocale();
   const t = useT();
   const upcoming = rows.filter((r) => r.s.date >= from);
@@ -326,7 +423,7 @@ function Agenda({ from, rows, onOpen }: { from: string; rows: SessionWithGoal[];
         <motion.div key={d} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: gi * 0.03 }}>
           <div className="mb-2 flex items-baseline gap-3">
             <span className="text-[15px] font-semibold text-ink">{formatDay(d, locale)}</span>
-            {d === isoDate() && <span className="text-[12px] font-medium text-accent">{t("Today")}</span>}
+            {d === today && <span className="text-[12px] font-medium text-accent">{t("Today")}</span>}
           </div>
           <div className="space-y-2">
             {items.map((r) => (

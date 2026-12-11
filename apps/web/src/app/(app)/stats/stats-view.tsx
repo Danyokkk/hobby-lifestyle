@@ -7,7 +7,8 @@ import type { stats } from "@/server/data";
 import { PageHeader } from "@/components/shell/shell";
 import { Ring } from "@/components/ui/primitives";
 import { FlameIcon } from "@/components/ui/animated-icon";
-import { addDays, isoDate, minutesLabel, parseIso } from "@/lib/utils";
+import { addDays, minutesLabel, parseIso } from "@/lib/utils";
+import { useToday } from "@/lib/today-client";
 
 type S = Awaited<ReturnType<typeof stats>>;
 
@@ -36,7 +37,7 @@ export function StatsView({ s }: { s: S }) {
   const t = useT();
   const lang = useLang();
   const locale = useLocale();
-  const today = isoDate();
+  const today = useToday();
   const days = new Set(s.days);
   const cells = Array.from({ length: 20 * 7 }, (_, k) => addDays(today, -(20 * 7 - 1 - k)));
   const chart = s.weeks.map((w) => ({ label: parseIso(w.week).toLocaleDateString(locale, { day: "numeric", month: "short" }), minutes: w.minutes }));

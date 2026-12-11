@@ -16,11 +16,14 @@ import {
   type FreeSlot,
   googleLink,
 } from "@hobby/db";
-import { addDays, daysBetween, isoDate, parseIso, weekStart } from "@/lib/utils";
+import { addDays, daysBetween, isoDate, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import type { GoalInput, PlanDraft, ScheduledSession } from "./planner";
 import { schedule, steps, weeksBetween } from "./planner";
 import { queueCalendarSync } from "./google/queue";
 import { goalIcon, habitIcon } from "@/lib/icons";
+import { userClock } from "./clock";
+import { track } from "./analytics";
+import { rescheduleMissed } from "./reschedule";
 
 export type Goal = typeof goal.$inferSelect;
 export type Practice = typeof practice.$inferSelect;
@@ -44,8 +47,8 @@ export async function awardXp(userId: string, kind: string, points: number, labe
 }
 
 /** Days (ISO) with any practice done or habit ticked, newest first, for the last `days` days. */
-export async function activeDays(userId: string, days = 120): Promise<Set<string>> {
-  const from = addDays(isoDate(), -days);
+export async function activeDays(userId: string, days = 120, today = isoDate()): Promise<Set<string>> {
+  const from = addDays(today, -days);
   const [done, ticks] = await Promise.all([
     db()
       .select({ date: practice.date })
@@ -98,12 +101,13 @@ export async function goalDetail(userId: string, goalId: string) {
 }
 
 export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: PlanDraft, source: "ai" | "builtin") {
-  const start = input.startDate ?? isoDate();
+  const clock = await userClock(userId);
+  const start = input.startDate ?? clock.date;
   const weeks = weeksBetween(start, input.deadline);
   const style = hobbyStyle(input.hobby);
   const goalId = newId("goal");
   // Times other goals already use, so the new plan never lands on top of them.
-  const from = start < isoDate() ? isoDate() : start;
+  const from = start < clock.date ? clock.date : start;
   const [planned, [prof]] = await Promise.all([
     db()
       .select({ date: practice.date, start: practice.start, minutes: practice.minutes })
@@ -119,7 +123,7 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
       return [];
     });
   const busy = [...planned, ...google];
-  const scheduled: ScheduledSession[] = schedule(draft, input, start, busy);
+  const scheduled: ScheduledSession[] = schedule(draft, input, start, busy, clock.date);
   await db().transaction(async (tx) => {
     await tx.insert(goal).values({
       id: goalId,
@@ -235,6 +239,15 @@ export async function getSession(userId: string, id: string) {
   return row ?? null;
 }
 
+/** The goal's library of free tutorials (checked links only) and its length, for the lesson's Tutorials panel. */
+export async function goalLibrary(userId: string, goalId: string) {
+  const [g] = await db()
+    .select({ library: goal.library, weeks: goal.weeks })
+    .from(goal)
+    .where(and(eq(goal.id, goalId), eq(goal.userId, userId)));
+  return { library: (g?.library ?? []).filter((x) => x.url), weeks: g?.weeks ?? 1 };
+}
+
 export async function updateSession(
   userId: string,
   id: string,
@@ -268,6 +281,7 @@ export async function completeSession(
     .where(and(eq(practice.id, id), eq(practice.userId, userId), sql`${practice.status} <> 'done'`))
     .returning();
   if (!row) return null;
+  track("session_completed", { minutes: row.minutes, focus: Math.round((row.focusSeconds ?? 0) / 60), moved: Boolean(row.movedFrom) });
   const reward = await awardXp(userId, "session", sessionXp(row), row.title);
   // A milestone is reached when every session of its week is done (a skipped one does not hold it back).
   const weekLeft = await db()
@@ -300,7 +314,10 @@ export async function skipSession(userId: string, id: string) {
     .set({ status: "skipped" })
     .where(and(eq(practice.id, id), eq(practice.userId, userId), eq(practice.status, "planned")))
     .returning();
-  if (row) queueCalendarSync(userId);
+  if (row) {
+    queueCalendarSync(userId);
+    track("session_skipped", { moved: Boolean(row.movedFrom) });
+  }
   return row ?? null;
 }
 
@@ -330,7 +347,8 @@ export async function deleteSession(userId: string, id: string) {
 
 export async function addSession(
   userId: string,
-  input: { goalId: string; date: string; start: string; minutes: number; title: string; detail?: string },
+  input: { goalId: string; date: string; start: string; minutes: number; title: string; detail?: string; steps?: { title: string; minutes: number; tip?: string }[] },
+  via: "quick" | "coach" | "ten" | "manual" = "manual",
 ) {
   const [g] = await db().select().from(goal).where(and(eq(goal.id, input.goalId), eq(goal.userId, userId)));
   if (!g) return null;
@@ -347,17 +365,18 @@ export async function addSession(
       minutes: input.minutes,
       title: input.title,
       detail: input.detail ?? "",
-      steps: [{ title: input.title, minutes: input.minutes }],
+      steps: input.steps?.length ? input.steps : [{ title: input.title, minutes: input.minutes }],
     })
     .returning();
   queueCalendarSync(userId);
+  track("session_planned", { count: 1, via });
   return row ?? null;
 }
 
 /* ------------------------------------------------------------------ Habits */
 
-export async function habitsWithLogs(userId: string, days = 84) {
-  const from = addDays(isoDate(), -days);
+export async function habitsWithLogs(userId: string, days = 84, today = isoDate()) {
+  const from = addDays(today, -days);
   const [hs, logs] = await Promise.all([
     db()
       .select()
@@ -375,7 +394,8 @@ export async function habitsWithLogs(userId: string, days = 84) {
 
 export type HabitWithDays = Awaited<ReturnType<typeof habitsWithLogs>>[number];
 
-export async function toggleHabit(userId: string, habitId: string, date = isoDate()) {
+export async function toggleHabit(userId: string, habitId: string, day?: string) {
+  const date = day ?? (await userClock(userId)).date;
   const [h] = await db().select().from(habit).where(and(eq(habit.id, habitId), eq(habit.userId, userId)));
   if (!h) return null;
   const deleted = await db()
@@ -445,7 +465,10 @@ export type CoachNote = {
 export type AskIdea = { text: string; hobby?: string };
 
 export async function dashboard(userId: string) {
-  const today = isoDate();
+  // "Today" is the person's own day, and anything they missed has already found a new slot.
+  const clock = await userClock(userId);
+  const today = clock.date;
+  await rescheduleMissed(userId).catch((err: unknown) => console.warn("[reschedule]", err instanceof Error ? err.message : err));
   const weekFrom = weekStart(today);
   // One round of parallel queries: the database is a network hop away.
   const [[p], goals, counts, upcoming, thisWeek, habits, days, missedRows, doneDates, calendar] = await Promise.all([
@@ -462,8 +485,8 @@ export async function dashboard(userId: string) {
       .groupBy(practice.goalId),
     sessionsBetween(userId, addDays(today, -1), addDays(today, 14)),
     sessionsBetween(userId, weekFrom, addDays(weekFrom, 6)),
-    habitsWithLogs(userId, 42),
-    activeDays(userId),
+    habitsWithLogs(userId, 42, today),
+    activeDays(userId, 120, today),
     db()
       .select({ goalId: practice.goalId, n: sql<number>`count(*)::int` })
       .from(practice)
@@ -493,7 +516,10 @@ export async function dashboard(userId: string) {
       next: upcoming.find((r) => r.s.goalId === g.id && r.s.status === "planned" && r.s.date >= today)?.s ?? null,
     };
   });
-  const streak = streakFrom(days);
+  const streak = streakFrom(days, today);
+  // Sessions that moved themselves to a new slot in the last day and a half: Today says where they went.
+  const moved = upcoming.filter((r) => r.s.status === "planned" && r.s.movedFrom && r.s.movedAt && Date.now() - r.s.movedAt.getTime() < 36 * 3600_000);
+  const upNext = upcoming.filter((r) => r.s.status === "planned" && (r.s.date > today || (r.s.date === today && timeToMinutes(r.s.start) >= clock.minutes - r.s.minutes)));
 
   // The coach's notes: what matters most right now, most urgent first.
   const notes: CoachNote[] = [];
@@ -534,6 +560,10 @@ export async function dashboard(userId: string) {
   ].filter((x): x is AskIdea => x !== null).slice(0, 3);
 
   return {
+    date: today,
+    nowMinutes: clock.minutes,
+    moved,
+    upNext: upNext.slice(0, 5),
     profile: p!,
     level: levelFor(p?.xp ?? 0),
     streak,
@@ -554,7 +584,7 @@ export async function dashboard(userId: string) {
 }
 
 export async function stats(userId: string) {
-  const today = isoDate();
+  const today = (await userClock(userId)).date;
   const from = addDays(weekStart(today), -7 * 11);
   const [rows, daysSet, [p], recentXp] = await Promise.all([
     db()
@@ -562,7 +592,7 @@ export async function stats(userId: string) {
       .from(practice)
       .innerJoin(goal, eq(goal.id, practice.goalId))
       .where(and(eq(practice.userId, userId), gte(practice.date, addDays(today, -140)))),
-    activeDays(userId, 140),
+    activeDays(userId, 140, today),
     db().select({ xp: profile.xp }).from(profile).where(eq(profile.userId, userId)),
     db().select().from(xpEvent).where(eq(xpEvent.userId, userId)).orderBy(desc(xpEvent.at)).limit(12),
   ]);
@@ -588,7 +618,7 @@ export async function stats(userId: string) {
     sessionsDone: done.length,
     byHobby: [...byHobby.values()].sort((a, b) => b.minutes - a.minutes),
     days: [...daysSet],
-    streak: streakFrom(daysSet),
+    streak: streakFrom(daysSet, today),
     level: levelFor(p?.xp ?? 0),
     xp: p?.xp ?? 0,
     recentXp,

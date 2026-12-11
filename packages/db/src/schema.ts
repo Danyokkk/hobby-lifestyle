@@ -214,6 +214,9 @@ export const practice = hl.table(
     gcalEventId: text("gcal_event_id"),
     /** When the "starts soon" push reminder went out. */
     remindedAt: timestamp("reminded_at", { withTimezone: true }),
+    /** The day a missed session was first planned for, before it moved itself to the next free slot. */
+    movedFrom: date("moved_from"),
+    movedAt: timestamp("moved_at", { withTimezone: true }),
     createdAt: created(),
     updatedAt: updated(),
   },
@@ -589,3 +592,17 @@ export const oauthClientAssertion = hl.table(
   },
 );
 
+/**
+ * Product analytics: anonymous counts only, to see whether people get from a hobby to a planned and practised
+ * session. No user id, no names, no text; props hold small numbers and fixed labels.
+ */
+export const event = hl.table(
+  "event",
+  {
+    id: id(),
+    name: text("name").notNull(),
+    props: jsonb("props").$type<Record<string, string | number | boolean>>().notNull().default({}),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("event_name_at_idx").on(t.name, t.at)],
+);

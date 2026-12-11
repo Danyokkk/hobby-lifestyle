@@ -320,6 +320,9 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
           <MenuItem
             onSelect={async () => {
               await signOut();
+              // Forget the pages kept for offline use (Today, lessons) and any unsent offline lessons.
+              navigator.serviceWorker?.controller?.postMessage({ type: "clear-pages" });
+              localStorage.removeItem("hl.pending");
               router.push("/");
               router.refresh();
             }}

@@ -166,7 +166,52 @@ const quickAdd = z.object({
 export async function quickAddSessionAction(input: z.infer<typeof quickAdd>) {
   const u = await requireUser();
   const v = quickAdd.parse(input);
-  const row = await data.addSession(u.id, v);
+  const row = await data.addSession(u.id, v, "quick");
   revalidatePath("/", "layout");
   return row ? { id: row.id, date: row.date, start: row.start } : null;
+}
+
+/**
+ * "I only have 10 minutes" with nothing planned today: a ten-minute version of the goal's next lesson, added to
+ * the plan for right now (so it counts), ready to open. Null when there is no active goal yet.
+ */
+export async function quickSessionAction(goalId?: string) {
+  const u = await requireUser();
+  const { userClock } = await import("@/server/clock");
+  const { quickSteps, phaseOf } = await import("@/lib/lesson");
+  const { minutesToTime, addDays } = await import("@/lib/utils");
+  const clock = await userClock(u.id);
+  const goals = await data.goalsOf(u.id);
+  const wanted = goalId ? id.parse(goalId) : undefined;
+  const upcoming = await data.sessionsBetween(u.id, clock.date, addDays(clock.date, 21));
+  const next = upcoming.find((r) => r.s.status === "planned" && (!wanted || r.s.goalId === wanted));
+  const goal = goals.find((g) => g.id === (wanted ?? next?.s.goalId)) ?? goals[0];
+  if (!goal) return null;
+  const base = next && next.s.goalId === goal.id ? next.s : null;
+  const steps = base?.steps.length
+    ? quickSteps(base.steps, 10)
+    : [
+        { title: "Warm up", minutes: 2, tip: "Loosen up and get set." },
+        { title: `${goal.hobby}: one focused drill`, minutes: 6, tip: "Slow and clean beats fast and messy." },
+        { title: "Check: one run-through without stopping", minutes: 1 },
+        { title: "Note what felt hard", minutes: 1, tip: "One sentence for next time." },
+      ];
+  // Every arc keeps its warm-up and reflection, even squeezed.
+  const arc = steps.map((s, i) => ({ ...s, phase: phaseOf(s.title, i, steps.length) }));
+  const start = minutesToTime(Math.min(23 * 60 + 45, Math.ceil(clock.minutes / 5) * 5));
+  const row = await data.addSession(
+    u.id,
+    {
+      goalId: goal.id,
+      date: clock.date,
+      start,
+      minutes: 10,
+      title: base ? `${base.title} (10 min)` : `10-minute ${goal.hobby.toLowerCase()} practice`,
+      detail: base ? base.detail : "A short session still counts: it keeps the skill and the streak alive.",
+      steps: arc.map(({ title, minutes, tip }) => ({ title, minutes, ...(tip ? { tip } : {}) })),
+    },
+    "ten",
+  );
+  revalidatePath("/", "layout");
+  return row ? { id: row.id } : null;
 }

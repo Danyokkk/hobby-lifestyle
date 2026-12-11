@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { currentProfile, currentUser } from "@/lib/session";
 import { chat } from "@/server/assistant/chat";
+import { track } from "@/server/analytics";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
@@ -21,6 +22,7 @@ export async function POST(req: Request) {
   const parsed = body.safeParse(await req.json().catch(() => ({})));
   if (!parsed.success) return Response.json({ error: "Empty message." }, { status: 400 });
   const profile = await currentProfile(u.id);
+  track("assistant_used", { mode: parsed.data.voice ? "voice" : "text", lesson: Boolean(parsed.data.lesson), lang: profile.lang === "ru" ? "ru" : "en" });
   const encoder = new TextEncoder();
   const stream = new ReadableStream({
     async start(controller) {
@@ -37,6 +39,7 @@ export async function POST(req: Request) {
           lang: profile.lang,
           signal: req.signal,
         })) {
+          if (ev.type === "tool") track("assistant_action", { tool: String((ev as { name?: string }).name ?? "unknown").slice(0, 32) });
           controller.enqueue(encoder.encode(JSON.stringify(ev) + "\n"));
         }
       } catch {

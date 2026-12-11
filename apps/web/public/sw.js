@@ -1,5 +1,6 @@
-/* Hobby Lifestyle service worker: offline screen, cached app files, lesson reminders (Web Push). */
-const CACHE = "hl-v2";
+/* Hobby Lifestyle service worker: offline Today and lessons, cached app files, lesson reminders (Web Push). */
+const CACHE = "hl-v3";
+const PAGES = "hl-pages-v1";
 const OFFLINE = "/offline";
 const DEV = self.location.hostname === "localhost";
 
@@ -15,7 +16,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
-      for (const key of await caches.keys()) if (key !== CACHE) await caches.delete(key);
+      for (const key of await caches.keys()) if (key !== CACHE && key !== PAGES) await caches.delete(key);
       await self.clients.claim();
     })(),
   );
@@ -26,9 +27,22 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  // Pages: always fresh from the network; the offline screen when there is none.
+  // Pages: always fresh from the network. Today and lessons are also kept, so today's session opens without a
+  // connection (the lesson saves its progress on the device and syncs the finish later). Other pages: the
+  // offline screen.
   if (req.mode === "navigate") {
-    event.respondWith(fetch(req).catch(async () => (await caches.match(OFFLINE)) || Response.error()));
+    const keep = url.pathname === "/today" || url.pathname.startsWith("/lesson/");
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (keep && res.ok && !res.redirected) {
+            const copy = res.clone();
+            caches.open(PAGES).then((c) => c.put(url.pathname, copy));
+          }
+          return res;
+        })
+        .catch(async () => (keep && (await caches.match(url.pathname, { cacheName: PAGES }))) || (await caches.match(OFFLINE)) || Response.error()),
+    );
     return;
   }
   // Built files never change under the same name: keep them, so the app opens fast.
@@ -84,4 +98,9 @@ self.addEventListener("notificationclick", (event) => {
       await self.clients.openWindow(url);
     })(),
   );
+});
+
+// Signing out forgets the kept pages, so the next person on this device never sees them.
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "clear-pages") event.waitUntil(caches.delete(PAGES));
 });

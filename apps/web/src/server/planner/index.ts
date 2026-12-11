@@ -116,16 +116,19 @@ export function builtinDraft(input: GoalInput, weeks: number): PlanDraft {
     for (let i = 0; i < input.perWeek; i++) {
       const [tTitle, tDetail] = tasks[(w + i) % tasks.length] ?? ["Practice", "{milestone}"];
       const body = tDetail.replace("{milestone}", title.toLowerCase()).replace("{tempo}", String(60 + w * 4));
-      const warm = Math.max(3, Math.round(input.minutes * 0.15));
-      const cool = Math.max(2, Math.round(input.minutes * 0.1));
-      const main = Math.max(5, input.minutes - warm - cool);
+      // Every lesson has the same arc: warm up, practise, check yourself, reflect.
+      const warm = Math.max(2, Math.round(input.minutes * 0.15));
+      const check = Math.max(2, Math.round(input.minutes * 0.15));
+      const reflect = Math.max(1, Math.round(input.minutes * 0.07));
+      const main = Math.max(5, input.minutes - warm - check - reflect);
       sessions.push({
         title: tTitle,
         detail: body,
         steps: [
           { title: "Warm up", minutes: warm, tip: "Start slow and loose; this is where good form begins." },
           { title: body.length > 70 ? tTitle : body, minutes: main, tip: detail },
-          { title: "Note what felt hard", minutes: cool, tip: "One sentence is enough; it shapes the next session." },
+          { title: "Check: one run-through without stopping", minutes: check, tip: "Can you do it once, cleanly, at an easy pace? That is today's proof." },
+          { title: "Note what felt hard", minutes: reflect, tip: "One sentence is enough; it shapes the next session." },
         ],
         resources: resources.slice((w + i) % Math.max(1, resources.length), ((w + i) % Math.max(1, resources.length)) + 1),
       });
@@ -206,8 +209,7 @@ function spread<T>(list: T[], n: number): T[] {
  * deadline (a plan started mid-week, or other goals use them), it takes their other free times, then their usual
  * time on days that have nothing yet. Never two sessions at once, never in the past, never after the deadline.
  */
-export function schedule(draft: PlanDraft, input: GoalInput, start: string, busy: Busy[] = []): ScheduledSession[] {
-  const today = isoDate();
+export function schedule(draft: PlanDraft, input: GoalInput, start: string, busy: Busy[] = [], today = isoDate()): ScheduledSession[] {
   const from = start > today ? start : today;
   const minutes = input.minutes;
   const lessons = draft.weeks.flatMap((w) => w.sessions.map((s) => ({ ...s, week: w.week })));
@@ -267,7 +269,7 @@ Then the lessons, exactly one line per week, in order:
 {"type":"week","week":<n>,"sessions":[{"title":"<max 6 words>","detail":"<one sentence focus>","steps":[{"title":"<step>","minutes":<int>,"tip":"<coaching cue>"}],"resources":[{"title":"<specific tutorial or video name>","url":"","kind":"Video|Article|Drill|App|Book","source":"<creator or site>"}]}]}
 Then one final line: {"type":"extras","skills":["<6-10 concrete skills from first to last>"],"habits":[{"title":"<tiny daily habit>","emoji":"<icon key: ${HABIT_ICONS.join("|")}>","perWeek":<3-7>}]}
 
-Rules: never use emoji anywhere; each week has exactly the requested number of sessions; step minutes add up to the session length; 2-4 steps per session;
+Rules: never use emoji anywhere; each week has exactly the requested number of sessions; step minutes add up to the session length; exactly 4 steps per session in this order: a warm-up, the main practice, a check (a short self-test such as one run-through without stopping), and a reflect step (note in one sentence what felt hard);
 keep it tight: details under 15 words, tips under 12 words, one resource per session;
 difficulty grows week by week; include rest/review naturally.
 Resources: name the free resources a respected coach would really hand a student, the most popular and best free ones first

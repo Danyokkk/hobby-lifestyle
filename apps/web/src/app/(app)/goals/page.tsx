@@ -8,7 +8,8 @@ import { eq, sql } from "drizzle-orm";
 import { PageHeader } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Empty } from "@/components/ui/primitives";
-import { daysBetween, isoDate } from "@/lib/utils";
+import { daysBetween } from "@/lib/utils";
+import { userClock } from "@/server/clock";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 export const metadata = { title: "Goals" };
@@ -27,7 +28,7 @@ export default async function GoalsPage() {
       return c ?? { total: 0, done: 0 };
     }),
   );
-  const today = isoDate();
+  const today = (await userClock(user.id)).date;
   return (
     <div>
       <PageHeader

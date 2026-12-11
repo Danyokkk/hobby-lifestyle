@@ -1,7 +1,7 @@
 import "server-only";
 import { and, asc, desc, eq } from "drizzle-orm";
 import { assistantMessage, assistantThread, db, newId, type ToolCallLog } from "@hobby/db";
-import { isoDate } from "@/lib/utils";
+import { userClock } from "../clock";
 import { AIError, aiSettings, streamResponse, type InputItem } from "../ai/openai";
 import { getSetting } from "../settings";
 import * as data from "../data";
@@ -22,9 +22,9 @@ const PRODUCT = `Hobby Lifestyle helps people learn any hobby with an AI coach.
 - Settings: profile, free time, theme, language, privacy (assistant learning opt-out), passkeys.
 - XP: session 40 + 1 per minute, habit 10, mastered skill 25; a level is 250 XP. ⌘K opens search and commands.`;
 
-function instructions(firstName: string, context: string, knowledge: string, extra: string, lang: string) {
+function instructions(firstName: string, context: string, knowledge: string, extra: string, lang: string, today: string) {
   return `You are the Hobby Lifestyle Assistant: a warm, sharp hobby coach and product guide inside the Hobby Lifestyle app.
-Speak to ${firstName} directly. Reply in the language they write in${lang === "ru" ? " (their app language is Russian: default to Russian and address them politely with «вы», like the app does)" : ""}. Today is ${isoDate()} (${new Date().toLocaleDateString("en-GB", { weekday: "long" })}).
+Speak to ${firstName} directly. Reply in the language they write in${lang === "ru" ? " (their app language is Russian: default to Russian and address them politely with «вы», like the app does)" : ""}. Today is ${today} (${new Date(`${today}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" })}).
 
 How to answer:
 - Short and concrete: 1-4 sentences or a tight list. Use **bold** sparingly. No headings. Never use emoji.
@@ -67,7 +67,7 @@ async function userContext(userId: string): Promise<string> {
 Goals:\n${goals || "- none yet (suggest /new)"}
 ${next}
 This week: ${d.week.done}/${d.week.planned} sessions done.
-Habits: ${d.habits.map((h) => `${h.title}${h.days.includes(isoDate()) ? " (done today)" : ""}`).join("; ") || "none"}.`;
+Habits: ${d.habits.map((h) => `${h.title}${h.days.includes(d.date) ? " (done today)" : ""}`).join("; ") || "none"}.`;
 }
 
 export type ChatEvent =
@@ -120,11 +120,12 @@ export async function* chat(opts: {
     learnable: opts.learnable,
   });
 
-  const [context, knowledgeRows, extra, live] = await Promise.all([
+  const [context, knowledgeRows, extra, live, { date: today }] = await Promise.all([
     userContext(opts.userId),
     relevantKnowledge(opts.message).catch(() => []),
     getSetting<string>("assistant.instructions", ""),
     opts.lesson ? lessonContext(opts.userId, opts.lesson) : Promise.resolve(""),
+    userClock(opts.userId),
   ]);
   // In a live lesson the coach stays on this screen: no page changes, but it can show visuals.
   const tools = live ? TOOLS.filter((t) => t.type !== "function" || !NAV_TOOLS.has(t.name)).concat(LESSON_TOOLS) : TOOLS;
@@ -143,7 +144,7 @@ export async function* chat(opts: {
     for (let round = 0; round < MAX_ROUNDS; round++) {
       const calls: { call_id: string; name: string; arguments: string }[] = [];
       for await (const e of streamResponse({
-        instructions: instructions(opts.firstName, context, knowledge, extra, opts.lang ?? "en") + live,
+        instructions: instructions(opts.firstName, context, knowledge, extra, opts.lang ?? "en", today) + live,
         input,
         tools,
         effort: s.assistantEffort,

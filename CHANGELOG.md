@@ -15,3 +15,16 @@
 - `<HobbyIcon name value size framed label />` draws the icon in a refined container (hairline border, soft surface, rounded-xl), `aria-hidden` unless labelled. Every Lucide icon in the app now uses one 1.5 stroke.
 - Goals and habits now store an icon key in their existing `emoji` column (no destructive schema change; migration `0003_icon_defaults` only changes the column defaults). Older rows are converted when drawn.
 - Exports no longer carry emoji: Google Calendar events read "Title · Guitar", ICS files and push reminders likewise. The planner and the coach are told never to use emoji, and any that slip through are stripped.
+
+### 4. Smarter from free time to plan
+- **The person's own day.** The server ran on UTC, so at 00:41 in Cyprus Today still said "Next up · Friday". Every date the app shows or acts on now comes from the person's time zone (`server/clock.ts`, `lib/time.ts`, `useToday()` on the client); a brand-new account uses the device's zone from the first page load.
+- **Onboarding in 4 steps** (Hobby, Goal, Free time, Session), every step pre-filled and skippable: a goal idea for the chosen hobby, Beginner, 8 weeks, saved free time (or Mon/Wed/Fri evenings), 25 minutes, and as many sessions as free blocks. Inline checks, "Step n of 4". The Playwright test goes from hobby to a built plan in a few taps.
+- **Today has one primary action:** "Start today's session (25 min)" with the lesson's arc (warm-up, practice, check, reflect), "Only have 10 minutes", then Up next, the week and the streak. With nothing today it offers 10 minutes or the next session now.
+- **Missed sessions move themselves** to the next free slot (inside free time, around other sessions, Google busy times and same-hobby days). Today says so once, calmly, with Change, Skip it (Undo) and Got it. No "missed" labels.
+- **Planner:** free-time blocks are drawn on the week grid; dragging onto another session is refused with "Use it" for the next free slot; moving outside free time is allowed with a note; every move, skip and done has Undo. The session sheet checks overlaps as you type. New "Only have 10 minutes" and "Export .ics" buttons.
+- **Lessons:** every planned session now has 4 steps (warm-up, main practice, check, reflect), shown as a phase rail. `?quick=10` squeezes any lesson into 10 minutes and keeps the arc. Tutorials are grouped: "For this lesson", then the goal library by level. Finishing offline saves on the device and syncs when back online.
+- **Offline today:** the service worker keeps Today and lessons (network first, cached copy offline) and forgets them on sign-out.
+- **Loading skeletons** for Today, Calendar, Goals, Habits and Stats.
+- **Analytics with no personal data:** a new `hl.event` table (name, numbers and short labels, no user id or text) records onboarding completed, sessions planned, completed, skipped and moved, and coach use. Admin shows "Is the goal met? Last 7 days".
+- Database: migration `0004_reschedule_and_events` only adds (the `event` table and two nullable columns on `practice`).
+- Tests: unit tests for free-slot finding, overlaps, phases, the 10-minute version and time zones; Playwright for Today's primary action, the 4-step onboarding, the planner's .ics export and 320px overflow.

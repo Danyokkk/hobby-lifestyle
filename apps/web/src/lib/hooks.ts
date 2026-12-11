@@ -93,3 +93,32 @@ export function useOpenRow<T extends { s: { id: string } }>(...lists: (readonly 
   }
   return [live, setOpen] as const;
 }
+
+/** A short list of strings saved in localStorage (for example notices already seen), kept for this device. */
+export function useStoredList(key: string): [string[], (v: string[]) => void] {
+  const subscribe = React.useCallback(
+    (cb: () => void) => {
+      const onLocal = (e: Event) => (e as CustomEvent<string>).detail === key && cb();
+      window.addEventListener("hobby:stored", onLocal);
+      return () => window.removeEventListener("hobby:stored", onLocal);
+    },
+    [key],
+  );
+  const raw = React.useSyncExternalStore(subscribe, () => localStorage.getItem(key) ?? "[]", () => "[]");
+  const value = React.useMemo(() => {
+    try {
+      const v = JSON.parse(raw) as unknown;
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  }, [raw]);
+  const set = React.useCallback(
+    (v: string[]) => {
+      localStorage.setItem(key, JSON.stringify(v.slice(-50)));
+      window.dispatchEvent(new CustomEvent("hobby:stored", { detail: key }));
+    },
+    [key],
+  );
+  return [value, set];
+}

@@ -73,6 +73,25 @@ for (const d of DEVICES) {
     await settle(page);
     await page.screenshot({ path: out("planner", d.name) });
 
+    // Lesson: the arc (warm-up, practice, check, reflect) and the timer.
+    await page.goto("/today");
+    await closeTour(page);
+    const start = page.locator('[data-ai-id="start-session"], [data-ai-id="start-next"]').first();
+    if (await start.count()) {
+      await start.click();
+      await page.waitForURL("**/lesson/**");
+      await settle(page);
+      await page.screenshot({ path: out("lesson", d.name) });
+    }
+
+    // Onboarding: the goal step (ideas, level, deadline pre-filled).
+    await page.goto("/new");
+    await closeTour(page);
+    await page.locator('[data-guide="hobby-guitar"]').click();
+    await page.locator('[data-ai-id="wizard-next"]').click();
+    await settle(page);
+    await page.screenshot({ path: out("onboarding", d.name) });
+
     // Coach: the assistant panel.
     await page.goto("/today");
     await closeTour(page);

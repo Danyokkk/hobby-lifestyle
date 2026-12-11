@@ -1,6 +1,6 @@
 import "server-only";
 import { translate } from "@/lib/i18n";
-import { addDays, isoDate } from "@/lib/utils";
+import { addDays } from "@/lib/utils";
 import type { ToolDef } from "../ai/openai";
 import * as data from "../data";
 import { HABIT_ICONS, habitIcon } from "@/lib/icons";
@@ -264,16 +264,16 @@ async function runToolUnchecked(
   switch (name) {
     case "get_overview": {
       const d = await data.dashboard(userId);
-      const upcoming = await data.sessionsBetween(userId, isoDate(), addDays(isoDate(), 7));
+      const upcoming = await data.sessionsBetween(userId, d.date, addDays(d.date, 7));
       return {
         result: JSON.stringify({
-          today: isoDate(),
+          today: d.date,
           level: d.level.level,
           xp: d.profile.xp,
           streak: d.streak,
           goals: d.goals.map((g) => ({ id: g.goal.id, hobby: g.goal.hobby, target: g.goal.target, deadline: g.goal.deadline, done: g.done, total: g.total })),
           next7days: upcoming.map((r) => ({ id: r.s.id, hobby: r.g.hobby, date: r.s.date, start: r.s.start, minutes: r.s.minutes, title: r.s.title, status: r.s.status })),
-          habits: d.habits.map((h) => ({ id: h.id, title: h.title, doneToday: h.days.includes(isoDate()) })),
+          habits: d.habits.map((h) => ({ id: h.id, title: h.title, doneToday: h.days.includes(d.date) })),
         }),
       };
     }
@@ -301,7 +301,7 @@ async function runToolUnchecked(
       if (!realDay(s("date")) || !realTime(s("start"))) return { result: "Error: date must be a real day as YYYY-MM-DD and start a time as HH:MM." };
       if (minutes < 5 || minutes > 240) return { result: "Error: minutes must be between 5 and 240." };
       if (!title) return { result: "Error: give the session a title." };
-      const r = await data.addSession(userId, { goalId: s("goal_id"), date: s("date"), start: s("start"), minutes, title });
+      const r = await data.addSession(userId, { goalId: s("goal_id"), date: s("date"), start: s("start"), minutes, title }, "coach");
       return r ? { result: `Added "${r.title}" on ${r.date} at ${r.start} (id ${r.id}).`, effect: { kind: "refresh" } } : { result: "Error: no such goal." };
     }
     case "create_habit": {

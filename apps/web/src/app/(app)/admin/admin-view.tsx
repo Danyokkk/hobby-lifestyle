@@ -5,7 +5,8 @@ import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { Brain, Check, Eye, Lock, Mic, Pause, Play, Plus, RefreshCw, ThumbsDown, ThumbsUp, Trash2, Wrench, X } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import type { adminOverview, aiAdminSettings, knowledgeList, liveConversations, recentUsers, reviewerHeartbeat, reviews } from "@/server/admin-data";
+import type { adminOverview,
+  goalMetrics, aiAdminSettings, knowledgeList, liveConversations, recentUsers, reviewerHeartbeat, reviews } from "@/server/admin-data";
 import { PageHeader } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Input, Label, Segmented, Textarea } from "@/components/ui/primitives";
@@ -60,7 +61,9 @@ export function AdminView({
   users,
   settings,
   heartbeat,
+  metrics,
 }: {
+  metrics?: Awaited<ReturnType<typeof goalMetrics>>;
   overview: Awaited<ReturnType<typeof adminOverview>>;
   live: Live;
   knowledge: Knowledge;
@@ -132,6 +135,29 @@ export function AdminView({
           </motion.div>
         ))}
       </div>
+
+      {metrics && (
+        <section className="card mb-6 p-5" aria-labelledby="goal-metrics">
+          <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="goal-metrics" className="text-[17px] font-semibold text-ink">Is the goal met? Last 7 days</h2>
+            <span className="text-[12px] text-muted">Anonymous events: no user ids, names or text.</span>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            {[
+              ["Onboarding finished", metrics.onboarding, metrics.onboarding ? `${metrics.onboardingSeconds} s to build a plan · ${metrics.onboardingSkipped} steps skipped on average` : "no plans built yet"],
+              ["Planned vs practised", `${metrics.done} / ${metrics.planned}`, metrics.rate === null ? "no sessions were due" : `${metrics.rate}% of due sessions practised`],
+              ["Moved to a new slot", metrics.rescheduled, "missed sessions that rescheduled themselves"],
+              ["Coach used", metrics.assistant, `${metrics.voice}% by voice · ${metrics.actions} actions in the app`],
+            ].map(([k, v, sub]) => (
+              <div key={String(k)}>
+                <div className="text-[12px] text-faint">{k}</div>
+                <div className="mt-1 text-[24px] font-bold tracking-[-0.03em] text-ink tabular">{v}</div>
+                <div className="text-[12px] text-muted">{sub}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <Segmented
         className="mb-5"

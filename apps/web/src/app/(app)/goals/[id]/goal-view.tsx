@@ -15,8 +15,9 @@ import { SessionSheet, formatDay } from "@/components/app/session-sheet";
 import { GoalDashboard } from "./goal-dashboard";
 import { AddToCalendar } from "./add-to-calendar";
 import { bigCelebration } from "@/lib/celebrate";
-import { cn, daysBetween, isoDate } from "@/lib/utils";
+import { cn, daysBetween } from "@/lib/utils";
 import { useOpenRow, useSynced } from "@/lib/hooks";
+import { useToday } from "@/lib/today-client";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof goalDetail>>>;
 const STAGES = [
@@ -57,7 +58,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
     if (fresh || calendarJustConnected) router.replace(`/goals/${goal.id}`, { scroll: false });
   }, [fresh, calendarJustConnected, goal.id, router]);
 
-  const today = isoDate();
+  const today = useToday();
   const g = { hobby: goal.hobby, emoji: goal.emoji, color: goal.color, status: goal.status };
   const currentWeek = Math.max(1, Math.min(goal.weeks, Math.floor(daysBetween(goal.startDate, today) / 7) + 1));
 

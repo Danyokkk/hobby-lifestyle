@@ -1,6 +1,6 @@
 import "server-only";
-import { and, desc, eq, gte, sql } from "drizzle-orm";
-import { assistantKnowledge, assistantMessage, assistantReview, assistantThread, db, goal, practice, profile, user } from "@hobby/db";
+import { and, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { assistantKnowledge, assistantMessage, assistantReview, assistantThread, db, event, goal, practice, profile, user } from "@hobby/db";
 import { env } from "@hobby/config/env";
 import { getSetting } from "./settings";
 
@@ -106,5 +106,52 @@ export async function aiAdminSettings() {
     autoApprove: await getSetting<number>("learning.autoApprove", 0.75),
     minBatch: await getSetting<number>("learning.minBatch", 6),
     instructions: await getSetting("assistant.instructions", ""),
+  };
+}
+
+/**
+ * Is the product goal met? From the anonymous events and the plan itself, for the last 7 days: onboarding
+ * finished, sessions planned vs practised (by their planned day), and how often the coach is used.
+ */
+export async function goalMetrics() {
+  const since = new Date(Date.now() - 7 * 86_400_000);
+  const fromDay = since.toISOString().slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  const [events, plan] = await Promise.all([
+    db()
+      .select({
+        name: event.name,
+        n: sql<number>`count(*)::int`,
+        sum: sql<number>`coalesce(sum((${event.props}->>'count')::int), 0)::int`,
+        voice: sql<number>`count(*) filter (where ${event.props}->>'mode' = 'voice')::int`,
+        skipped: sql<number>`coalesce(avg((${event.props}->>'skipped')::numeric), 0)::float`,
+        ms: sql<number>`coalesce(avg((${event.props}->>'ms')::numeric), 0)::float`,
+      })
+      .from(event)
+      .where(gte(event.at, since))
+      .groupBy(event.name),
+    db()
+      .select({
+        planned: sql<number>`count(*)::int`,
+        done: sql<number>`count(*) filter (where ${practice.status} = 'done')::int`,
+      })
+      .from(practice)
+      .where(and(gte(practice.date, fromDay), lte(practice.date, today))),
+  ]);
+  const by = (n: string) => events.find((e) => e.name === n);
+  const onboarding = by("onboarding_completed");
+  const used = by("assistant_used");
+  const p = plan[0] ?? { planned: 0, done: 0 };
+  return {
+    onboarding: onboarding?.n ?? 0,
+    onboardingSeconds: Math.round((onboarding?.ms ?? 0) / 1000),
+    onboardingSkipped: Math.round((onboarding?.skipped ?? 0) * 10) / 10,
+    planned: p.planned,
+    done: p.done,
+    rate: p.planned ? Math.round((p.done / p.planned) * 100) : null,
+    rescheduled: by("session_rescheduled")?.sum ?? 0,
+    assistant: used?.n ?? 0,
+    voice: used?.n ? Math.round(((used.voice ?? 0) / used.n) * 100) : 0,
+    actions: by("assistant_action")?.n ?? 0,
   };
 }
