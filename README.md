@@ -32,9 +32,12 @@ and keeps you going with streaks, XP and tiny daily habits.
 - **Hobby Lifestyle Assistant.** Ask by typing or by voice, and hear the answer. It acts in the app
   (move, finish, skip or add sessions, add habits, open pages, start tutorials). It learns from
   conversations: a reviewer job turns them into FAQ answers, coaching tips and corrections, and
-  admins watch and steer that in the control room. Learning is on by default, disclosed, and can
+  admins watch and steer that in the control room, which shows when the loop last ran. Voice is
+  transcribed by the AI in the app's language, so it works in every browser. Learning is on by default, disclosed, and can
   be switched off in Settings.
 - **Live tutorials.** Guided tours spotlight the real screen; the assistant starts them on request.
+- **Notifications.** A bell lists what needs you now: today's lesson, a streak at risk, habits left,
+  close deadlines, a calendar to reconnect, and recent XP.
 - **Habits, streaks, XP and levels**, a skill board per goal, stats, and a community leaderboard.
 - **English and Russian.** The language switch in Settings changes the whole app and the assistant.
 - **Your AI, any AI.** An MCP server for ChatGPT, Claude, Gemini, Cursor and OpenClaw, a REST API,
@@ -90,10 +93,20 @@ ChatGPT, Claude.ai and other connectors take the URL `https://hobby.daan1k.xyz/a
 Tools: `get_overview`, `list_sessions`, `move_session`, `complete_session`, `skip_session`,
 `add_session`, `create_habit`, `create_goal`.
 
-The command line needs no install:
+OpenClaw (2026.6 or newer) connects natively:
 
 ```bash
-npx -y github:Danyokkk/hobby-lifestyle#main -- login hl_…
+openclaw mcp add hobby-lifestyle --url https://hobby.daan1k.xyz/api/mcp/hl_… --transport streamable-http
+openclaw mcp doctor hobby-lifestyle --probe
+```
+
+Any other stdio MCP client works through `npx -y mcp-remote https://hobby.daan1k.xyz/api/mcp/hl_…`.
+
+The command line (Node 22+):
+
+```bash
+npm install -g github:Danyokkk/hobby-lifestyle
+hobby login hl_…
 hobby today
 hobby ask "move tonight's session to tomorrow 19:00"
 ```
