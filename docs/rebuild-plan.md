@@ -56,10 +56,22 @@ client, Claude Code, mcp-remote and the CLI, and the main flows were clicked thr
 | 10 | Learning loop | Done. Runs by itself every 10 minutes; the first production review made a live coaching tip. |
 | 11 | Admin | Done, with a line showing when the loop last ran. |
 | 12 | Google Calendar | Done. The imported connection syncs every 5 minutes; connecting a new account needs a real Google account test. |
-| 13 | Connections | Done with personal tokens (URL or Bearer header) for ChatGPT, Claude, Gemini, Cursor, OpenClaw and the CLI. **Not done:** OAuth sign-in for connectors (planned follow-up). |
+| 13 | Connections | Done. AI apps connect with the plain URL and "Sign in to Hobby Lifestyle" (OAuth 2.1 with dynamic registration, consent screen, Disconnect that takes effect at once); personal tokens (URL or Bearer header) still work for every client and the CLI. |
 | 14 | Live tutorials | Done. |
 | 15 | Shell | Done, including the notifications bell, ⌘K and EN/RU. |
 | 16–17 | Community, Skill board | Done. |
+
+### Added after the first review (11 Dec)
+| Area | What changed |
+|---|---|
+| Assistant | Guides on the real screen: an orange spotlight walks you through any task step by step (connect Google Calendar, delete a plan…), and it can fill in a new goal for you while you watch. The panel gets out of the way. |
+| Sign-up | Passkey first: create an account with just your name and Face ID, Touch ID or a security key; email and password stay as the other way. Sign in and Create account are equal halves. |
+| Goal page | A coach's dashboard: next lesson countdown, pace, this week, and a library of verified free tutorials and courses found on the web for the goal. |
+| Today | Coach notes (streak, missed, pace, calendar), the week as a day strip, and quick add: type "Guitar tomorrow 7pm 30 min scales" (English or Russian) and press Enter. |
+| Google Calendar | New plans are placed around your existing Google Calendar events; after a plan is built a pop-up adds it to Google or any calendar (.ics with reminders). |
+| Lesson mode | One screen, no scrolling, on phones and laptops; a live coach to talk to (voice too) that shows a metronome, breathing guide, interval timer, checklist or video; practise away from the screen and mark it done later. |
+| PWA | Installable on any phone or computer, offline page, push reminders 15 minutes before a lesson and an evening streak nudge. |
+| Polish | Enter continues in every form, the level bars rise, a bigger animated streak flame, no stray scrolling on any page, a live timer on the landing page, the hero word on the same baseline as "Learn". |
 
 ## Build order (two days)
 1. **Foundation:** monorepo, config and env schema, design tokens and base components, DB schema and migration to `hl`,
