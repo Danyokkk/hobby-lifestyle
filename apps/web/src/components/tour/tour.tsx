@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -40,6 +41,7 @@ const TOURS: Record<string, Step[]> = {
 };
 
 export function TourHost({ seen }: { seen: string[] }) {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const [tour, setTour] = React.useState<{ name: string; index: number } | null>(null);
@@ -165,14 +167,14 @@ export function TourHost({ seen }: { seen: string[] }) {
           >
             <div className="flex items-start justify-between gap-3">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-wash px-2.5 py-1 text-[12px] font-medium text-accent-deep">
-                <GraduationCap className="size-3.5" /> Live tutorial · {tour.index + 1}/{steps.length}
+                <GraduationCap className="size-3.5" /> {t("Live tutorial ·")}{" "}{tour.index + 1}/{steps.length}
               </span>
-              <button onClick={close} className="grid size-7 place-items-center rounded-full text-faint hover:bg-wash hover:text-ink" aria-label="Close tutorial">
+              <button onClick={close} className="grid size-7 place-items-center rounded-full text-faint hover:bg-wash hover:text-ink" aria-label={t("Close tutorial")}>
                 <X className="size-4" />
               </button>
             </div>
-            <h3 className="mt-3 text-[18px] font-semibold tracking-[-0.02em] text-ink">{step.title}</h3>
-            <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{step.body}</p>
+            <h3 className="mt-3 text-[18px] font-semibold tracking-[-0.02em] text-ink">{t(step.title)}</h3>
+            <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{t(step.body)}</p>
             <div className="mt-4 flex items-center justify-between">
               <div className="flex gap-1">
                 {steps.map((_, i) => (
@@ -186,7 +188,7 @@ export function TourHost({ seen }: { seen: string[] }) {
                   </Button>
                 )}
                 <Button size="sm" onClick={next}>
-                  {tour.index >= steps.length - 1 ? "Done" : "Next"} {tour.index < steps.length - 1 && <ArrowRight />}
+                  {tour.index >= steps.length - 1 ? t("Done") : t("Next")} {tour.index < steps.length - 1 && <ArrowRight />}
                 </Button>
               </div>
             </div>

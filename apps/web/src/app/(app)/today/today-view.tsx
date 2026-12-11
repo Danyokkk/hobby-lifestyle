@@ -1,4 +1,6 @@
 "use client";
+import { useLang, useLocale, useT } from "@/lib/i18n-client";
+import { plural } from "@/lib/i18n";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,6 +22,9 @@ import { useClientValue, useSynced } from "@/lib/hooks";
 type Data = Awaited<ReturnType<typeof dashboard>>;
 
 export function TodayView({ data, firstName }: { data: Data; firstName: string }) {
+  const t = useT();
+  const lang = useLang();
+  const locale = useLocale();
   const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
   const today = isoDate();
   const hello = useClientValue(greeting, "Hello");
@@ -29,9 +34,9 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
     <motion.div variants={stagger(0.06)} initial="hidden" animate="show">
       <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
         <motion.div variants={fadeUp}>
-          <div className="eyebrow mb-2">{formatDay(today)}</div>
+          <div className="eyebrow mb-2">{formatDay(today, locale)}</div>
           <h1 className="title">
-            {hello}, {firstName}
+            {t(hello)}, {firstName}
             <motion.span
               className="ml-2 inline-block origin-[70%_70%]"
               animate={{ rotate: [0, 16, -8, 14, -4, 10, 0] }}
@@ -42,18 +47,16 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
           </h1>
           <p className="mt-2 text-[15px] text-muted">
             {data.week.planned
-              ? `${data.week.done} of ${data.week.planned} sessions done this week · ${minutesLabel(data.week.minutes)} practised`
-              : "No sessions this week yet."}
+              ? t("{done} of {planned} sessions done this week · {time} practised", { done: data.week.done, planned: data.week.planned, time: minutesLabel(data.week.minutes, lang) })
+              : t("No sessions this week yet.")}
           </p>
         </motion.div>
         <motion.div variants={fadeUp} className="flex gap-2">
           <Button variant="outline" onClick={() => openAssistant()} data-tour="ask">
-            <Sparkles className="text-accent" /> Ask your coach
-          </Button>
+            <Sparkles className="text-accent" /> {t("Ask your coach")}</Button>
           <Button asChild>
             <Link href="/new">
-              <Plus /> New goal
-            </Link>
+              <Plus /> {t("New goal")}</Link>
           </Button>
         </motion.div>
       </div>
@@ -68,10 +71,9 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
           {/* Today's sessions */}
           <motion.section variants={fadeUp} className="card p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-[17px] font-semibold">Today</h2>
+              <h2 className="text-[17px] font-semibold">{t("Today")}</h2>
               <Link href="/calendar" className="text-[13px] text-muted hover:text-ink">
-                Calendar →
-              </Link>
+                {t("Calendar →")}</Link>
             </div>
             {data.today.length ? (
               <div className="space-y-2">
@@ -80,17 +82,16 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
                 ))}
               </div>
             ) : (
-              <p className="text-[14px] text-muted">Nothing planned today. A rest day counts too.</p>
+              <p className="text-[14px] text-muted">{t("Nothing planned today. A rest day counts too.")}</p>
             )}
           </motion.section>
 
           {/* Goals */}
           <motion.section variants={fadeUp}>
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[17px] font-semibold">Your goals</h2>
+              <h2 className="text-[17px] font-semibold">{t("Your goals")}</h2>
               <Link href="/goals" className="text-[13px] text-muted hover:text-ink">
-                All goals →
-              </Link>
+                {t("All goals →")}</Link>
             </div>
             <div className="grid gap-4 md:grid-cols-2">
               {data.goals.map(({ goal, total, done }) => {
@@ -104,7 +105,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
                     />
                     <div className="flex items-start justify-between gap-3">
                       <span className="grid size-11 place-items-center rounded-2xl bg-wash text-[22px]">{goal.emoji}</span>
-                      <Badge tone={left <= 7 ? "amber" : "neutral"}>{left} days left</Badge>
+                      <Badge tone={left <= 7 ? "amber" : "neutral"}>{left} {plural(left, lang, ["day left", "days left"], ["день остался", "дня осталось", "дней осталось"])}</Badge>
                     </div>
                     <div className="mt-4 text-[13px] text-muted">{goal.hobby}</div>
                     <div className="mt-0.5 line-clamp-2 text-[17px] font-semibold leading-snug text-ink">{goal.target}</div>
@@ -124,7 +125,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
                 );
               })}
               {!data.goals.length && (
-                <Empty icon={<Target />} title="Set a goal and your coach plans every session." action={<Button asChild><Link href="/new">New goal</Link></Button>} />
+                <Empty icon={<Target />} title={t("Set a goal and your coach plans every session.")} action={<Button asChild><Link href="/new">{t("New goal")}</Link></Button>} />
               )}
             </div>
           </motion.section>
@@ -149,9 +150,11 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
 }
 
 function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
+  const t = useT();
+  const locale = useLocale();
   const s = row.s;
   const today = isoDate();
-  const when = s.date === today ? "Today" : s.date === addDays(today, 1) ? "Tomorrow" : formatDay(s.date);
+  const when = s.date === today ? t("Today") : s.date === addDays(today, 1) ? t("Tomorrow") : formatDay(s.date, locale);
   return (
     <div className="relative overflow-hidden rounded-[28px] bg-ink p-6 text-on-ink sm:p-8">
       <motion.div
@@ -163,9 +166,9 @@ function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
       <div className="grain pointer-events-none absolute inset-0" />
       <div className="relative">
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-on-ink/70">
-          <span className="rounded-full bg-on-ink/10 px-2.5 py-1 font-medium text-on-ink">Next up</span>
+          <span className="rounded-full bg-on-ink/10 px-2.5 py-1 font-medium text-on-ink">{t("Next up")}</span>
           <span>
-            {row.g.emoji} {row.g.hobby}
+            {row.g.emoji} {t(row.g.hobby)}
           </span>
           <span>·</span>
           <span className="inline-flex items-center gap-1">
@@ -186,12 +189,10 @@ function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
         <div className="mt-7 flex flex-wrap gap-3">
           <Button asChild variant="accent" size="lg" data-tour="start-lesson">
             <Link href={`/lesson/${s.id}`}>
-              <Play className="fill-current" /> Start lesson
-            </Link>
+              <Play className="fill-current" /> {t("Start lesson")}</Link>
           </Button>
           <Button size="lg" onClick={onOpen} className="bg-on-ink/10 text-on-ink hover:bg-on-ink/15">
-            Details
-          </Button>
+            {t("Details")}</Button>
         </div>
       </div>
     </div>
@@ -199,15 +200,16 @@ function NextUp({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
 }
 
 function NoNext() {
+  const t = useT();
   return (
     <div className="relative overflow-hidden rounded-[28px] border border-line bg-surface p-8">
       <div className="dotgrid pointer-events-none absolute inset-0 opacity-60" />
       <div className="relative">
-        <h2 className="text-[26px] font-semibold tracking-[-0.03em]">All caught up 🎉</h2>
-        <p className="mt-2 max-w-lg text-muted">Nothing left on your plan. Set the next goal and your coach writes the next chapter.</p>
+        <h2 className="text-[26px] font-semibold tracking-[-0.03em]">{t("All caught up 🎉")}</h2>
+        <p className="mt-2 max-w-lg text-muted">{t("Nothing left on your plan. Set the next goal and your coach writes the next chapter.")}</p>
         <Button asChild className="mt-5" variant="accent">
           <Link href="/new">
-            New goal <ArrowRight />
+            {t("New goal")}{" "}<ArrowRight />
           </Link>
         </Button>
       </div>
@@ -216,6 +218,7 @@ function NoNext() {
 }
 
 export function SessionRow({ row, onOpen }: { row: SessionWithGoal; onOpen: () => void }) {
+  const t = useT();
   const router = useRouter();
   const [done, setDone] = useSynced(row.s.status === "done");
   const ref = React.useRef<HTMLButtonElement>(null);
@@ -238,22 +241,22 @@ export function SessionRow({ row, onOpen }: { row: SessionWithGoal; onOpen: () =
       <button onClick={onOpen} className="min-w-0 flex-1 text-left">
         <div className={`truncate font-medium ${done ? "text-faint line-through" : "text-ink"}`}>{row.s.title}</div>
         <div className="text-[13px] text-muted">
-          {row.g.emoji} {row.g.hobby} · {row.s.start} · {row.s.minutes} min
-        </div>
+          {row.g.emoji} {t(row.g.hobby)} · {row.s.start} · {row.s.minutes} {t("min")}</div>
       </button>
       {!done && row.s.status !== "skipped" && (
         <Button asChild size="sm" variant="soft" className="opacity-0 transition group-hover:opacity-100 max-lg:opacity-100">
           <Link href={`/lesson/${row.s.id}`}>
-            <Play className="fill-current" /> Start
-          </Link>
+            <Play className="fill-current" /> {t("Start")}</Link>
         </Button>
       )}
-      {row.s.status === "skipped" && <Badge tone="amber">Skipped</Badge>}
+      {row.s.status === "skipped" && <Badge tone="amber">{t("Skipped")}</Badge>}
     </motion.div>
   );
 }
 
 function StreakCard({ data }: { data: Data }) {
+  const t = useT();
+  const lang = useLang();
   const today = isoDate();
   const monday = weekStart(today);
   const days = new Set<string>();
@@ -262,17 +265,17 @@ function StreakCard({ data }: { data: Data }) {
     <div className="card p-5">
       <div className="flex items-center justify-between">
         <div>
-          <div className="eyebrow">Streak</div>
+          <div className="eyebrow">{t("Streak")}</div>
           <div className="mt-1 flex items-center gap-2">
             <FlameIcon lit={data.streak.today} size={34} />
             <span className="tabular text-[40px] font-bold leading-none tracking-[-0.04em] text-ink">{data.streak.current}</span>
-            <span className="text-[14px] text-muted">day{data.streak.current === 1 ? "" : "s"}</span>
+            <span className="text-[14px] text-muted">{plural(data.streak.current, lang, ["day", "days"], ["день", "дня", "дней"])}</span>
           </div>
-          <div className="mt-1 text-[13px] text-faint">Best {data.streak.best}</div>
+          <div className="mt-1 text-[13px] text-faint">{t("Best")}{" "}{data.streak.best}</div>
         </div>
         <Ring value={data.level.progress} size={84} stroke={8}>
           <div className="text-center leading-none">
-            <div className="text-[11px] text-faint">Level</div>
+            <div className="text-[11px] text-faint">{t("Level")}</div>
             <div className="text-[22px] font-bold text-ink">{data.level.level}</div>
           </div>
         </Ring>
@@ -301,13 +304,14 @@ function StreakCard({ data }: { data: Data }) {
         })}
       </div>
       <div className="mt-4 text-[13px] text-muted">
-        {data.level.next - data.level.into} XP to level {data.level.level + 1}
+        {data.level.next - data.level.into} {t("XP to level")}{" "}{data.level.level + 1}
       </div>
     </div>
   );
 }
 
 function HabitsCard({ habits }: { habits: Data["habits"] }) {
+  const t = useT();
   const router = useRouter();
   const today = isoDate();
   const fromServer = React.useMemo(() => Object.fromEntries(habits.map((h) => [h.id, h.days.includes(today)])), [habits, today]);
@@ -315,10 +319,9 @@ function HabitsCard({ habits }: { habits: Data["habits"] }) {
   return (
     <div className="card p-5" data-tour="habits">
       <div className="mb-3 flex items-center justify-between">
-        <h2 className="text-[17px] font-semibold">Daily habits</h2>
+        <h2 className="text-[17px] font-semibold">{t("Daily habits")}</h2>
         <Link href="/habits" className="text-[13px] text-muted hover:text-ink">
-          Manage →
-        </Link>
+          {t("Manage →")}</Link>
       </div>
       {habits.length ? (
         <div className="space-y-1">
@@ -345,13 +348,14 @@ function HabitsCard({ habits }: { habits: Data["habits"] }) {
           })}
         </div>
       ) : (
-        <p className="text-[14px] text-muted">Tiny daily habits keep a hobby alive between sessions.</p>
+        <p className="text-[14px] text-muted">{t("Tiny daily habits keep a hobby alive between sessions.")}</p>
       )}
     </div>
   );
 }
 
 function QuickAsk() {
+  const t = useT();
   const [text, setText] = React.useState("");
   const ideas = ["Move tonight's session to tomorrow", "What should I focus on this week?", "Give me a 10-minute warm-up"];
   return (
@@ -360,7 +364,7 @@ function QuickAsk() {
         <span className="orb grid size-7 place-items-center rounded-full">
           <Sparkles className="size-3.5 text-white" />
         </span>
-        <h2 className="text-[17px] font-semibold">Ask your coach</h2>
+        <h2 className="text-[17px] font-semibold">{t("Ask your coach")}</h2>
       </div>
       <form
         onSubmit={(e) => {
@@ -373,15 +377,15 @@ function QuickAsk() {
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Type or talk…"
+          placeholder={t("Type or talk…")}
           className="h-9 min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
         />
         <VoiceButton size="sm" onInterim={setText} onText={(t) => openAssistant(t, { voice: true })} />
       </form>
       <div className="mt-3 flex flex-wrap gap-1.5">
         {ideas.map((i) => (
-          <button key={i} onClick={() => openAssistant(i)} className="rounded-full border border-line px-3 py-1.5 text-[12px] text-body transition hover:border-line-strong hover:text-ink">
-            {i}
+          <button key={i} onClick={() => openAssistant(t(i))} className="rounded-full border border-line px-3 py-1.5 text-[12px] text-body transition hover:border-line-strong hover:text-ink">
+            {t(i)}
           </button>
         ))}
       </div>

@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
@@ -11,6 +12,7 @@ import { openAssistant } from "@/components/assistant/bus";
 import { startTour } from "@/components/tour/bus";
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const t = useT();
   const router = useRouter();
   const { toggle } = useTheme();
   const [query, setQuery] = React.useState("");
@@ -40,49 +42,44 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 exit={{ opacity: 0, scale: 0.98, y: -6 }}
                 transition={{ duration: 0.2, ease: [0.22, 0.7, 0.2, 1] }}
               >
-                <D.Title className="sr-only">Search and commands</D.Title>
-                <D.Description className="sr-only">Jump anywhere or run a command</D.Description>
+                <D.Title className="sr-only">{t("Search and commands")}</D.Title>
+                <D.Description className="sr-only">{t("Jump anywhere or run a command")}</D.Description>
                 <Command loop className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-3">
                   <div className="flex items-center gap-3 border-b border-line px-5">
                     <Search className="size-[18px] text-faint" />
                     <Command.Input
                       value={query}
                       onValueChange={setQuery}
-                      placeholder="Search, jump, or ask the assistant…"
+                      placeholder={t("Search, jump, or ask the assistant…")}
                       className="h-14 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-faint"
                     />
                   </div>
                   <Command.List className="max-h-[52vh] overflow-y-auto p-2">
                     <Command.Empty className="px-3 py-6 text-center text-[14px] text-muted">
-                      Press Enter to ask the assistant.
-                    </Command.Empty>
+                      {t("Press Enter to ask the assistant.")}</Command.Empty>
                     {query.trim().length > 2 && (
-                      <Command.Group heading="Assistant">
+                      <Command.Group heading={t("Assistant")}>
                         <Item icon={<Sparkles className="size-4 text-accent" />} onSelect={() => run(() => openAssistant(query))}>
-                          Ask: “{query}”
+                          {t("Ask: “")}{query}”
                         </Item>
                       </Command.Group>
                     )}
-                    <Command.Group heading="Go to">
+                    <Command.Group heading={t("Go to")}>
                       {NAV.map((n) => (
                         <Item key={n.href} icon={<n.icon className="size-4" />} onSelect={() => run(() => router.push(n.href))}>
-                          {n.label}
+                          {t(n.label)}
                         </Item>
                       ))}
                     </Command.Group>
-                    <Command.Group heading="Actions">
+                    <Command.Group heading={t("Actions")}>
                       <Item icon={<Plus className="size-4" />} onSelect={() => run(() => router.push("/new"))}>
-                        New goal
-                      </Item>
+                        {t("New goal")}</Item>
                       <Item icon={<Sparkles className="size-4" />} onSelect={() => run(() => openAssistant())}>
-                        Open the assistant
-                      </Item>
+                        {t("Open the assistant")}</Item>
                       <Item icon={<GraduationCap className="size-4" />} onSelect={() => run(() => startTour("app"))}>
-                        Show me around (live tutorial)
-                      </Item>
+                        {t("Show me around (live tutorial)")}</Item>
                       <Item icon={<Moon className="size-4" />} onSelect={() => run(toggle)}>
-                        Toggle dark theme
-                      </Item>
+                        {t("Toggle dark theme")}</Item>
                     </Command.Group>
                   </Command.List>
                 </Command>

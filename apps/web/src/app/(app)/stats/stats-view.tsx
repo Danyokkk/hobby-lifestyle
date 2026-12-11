@@ -1,4 +1,5 @@
 "use client";
+import { useLang, useLocale, useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { motion } from "motion/react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -32,24 +33,27 @@ function Counter({ to, suffix = "" }: { to: number; suffix?: string }) {
 }
 
 export function StatsView({ s }: { s: S }) {
+  const t = useT();
+  const lang = useLang();
+  const locale = useLocale();
   const today = isoDate();
   const days = new Set(s.days);
   const cells = Array.from({ length: 20 * 7 }, (_, k) => addDays(today, -(20 * 7 - 1 - k)));
-  const chart = s.weeks.map((w) => ({ label: parseIso(w.week).toLocaleDateString(undefined, { day: "numeric", month: "short" }), minutes: w.minutes }));
+  const chart = s.weeks.map((w) => ({ label: parseIso(w.week).toLocaleDateString(locale, { day: "numeric", month: "short" }), minutes: w.minutes }));
   const totalByHobby = s.byHobby.reduce((a, b) => a + b.minutes, 0) || 1;
 
   return (
     <div>
-      <PageHeader eyebrow="Stats" title="Your progress" subtitle="Every minute you practise, counted." />
+      <PageHeader eyebrow={t("Stats")} title={t("Your progress")} subtitle={t("Every minute you practise, counted.")} />
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { k: "Practised", v: <Counter to={Math.round(s.totalMinutes / 60)} suffix=" h" />, sub: minutesLabel(s.totalMinutes) },
-          { k: "Sessions done", v: <Counter to={s.sessionsDone} />, sub: `${Math.round(s.completion * 100)}% of planned` },
-          { k: "Current streak", v: <span className="flex items-center gap-2"><FlameIcon lit={s.streak.today} size={30} /><Counter to={s.streak.current} /></span>, sub: `Best ${s.streak.best} days` },
-          { k: "Total XP", v: <Counter to={s.xp} />, sub: `Level ${s.level.level}` },
+          { k: "Practised", v: <Counter to={Math.round(s.totalMinutes / 60)} suffix={lang === "ru" ? " ч" : " h"} />, sub: minutesLabel(s.totalMinutes, lang) },
+          { k: "Sessions done", v: <Counter to={s.sessionsDone} />, sub: t("{n}% of planned", { n: Math.round(s.completion * 100) }) },
+          { k: "Current streak", v: <span className="flex items-center gap-2"><FlameIcon lit={s.streak.today} size={30} /><Counter to={s.streak.current} /></span>, sub: t("Best: {n}", { n: s.streak.best }) },
+          { k: "Total XP", v: <Counter to={s.xp} />, sub: t("Level {n}", { n: s.level.level }) },
         ].map((c, i) => (
           <motion.div key={c.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className="card p-5">
-            <div className="text-[13px] text-muted">{c.k}</div>
+            <div className="text-[13px] text-muted">{t(c.k)}</div>
             <div className="mt-2 text-[38px] font-bold leading-none tracking-[-0.04em] text-ink">{c.v}</div>
             <div className="mt-2 text-[13px] text-faint">{c.sub}</div>
           </motion.div>
@@ -59,8 +63,8 @@ export function StatsView({ s }: { s: S }) {
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="card p-5">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-[17px] font-semibold">Minutes per week</h2>
-            <span className="text-[13px] text-faint">last 12 weeks</span>
+            <h2 className="text-[17px] font-semibold">{t("Minutes per week")}</h2>
+            <span className="text-[13px] text-faint">{t("last 12 weeks")}</span>
           </div>
           <div className="h-64">
             <ResponsiveContainer width="100%" height="100%">
@@ -74,12 +78,12 @@ export function StatsView({ s }: { s: S }) {
           </div>
         </div>
         <div className="card p-5">
-          <h2 className="mb-4 text-[17px] font-semibold">By hobby</h2>
+          <h2 className="mb-4 text-[17px] font-semibold">{t("By hobby")}</h2>
           <div className="flex items-center gap-5">
             <Ring value={s.completion} size={110} stroke={10}>
               <div className="text-center">
                 <div className="text-[24px] font-bold text-ink">{Math.round(s.completion * 100)}%</div>
-                <div className="text-[11px] text-faint">done</div>
+                <div className="text-[11px] text-faint">{t("done")}</div>
               </div>
             </Ring>
             <div className="min-w-0 flex-1 space-y-3">
@@ -88,7 +92,7 @@ export function StatsView({ s }: { s: S }) {
                   <div key={h.hobby}>
                     <div className="flex justify-between text-[13px]">
                       <span className="font-medium text-ink">{h.hobby}</span>
-                      <span className="text-muted">{minutesLabel(h.minutes)}</span>
+                      <span className="text-muted">{minutesLabel(h.minutes, lang)}</span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-wash">
                       <motion.div className="h-full rounded-full" style={{ background: h.color }} initial={{ width: 0 }} animate={{ width: `${(h.minutes / totalByHobby) * 100}%` }} transition={{ duration: 1 }} />
@@ -96,7 +100,7 @@ export function StatsView({ s }: { s: S }) {
                   </div>
                 ))
               ) : (
-                <p className="text-[14px] text-muted">Finish a session to see it here.</p>
+                <p className="text-[14px] text-muted">{t("Finish a session to see it here.")}</p>
               )}
             </div>
           </div>
@@ -106,8 +110,8 @@ export function StatsView({ s }: { s: S }) {
       <div className="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1fr)_360px]">
         <div className="card p-5">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-[17px] font-semibold">Practice heatmap</h2>
-            <span className="text-[13px] text-faint">20 weeks</span>
+            <h2 className="text-[17px] font-semibold">{t("Practice heatmap")}</h2>
+            <span className="text-[13px] text-faint">{t("20 weeks")}</span>
           </div>
           <div className="grid grid-flow-col grid-rows-7 gap-1 overflow-x-auto no-scrollbar">
             {cells.map((d, k) => (
@@ -116,7 +120,7 @@ export function StatsView({ s }: { s: S }) {
           </div>
         </div>
         <div className="card p-5">
-          <h2 className="mb-3 text-[17px] font-semibold">Recent XP</h2>
+          <h2 className="mb-3 text-[17px] font-semibold">{t("Recent XP")}</h2>
           <div className="space-y-2">
             {s.recentXp.map((x) => (
               <div key={x.id} className="flex items-center justify-between gap-3 text-[14px]">
@@ -127,7 +131,7 @@ export function StatsView({ s }: { s: S }) {
                 </span>
               </div>
             ))}
-            {!s.recentXp.length && <p className="text-[14px] text-muted">No XP yet.</p>}
+            {!s.recentXp.length && <p className="text-[14px] text-muted">{t("No XP yet.")}</p>}
           </div>
         </div>
       </div>

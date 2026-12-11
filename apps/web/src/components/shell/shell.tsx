@@ -1,4 +1,6 @@
 "use client";
+import { useLang, useT } from "@/lib/i18n-client";
+import { plural } from "@/lib/i18n";
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -39,6 +41,8 @@ export function useTheme() {
 }
 
 export function Shell({ user, children }: { user: ShellUser; children: React.ReactNode }) {
+  const t = useT();
+  const lang = useLang();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useStoredFlag("sidebar", "collapsed");
   const [paletteOpen, setPaletteOpen] = React.useState(false);
@@ -83,7 +87,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <motion.span whileHover={{ rotate: 90 }} transition={{ type: "spring", stiffness: 400 }}>
               <Plus className="size-[18px]" />
             </motion.span>
-            {!collapsed && "New goal"}
+            {!collapsed && t("New goal")}
           </Link>
         </div>
 
@@ -101,7 +105,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <span className="grid size-5 place-items-center text-[13px]">⌘</span>
             {!collapsed && (
               <>
-                <span className="flex-1 text-left">Search and commands</span>
+                <span className="flex-1 text-left">{t("Search and commands")}</span>
                 <Kbd>K</Kbd>
               </>
             )}
@@ -113,9 +117,9 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <Link href="/stats" className="block rounded-2xl border border-line bg-surface-2 p-3 transition hover:border-line-strong">
               <div className="flex items-center justify-between text-[13px]">
                 <span className="flex items-center gap-1.5 font-medium text-ink">
-                  <FlameIcon lit={user.streakToday} size={18} /> {user.streak} day{user.streak === 1 ? "" : "s"}
+                  <FlameIcon lit={user.streakToday} size={18} /> {user.streak} {plural(user.streak, lang, ["day", "days"], ["день", "дня", "дней"])}
                 </span>
-                <span className="text-muted">Level {user.level}</span>
+                <span className="text-muted">{t("Level")}{" "}{user.level}</span>
               </div>
               <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-wash">
                 <motion.div
@@ -139,7 +143,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <motion.span animate={{ rotate: collapsed ? 180 : 0 }}>
               <ChevronsLeft className="size-4" />
             </motion.span>
-            {!collapsed && "Collapse"}
+            {!collapsed && t("Collapse")}
           </button>
         </div>
       </motion.aside>
@@ -161,10 +165,9 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
       <main className="min-h-dvh pb-44 lg:pb-10 lg:pl-[var(--side-w)] lg:transition-[padding] lg:duration-300">
         {user.isDemo && (
           <div className="border-b border-accent-line bg-accent-wash px-4 py-2 text-center text-[13px] text-accent-deep">
-            You are exploring a demo account: everything works, and it is removed after 7 days.{" "}
+            {t("You are exploring a demo account: everything works, and it is removed after 7 days.")}{" "}
             <Link href="/login?mode=signup" className="font-semibold underline underline-offset-2">
-              Create your own
-            </Link>
+              {t("Create your own")}</Link>
           </div>
         )}
         <div className="mx-auto w-full max-w-[1480px] px-4 py-6 sm:px-6 lg:px-10 lg:py-9">{children}</div>
@@ -184,7 +187,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
                 <motion.span layoutId="tab-pill" className="absolute inset-x-2 -top-1 h-1 rounded-full bg-accent" />
               )}
               <item.icon className="size-[22px]" strokeWidth={active ? 2.2 : 1.8} />
-              {item.label}
+              {t(item.label)}
             </Link>
           );
         })}
@@ -204,6 +207,7 @@ function SideLink({
   active: boolean;
   collapsed: boolean;
 }) {
+  const t = useT();
   const link = (
     <motion.div initial="rest" whileHover="hover" animate="rest">
       <Link
@@ -225,12 +229,12 @@ function SideLink({
         <span className="relative">
           <AnimatedIcon icon={item.icon} motion={item.motion as "bounce"} />
         </span>
-        {!collapsed && <span className="relative">{item.label}</span>}
+        {!collapsed && <span className="relative">{t(item.label)}</span>}
       </Link>
     </motion.div>
   );
   return collapsed ? (
-    <Tip content={item.label} side="right">
+    <Tip content={t(item.label)} side="right">
       {link}
     </Tip>
   ) : (
@@ -239,6 +243,7 @@ function SideLink({
 }
 
 function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: boolean; compact?: boolean }) {
+  const t = useT();
   const router = useRouter();
   const { dark, toggle } = useTheme();
   return (
@@ -267,15 +272,13 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
           className="z-[70] min-w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow-float)]"
         >
           <MenuItem onSelect={() => router.push("/settings")} icon={Settings}>
-            Settings
-          </MenuItem>
+            {t("Settings")}</MenuItem>
           <MenuItem onSelect={toggle} icon={dark ? Sun : Moon}>
-            {dark ? "Light theme" : "Dark theme"}
+            {dark ? t("Light theme") : t("Dark theme")}
           </MenuItem>
           {user.isAdmin && (
             <MenuItem onSelect={() => router.push("/admin")} icon={Shield}>
-              Admin
-            </MenuItem>
+              {t("Admin")}</MenuItem>
           )}
           <DM.Separator className="my-1 h-px bg-line" />
           <MenuItem
@@ -286,8 +289,7 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
             }}
             icon={LogOut}
           >
-            Sign out
-          </MenuItem>
+            {t("Sign out")}</MenuItem>
         </DM.Content>
       </DM.Portal>
     </DM.Root>

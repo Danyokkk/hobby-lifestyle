@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -66,6 +67,7 @@ function speak(text: string, lang?: string) {
 }
 
 export function Assistant({ firstName, learning, noticeSeen }: { firstName: string; learning: boolean; noticeSeen: boolean }) {
+  const t = useT();
   const router = useRouter();
   const pathname = usePathname();
   const [open, setOpen] = React.useState(false);
@@ -200,7 +202,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             whileTap={{ scale: 0.94 }}
             onClick={() => setOpen(true)}
             className="fixed bottom-24 right-4 z-50 lg:bottom-6 lg:right-6"
-            aria-label="Open the Hobby Lifestyle Assistant"
+            aria-label={t("Open the Hobby Lifestyle Assistant")}
           >
             <motion.span className="absolute inset-0 rounded-full bg-accent/40" animate={{ scale: [1, 1.5], opacity: [0.5, 0] }} transition={{ duration: 2.4, repeat: Infinity }} />
             <motion.span className="orb relative grid size-14 place-items-center rounded-full" animate={{ rotate: [0, 6, -6, 0] }} transition={{ duration: 5, repeat: Infinity }}>
@@ -221,25 +223,25 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             style={{ originX: 1, originY: 1 }}
             className="fixed inset-x-2 bottom-2 top-16 z-[55] flex flex-col overflow-hidden rounded-[26px] border border-line bg-surface shadow-[var(--shadow-float)] sm:inset-x-auto sm:right-5 sm:top-auto sm:h-[min(680px,calc(100dvh-40px))] sm:w-[420px] lg:bottom-5"
             role="dialog"
-            aria-label="Hobby Lifestyle Assistant"
+            aria-label={t("Hobby Lifestyle Assistant")}
           >
             <div className="flex items-center gap-3 border-b border-line px-4 py-3">
               <motion.span className="orb grid size-9 place-items-center rounded-full" animate={busy ? { rotate: 360 } : { rotate: 0 }} transition={busy ? { duration: 2, repeat: Infinity, ease: "linear" } : {}}>
                 <Sparkles className="size-4 text-white" />
               </motion.span>
               <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-semibold text-ink">Hobby Lifestyle Assistant</div>
+                <div className="text-[15px] font-semibold text-ink">{t("Hobby Lifestyle Assistant")}</div>
                 <div className="flex items-center gap-1 text-[12px] text-muted">
-                  <span className="size-1.5 rounded-full bg-green" /> {busy ? "Thinking…" : "Coach and guide · ⌘J"}
+                  <span className="size-1.5 rounded-full bg-green" /> {busy ? t("Thinking…") : t("Coach and guide · ⌘J")}
                 </div>
               </div>
               <button onClick={() => setVoiceReplies((v) => !v)} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={voiceReplies ? "Mute spoken replies" : "Speak replies"} title={voiceReplies ? "Replies to voice questions are read aloud" : "Spoken replies off"}>
                 {voiceReplies ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
               </button>
-              <button onClick={() => { setMsgs([]); setThreadId(undefined); }} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label="New chat">
+              <button onClick={() => { setMsgs([]); setThreadId(undefined); }} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("New chat")}>
                 <Plus className="size-4" />
               </button>
-              <button onClick={() => setOpen(false)} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label="Close">
+              <button onClick={() => setOpen(false)} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("Close")}>
                 <X className="size-4" />
               </button>
             </div>
@@ -247,23 +249,22 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             {notice && (
               <div className="border-b border-line bg-accent-wash/60 px-4 py-3 text-[13px] text-body">
                 {learning
-                  ? "Chats help the assistant get better for everyone: they are kept and reviewed by the Hobby Lifestyle team. You can switch this off any time in Settings → Privacy."
-                  : "Your chats are not used for learning (you switched it off in Settings)."}
+                  ? t("Chats help the assistant get better for everyone: they are kept and reviewed by the Hobby Lifestyle team. You can switch this off any time in Settings → Privacy.")
+                  : t("Your chats are not used for learning (you switched it off in Settings).")}
                 <button className="ml-2 font-semibold text-accent-deep" onClick={() => { setNotice(false); void updateProfileAction({ learningNoticeSeen: true }); }}>
-                  Got it
-                </button>
+                  {t("Got it")}</button>
               </div>
             )}
 
             <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
               {!msgs.length && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="pt-4">
-                  <div className="text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">Hi {firstName}! 👋</div>
-                  <p className="mt-1 text-[14px] text-muted">Ask me anything about your hobby, or tell me what to change. I can move sessions, add habits, start lessons and show you around. Press the mic and just talk.</p>
+                  <div className="text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">{t("Hi")}{" "}{firstName}! 👋</div>
+                  <p className="mt-1 text-[14px] text-muted">{t("Ask me anything about your hobby, or tell me what to change. I can move sessions, add habits, start lessons and show you around. Press the mic and just talk.")}</p>
                   <div className="mt-5 space-y-2">
                     {suggestions.map((s, i) => (
-                      <motion.button key={s} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05 }} onClick={() => send(s)} className="flex w-full items-center gap-2 rounded-2xl border border-line px-3.5 py-2.5 text-left text-[14px] text-body transition hover:border-line-strong hover:bg-surface-2 hover:text-ink">
-                        <Zap className="size-3.5 shrink-0 text-accent" /> {s}
+                      <motion.button key={s} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05 }} onClick={() => send(t(s))} className="flex w-full items-center gap-2 rounded-2xl border border-line px-3.5 py-2.5 text-left text-[14px] text-body transition hover:border-line-strong hover:bg-surface-2 hover:text-ink">
+                        <Zap className="size-3.5 shrink-0 text-accent" /> {t(s)}
                       </motion.button>
                     ))}
                   </div>
@@ -287,13 +288,13 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                       {m.content ? <Rich text={m.content} /> : m.pending ? <Dots /> : null}
                       {!m.pending && !m.error && m.content && (
                         <div className="mt-2 flex items-center gap-1 text-faint">
-                          <button onClick={() => rate(m.id, m.rating === 1 ? 0 : 1)} className={cn("grid size-7 place-items-center rounded-full hover:bg-wash", m.rating === 1 && "text-green")} aria-label="Helpful">
+                          <button onClick={() => rate(m.id, m.rating === 1 ? 0 : 1)} className={cn("grid size-7 place-items-center rounded-full hover:bg-wash", m.rating === 1 && "text-green")} aria-label={t("Helpful")}>
                             <ThumbsUp className="size-3.5" />
                           </button>
-                          <button onClick={() => rate(m.id, m.rating === -1 ? 0 : -1)} className={cn("grid size-7 place-items-center rounded-full hover:bg-wash", m.rating === -1 && "text-red")} aria-label="Not helpful">
+                          <button onClick={() => rate(m.id, m.rating === -1 ? 0 : -1)} className={cn("grid size-7 place-items-center rounded-full hover:bg-wash", m.rating === -1 && "text-red")} aria-label={t("Not helpful")}>
                             <ThumbsDown className="size-3.5" />
                           </button>
-                          <button onClick={() => speak(m.content)} className="grid size-7 place-items-center rounded-full hover:bg-wash" aria-label="Read aloud">
+                          <button onClick={() => speak(m.content)} className="grid size-7 place-items-center rounded-full hover:bg-wash" aria-label={t("Read aloud")}>
                             <Volume2 className="size-3.5" />
                           </button>
                           {m.ms !== undefined && <span className="ml-1 text-[11px]">{(m.ms / 1000).toFixed(1)} s</span>}
@@ -332,11 +333,11 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                   {dictation.listening ? <Square className="relative size-3.5 fill-current" /> : <Mic className="relative size-[18px]" />}
                 </motion.button>
                 {busy ? (
-                  <button type="button" onClick={() => abortRef.current?.abort()} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-on-ink" aria-label="Stop">
+                  <button type="button" onClick={() => abortRef.current?.abort()} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-on-ink" aria-label={t("Stop")}>
                     <Square className="size-3.5 fill-current" />
                   </button>
                 ) : (
-                  <button type="submit" disabled={!text.trim()} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-on-ink transition disabled:opacity-30" aria-label="Send">
+                  <button type="submit" disabled={!text.trim()} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-on-ink transition disabled:opacity-30" aria-label={t("Send")}>
                     <ArrowUp className="size-[18px]" />
                   </button>
                 )}

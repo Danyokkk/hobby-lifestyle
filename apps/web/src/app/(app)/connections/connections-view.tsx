@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -28,6 +29,7 @@ function ago(d: Date | null) {
 }
 
 function CopyBox({ value, label }: { value: string; label?: string }) {
+  const t = useT();
   const [done, setDone] = React.useState(false);
   return (
     <div className="group relative">
@@ -41,7 +43,7 @@ function CopyBox({ value, label }: { value: string; label?: string }) {
         }}
         className="absolute right-2 top-2 grid size-8 place-items-center rounded-xl border border-line bg-surface text-muted transition hover:text-ink"
         style={label ? { top: 30 } : undefined}
-        aria-label="Copy"
+        aria-label={t("Copy")}
       >
         {done ? <Check className="size-4 text-green" /> : <Copy className="size-4" />}
       </button>
@@ -52,6 +54,7 @@ function CopyBox({ value, label }: { value: string; label?: string }) {
 const CLIENTS = ["ChatGPT", "Claude", "Gemini", "Cursor", "OpenClaw", "CLI"] as const;
 
 export function ConnectionsView({ base, googleEnabled, calendar, tokens, justConnected, isDemo }: { base: string; googleEnabled: boolean; calendar: Cal; tokens: Tok[]; justConnected: boolean; isDemo: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [cal, setCal] = useSynced(calendar);
   const [busy, setBusy] = React.useState<string | null>(null);
@@ -63,13 +66,13 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
   React.useEffect(() => {
     if (justConnected && calendar.connected) {
       bigCelebration();
-      toast("Google Calendar connected", { description: "Your sessions are being added now." });
+      toast(t("Google Calendar connected"), { description: t("Your sessions are being added now.") });
       void syncNowAction().then((r) => {
         setCal(r.status);
         router.replace("/connections");
       });
     }
-  }, [justConnected, calendar.connected, router, setCal]);
+  }, [justConnected, calendar.connected, router, setCal, t]);
 
   const token = fresh ?? "hl_YOUR_TOKEN";
   const mcpUrl = `${base}/api/mcp`;
@@ -118,20 +121,20 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
   };
 
   const statusBadge = !cal.connected ? (
-    <Badge>Not connected</Badge>
+    <Badge>{t("Not connected")}</Badge>
   ) : cal.status === "ok" || cal.status === "new" || cal.status === "syncing" ? (
     <Badge tone="green">
-      <Check /> Connected · synced {ago(cal.lastSyncAt)}
+      <Check /> {t("Connected · synced")}{" "}{ago(cal.lastSyncAt)}
     </Badge>
   ) : cal.status === "setup" ? (
-    <Badge tone="amber">Calendar API is off in Google Cloud</Badge>
+    <Badge tone="amber">{t("Calendar API is off in Google Cloud")}</Badge>
   ) : (
-    <Badge tone="red">Needs attention</Badge>
+    <Badge tone="red">{t("Needs attention")}</Badge>
   );
 
   return (
     <div>
-      <PageHeader eyebrow="Connections" title="Plug in your world" subtitle="Your plan lives in Google Calendar, and any AI you use can read and change it." />
+      <PageHeader eyebrow={t("Connections")} title={t("Plug in your world")} subtitle={t("Your plan lives in Google Calendar, and any AI you use can read and change it.")} />
 
       {/* Google Calendar */}
       <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card mb-5 overflow-hidden p-0" data-tour="google">
@@ -142,26 +145,24 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
                 <CalendarCheck2 className="size-6 text-ink" />
               </span>
               <div>
-                <h2 className="text-[19px] font-semibold">Google Calendar</h2>
+                <h2 className="text-[19px] font-semibold">{t("Google Calendar")}</h2>
                 <div className="mt-1">{statusBadge}</div>
               </div>
             </div>
             <p className="mt-4 max-w-xl text-[15px] text-muted">
-              One click. Hobby Lifestyle makes its own calendar, called <b className="text-ink">Hobby Lifestyle</b>, and keeps it in sync both ways: move or delete an event in Google and your plan follows. It never touches your other calendars.
-            </p>
+              {t("One click. Hobby Lifestyle makes its own calendar, called")}{" "}<b className="text-ink">{t("Hobby Lifestyle")}</b>{t(", and keeps it in sync both ways: move or delete an event in Google and your plan follows. It never touches your other calendars.")}</p>
             {cal.status === "setup" && (
               <p className="mt-3 rounded-2xl bg-amber-bg p-3 text-[13px] text-amber">
-                Google says the Calendar API is switched off for this app. The owner turns it on in Google Cloud Console → APIs & Services → Google Calendar API → Enable. Then press Sync now.
-              </p>
+                {t("Google says the Calendar API is switched off for this app. The owner turns it on in Google Cloud Console → APIs & Services → Google Calendar API → Enable. Then press Sync now.")}</p>
             )}
             {cal.connected && cal.status === "error" && cal.lastError && <p className="mt-3 rounded-2xl bg-red-bg p-3 text-[13px] text-red">{cal.lastError}</p>}
-            {cal.connected && cal.status === "reconnect" && <p className="mt-3 rounded-2xl bg-red-bg p-3 text-[13px] text-red">Google asked to connect again. Press Reconnect.</p>}
+            {cal.connected && cal.status === "reconnect" && <p className="mt-3 rounded-2xl bg-red-bg p-3 text-[13px] text-red">{t("Google asked to connect again. Press Reconnect.")}</p>}
             <div className="mt-5 flex flex-wrap gap-2">
               {!googleEnabled ? (
-                <p className="text-[14px] text-muted">Google sign-in is not set up on this server.</p>
+                <p className="text-[14px] text-muted">{t("Google sign-in is not set up on this server.")}</p>
               ) : !cal.connected || cal.status === "reconnect" ? (
                 <Button variant="accent" size="lg" loading={busy === "connect"} onClick={connect} disabled={isDemo}>
-                  <CalendarCheck2 /> {cal.status === "reconnect" ? "Reconnect" : "Connect Google Calendar"}
+                  <CalendarCheck2 /> {cal.status === "reconnect" ? t("Reconnect") : t("Connect Google Calendar")}
                 </Button>
               ) : (
                 <>
@@ -176,38 +177,34 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
                       toast(r.result ? `Synced: ${r.result.pushed} written, ${r.result.pulled} changes from Google` : "Sync finished");
                     }}
                   >
-                    <RefreshCw /> Sync now
-                  </Button>
+                    <RefreshCw /> {t("Sync now")}</Button>
                   {confirmOff ? (
                     <>
-                      <Button variant="danger" onClick={async () => { await disconnectCalendarAction(true); toast("Disconnected and the Hobby Lifestyle calendar was removed"); router.refresh(); }}>
-                        Disconnect and remove the calendar
-                      </Button>
-                      <Button variant="ghost" onClick={async () => { await disconnectCalendarAction(false); toast("Disconnected; the calendar stays in Google"); router.refresh(); }}>
-                        Disconnect, keep it
-                      </Button>
+                      <Button variant="danger" onClick={async () => { await disconnectCalendarAction(true); toast(t("Disconnected and the Hobby Lifestyle calendar was removed")); router.refresh(); }}>
+                        {t("Disconnect and remove the calendar")}</Button>
+                      <Button variant="ghost" onClick={async () => { await disconnectCalendarAction(false); toast(t("Disconnected; the calendar stays in Google")); router.refresh(); }}>
+                        {t("Disconnect, keep it")}</Button>
                     </>
                   ) : (
                     <Button variant="ghost" onClick={() => setConfirmOff(true)}>
-                      <Unplug /> Disconnect
-                    </Button>
+                      <Unplug /> {t("Disconnect")}</Button>
                   )}
                 </>
               )}
             </div>
-            {isDemo && <p className="mt-3 text-[13px] text-faint">Demo accounts cannot connect a calendar. Create your own account to try it.</p>}
+            {isDemo && <p className="mt-3 text-[13px] text-faint">{t("Demo accounts cannot connect a calendar. Create your own account to try it.")}</p>}
           </div>
           <div className="rounded-[20px] bg-surface-2 p-5">
             {[
               ["Connect", "Pick your Google account and allow “calendars made by this app”."],
               ["Sessions appear", "Every session lands in the Hobby Lifestyle calendar with its steps and a link to the lesson."],
               ["Change it anywhere", "Drag it in Google or in the app: both stay the same, within minutes."],
-            ].map(([t, d], i) => (
-              <motion.div key={t} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }} className="flex gap-3 py-2">
+            ].map(([title, d], i) => (
+              <motion.div key={title} initial={{ opacity: 0, x: 8 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.08 }} className="flex gap-3 py-2">
                 <span className={cn("grid size-7 shrink-0 place-items-center rounded-full text-[12px] font-bold", cal.connected && i === 0 ? "bg-green text-white" : "bg-ink text-on-ink")}>{cal.connected && i === 0 ? "✓" : i + 1}</span>
                 <div>
-                  <div className="text-[14px] font-semibold text-ink">{t}</div>
-                  <div className="text-[13px] text-muted">{d}</div>
+                  <div className="text-[14px] font-semibold text-ink">{t(title!)}</div>
+                  <div className="text-[13px] text-muted">{t(d!)}</div>
                 </div>
               </motion.div>
             ))}
@@ -222,16 +219,15 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
             <Bot className="size-6 text-ink" />
           </span>
           <div>
-            <h2 className="text-[19px] font-semibold">Your AI, any AI</h2>
-            <p className="text-[14px] text-muted">Connect ChatGPT, Claude, Gemini, Cursor or OpenClaw over MCP, or automate with the CLI and API.</p>
+            <h2 className="text-[19px] font-semibold">{t("Your AI, any AI")}</h2>
+            <p className="text-[14px] text-muted">{t("Connect ChatGPT, Claude, Gemini, Cursor or OpenClaw over MCP, or automate with the CLI and API.")}</p>
           </div>
         </div>
 
         <div className="mt-6 grid gap-6 lg:grid-cols-[320px_minmax(0,1fr)]">
           <div>
             <div className="mb-2 flex items-center gap-2 text-[14px] font-semibold text-ink">
-              <KeyRound className="size-4" /> 1. Create a personal token
-            </div>
+              <KeyRound className="size-4" /> {t("1. Create a personal token")}</div>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -246,13 +242,12 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
             >
               <Input value={tokenName} onChange={(e) => setTokenName(e.target.value)} placeholder={`Name, e.g. ${client}`} className="h-10" />
               <Button type="submit" loading={busy === "token"}>
-                Create
-              </Button>
+                {t("Create")}</Button>
             </form>
             <AnimatePresence>
               {fresh && (
                 <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="mt-3 overflow-hidden">
-                  <div className="rounded-2xl border border-accent-line bg-accent-wash p-3 text-[13px] text-accent-deep">Copy it now: it is shown only once. The setups on the right already include it.</div>
+                  <div className="rounded-2xl border border-accent-line bg-accent-wash p-3 text-[13px] text-accent-deep">{t("Copy it now: it is shown only once. The setups on the right already include it.")}</div>
                   <div className="mt-2">
                     <CopyBox value={fresh} />
                   </div>
@@ -260,16 +255,16 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
               )}
             </AnimatePresence>
             <div className="mt-4 space-y-2">
-              {tokens.map((t) => (
-                <div key={t.id} className="flex items-center gap-3 rounded-2xl border border-line p-3">
+              {tokens.map((tok) => (
+                <div key={tok.id} className="flex items-center gap-3 rounded-2xl border border-line p-3">
                   <KeyRound className="size-4 text-faint" />
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-[14px] font-medium text-ink">{t.name}</div>
+                    <div className="truncate text-[14px] font-medium text-ink">{tok.name}</div>
                     <div className="font-mono text-[12px] text-faint">
-                      {t.prefix}… · used {ago(t.lastUsedAt)}
+                      {tok.prefix}… · {t("used {when}", { when: ago(tok.lastUsedAt) })}
                     </div>
                   </div>
-                  <button onClick={async () => { await revokeTokenAction(t.id); toast("Token revoked"); router.refresh(); }} className="grid size-8 place-items-center rounded-full text-faint hover:bg-wash hover:text-red" aria-label="Revoke">
+                  <button onClick={async () => { await revokeTokenAction(tok.id); toast(t("Token revoked")); router.refresh(); }} className="grid size-8 place-items-center rounded-full text-faint hover:bg-wash hover:text-red" aria-label={t("Revoke")}>
                     <Trash2 className="size-4" />
                   </button>
                 </div>
@@ -278,7 +273,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
           </div>
 
           <div>
-            <div className="mb-2 text-[14px] font-semibold text-ink">2. Add it to your AI</div>
+            <div className="mb-2 text-[14px] font-semibold text-ink">{t("2. Add it to your AI")}</div>
             <div className="mb-4 flex flex-wrap gap-1.5">
               {CLIENTS.map((c) => (
                 <button key={c} onClick={() => setClient(c)} className={cn("relative h-9 rounded-full px-4 text-[13px] font-medium transition", client === c ? "text-on-ink" : "border border-line text-body hover:border-line-strong")}>
@@ -295,14 +290,14 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
                 <ol className="space-y-1.5 text-[14px] text-body">
                   {snippets[client].steps.map((s, i) => (
                     <li key={i} className="flex gap-2">
-                      <span className="text-faint">{i + 1}.</span> {s}
+                      <span className="text-faint">{i + 1}.</span> {t(s)}
                     </li>
                   ))}
                 </ol>
                 {snippets[client].code.map((c) => (
-                  <CopyBox key={c.label} label={c.label} value={c.value} />
+                  <CopyBox key={c.label} label={t(c.label)} value={c.value} />
                 ))}
-                <p className="text-[13px] text-faint">Tools available: get_overview, list_sessions, move_session, complete_session, skip_session, add_session, create_habit, create_goal.</p>
+                <p className="text-[13px] text-faint">{t("Tools available: get_overview, list_sessions, move_session, complete_session, skip_session, add_session, create_habit, create_goal.")}</p>
               </motion.div>
             </AnimatePresence>
           </div>

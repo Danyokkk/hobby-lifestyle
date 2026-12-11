@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -41,6 +42,7 @@ function chime() {
 }
 
 export function LessonMode({ row }: { row: SessionWithGoal }) {
+  const t = useT();
   const router = useRouter();
   const s = row.s;
   const steps = React.useMemo(() => (s.steps.length ? s.steps : [{ title: s.title, minutes: s.minutes, tip: s.detail }]), [s]);
@@ -129,13 +131,12 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
           <span className="grid size-10 place-items-center rounded-2xl bg-white/10 text-[20px]">{row.g.emoji}</span>
           <div>
             <div className="text-[13px] text-white/55">
-              {row.g.hobby} · week {s.week} · lesson
-            </div>
+              {row.g.hobby} {t("· week")}{" "}{s.week} {t("· lesson")}</div>
             <div className="text-[15px] font-semibold">{s.title}</div>
           </div>
         </div>
         <Button asChild variant="ghost" size="icon" className="text-white/70 hover:bg-white/10 hover:text-white">
-          <Link href="/today" aria-label="Close lesson">
+          <Link href="/today" aria-label={t("Close lesson")}>
             <X />
           </Link>
         </Button>
@@ -151,23 +152,22 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
             <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className="orb grid size-28 place-items-center rounded-full">
               <Check className="size-12 text-white" strokeWidth={3} />
             </motion.div>
-            <h1 className="mt-8 text-[44px] font-bold leading-none tracking-[-0.04em] text-white">Lesson done!</h1>
+            <h1 className="mt-8 text-[44px] font-bold leading-none tracking-[-0.04em] text-white">{t("Lesson done!")}</h1>
             <p className="mt-3 text-[17px] text-white/70">
-              {Math.max(1, Math.round(elapsed / 60))} focused minutes. That is how skills are built.
-            </p>
+              {Math.max(1, Math.round(elapsed / 60))} {t("focused minutes. That is how skills are built.")}</p>
             <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mt-8 flex flex-wrap justify-center gap-3">
               <span className="rounded-full bg-white/10 px-4 py-2 text-[15px] font-semibold">+{finished.points} XP</span>
-              {finished.levelUp && <span className="rounded-full bg-accent px-4 py-2 text-[15px] font-semibold">Level {finished.level}!</span>}
-              {finished.milestone && <span className="rounded-full bg-white/10 px-4 py-2 text-[15px]">🏁 Milestone: {finished.milestone}</span>}
+              {finished.levelUp && <span className="rounded-full bg-accent px-4 py-2 text-[15px] font-semibold">{t("Level")}{" "}{finished.level}!</span>}
+              {finished.milestone && <span className="rounded-full bg-white/10 px-4 py-2 text-[15px]">{t("🏁 Milestone:")}{" "}{finished.milestone}</span>}
             </motion.div>
             <div className="mt-10 flex gap-3">
               <Button asChild variant="accent" size="lg">
                 <Link href="/today">
-                  Back to today <ArrowRight />
+                  {t("Back to today")}{" "}<ArrowRight />
                 </Link>
               </Button>
               <Button asChild size="lg" className="bg-white/10 text-white hover:bg-white/15">
-                <Link href="/stats">See progress</Link>
+                <Link href="/stats">{t("See progress")}</Link>
               </Button>
             </div>
           </motion.div>
@@ -177,7 +177,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
               <AnimatePresence mode="wait">
                 <motion.div key={index} initial={{ opacity: 0, y: 14, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10, filter: "blur(8px)" }} transition={{ duration: 0.4, ease }} className="text-center">
                   <div className="text-[13px] font-medium uppercase tracking-[0.12em] text-white/45">
-                    Step {index + 1} of {steps.length}
+                    {t("Step {n} of {total}", { n: index + 1, total: steps.length })}
                   </div>
                   <h1 className="mx-auto mt-3 max-w-2xl text-[34px] font-bold leading-[1.05] tracking-[-0.035em] sm:text-[46px]">{step.title}</h1>
                   {step.tip && <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-white/65">{step.tip}</p>}
@@ -191,7 +191,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
                 </svg>
                 <div className="absolute text-center">
                   <div className="tabular text-[64px] font-bold leading-none tracking-[-0.04em]">{fmt(left)}</div>
-                  <div className="mt-2 text-[13px] text-white/50">{running ? "Focus. Space to pause." : "Press play when ready"}</div>
+                  <div className="mt-2 text-[13px] text-white/50">{running ? t("Focus. Space to pause.") : t("Press play when ready")}</div>
                 </div>
               </div>
 
@@ -200,18 +200,17 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
                   {running ? <Pause className="size-7 fill-current" /> : <Play className="ml-1 size-7 fill-current" />}
                 </motion.button>
                 <Button size="lg" className="bg-white/10 text-white hover:bg-white/15" onClick={nextStep}>
-                  <SkipForward /> {index < steps.length - 1 ? "Next step" : "Step done"}
+                  <SkipForward /> {index < steps.length - 1 ? t("Next step") : t("Step done")}
                 </Button>
               </div>
 
               <Button variant="accent" size="xl" className="mt-10" loading={saving} onClick={finish}>
-                <Sparkles /> Finish lesson
-              </Button>
+                <Sparkles /> {t("Finish lesson")}</Button>
             </div>
 
             <aside className="space-y-5">
               <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4 backdrop-blur">
-                <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">Steps</div>
+                <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">{t("Steps")}</div>
                 <div className="space-y-1">
                   {steps.map((st, i) => (
                     <button key={i} onClick={() => goTo(i)} className={cn("flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition", i === index ? "bg-white/10" : "hover:bg-white/5")}>
@@ -225,7 +224,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
 
               {s.resources.length > 0 && (
                 <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4">
-                  <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">Tutorials for this lesson</div>
+                  <div className="mb-3 text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">{t("Tutorials for this lesson")}</div>
                   {s.resources.map((r, i) => (
                     <a key={i} href={r.url} target="_blank" rel="noreferrer" className="flex items-center justify-between gap-3 rounded-2xl p-2.5 transition hover:bg-white/5">
                       <span className="min-w-0">
@@ -242,10 +241,10 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
 
               <div className="rounded-[24px] border border-white/10 bg-white/[0.04] p-4">
                 <div className="mb-2 flex items-center justify-between">
-                  <div className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">Notes</div>
+                  <div className="text-[12px] font-semibold uppercase tracking-[0.1em] text-white/45">{t("Notes")}</div>
                   <VoiceButton size="sm" className="bg-white/10 text-white hover:bg-white/15" onText={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
                 </div>
-                <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="How did it go? Talk or type." className="border-white/10 bg-transparent text-white placeholder:text-white/35 focus:border-white/40 focus:shadow-none" />
+                <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("How did it go? Talk or type.")} className="border-white/10 bg-transparent text-white placeholder:text-white/35 focus:border-white/40 focus:shadow-none" />
               </div>
             </aside>
           </motion.div>

@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -17,6 +18,7 @@ import { useSynced } from "@/lib/hooks";
 const EMOJIS = ["✅", "🎸", "🏃", "✏️", "📚", "🧘", "🍳", "🎹", "💧", "🌱", "📷", "♟️"];
 
 export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
+  const t = useT();
   const router = useRouter();
   const [title, setTitle] = React.useState("");
   const [emoji, setEmoji] = React.useState("✅");
@@ -27,7 +29,7 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
 
   return (
     <div>
-      <PageHeader eyebrow="Habits" title="Small things, every day" subtitle="Tiny habits keep your hobby alive between sessions. Each tick is +10 XP and keeps your streak burning." />
+      <PageHeader eyebrow={t("Habits")} title={t("Small things, every day")} subtitle={t("Tiny habits keep your hobby alive between sessions. Each tick is +10 XP and keeps your streak burning.")} />
 
       <form
         onSubmit={async (e) => {
@@ -48,17 +50,16 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
             </button>
           ))}
         </div>
-        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="New habit, e.g. 5 minutes of scales" className="h-10 min-w-48 flex-1" />
+        <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t("New habit, e.g. 5 minutes of scales")} className="h-10 min-w-48 flex-1" />
         <select value={perWeek} onChange={(e) => setPerWeek(Number(e.target.value))} className="h-10 rounded-full border border-line-strong bg-surface px-3 text-[14px] text-ink">
           {[7, 6, 5, 4, 3, 2, 1].map((n) => (
             <option key={n} value={n}>
-              {n === 7 ? "Every day" : `${n}× a week`}
+              {n === 7 ? t("Every day") : `${n}× a week`}
             </option>
           ))}
         </select>
         <Button type="submit" loading={adding} disabled={!title.trim()}>
-          <Plus /> Add
-        </Button>
+          <Plus /> {t("Add")}</Button>
       </form>
 
       {habits.length ? (
@@ -70,13 +71,14 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
           </AnimatePresence>
         </div>
       ) : (
-        <Empty icon={<Flame />} title="No habits yet. Add one above: the smaller, the better." />
+        <Empty icon={<Flame />} title={t("No habits yet. Add one above: the smaller, the better.")} />
       )}
     </div>
   );
 }
 
 function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: number; monday: string; today: string; onChange: () => void }) {
+  const t = useT();
   const fromServer = React.useMemo(() => new Set(h.days), [h.days]);
   const [days, setDays] = useSynced(fromServer);
   const streak = streakOf(days, today);
@@ -104,13 +106,12 @@ function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: num
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-ink">{h.title}</div>
           <div className="text-[13px] text-muted">
-            {h.perWeek === 7 ? "Every day" : `${h.perWeek}× a week`} · {weekDone}/{h.perWeek} this week
-          </div>
+            {h.perWeek === 7 ? t("Every day") : `${h.perWeek}× a week`} · {weekDone}/{h.perWeek} {t("this week")}</div>
         </div>
         <div className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-semibold text-ink">
           <FlameIcon lit={days.has(today)} size={16} /> {streak}
         </div>
-        <button onClick={async () => { await deleteHabitAction(h.id); onChange(); }} className="grid size-8 place-items-center rounded-full text-faint transition hover:bg-wash hover:text-red" aria-label="Delete habit">
+        <button onClick={async () => { await deleteHabitAction(h.id); onChange(); }} className="grid size-8 place-items-center rounded-full text-faint transition hover:bg-wash hover:text-red" aria-label={t("Delete habit")}>
           <Trash2 className="size-4" />
         </button>
       </div>
@@ -122,7 +123,7 @@ function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: num
           return (
             <button key={date} disabled={future} onClick={(e) => toggle(date, e.currentTarget)} className="flex flex-col items-center gap-1.5 disabled:opacity-30">
               <CheckBurst checked={days.has(date)} color={h.color} size={30} />
-              <span className={cn("text-[11px]", date === today ? "font-semibold text-ink" : "text-faint")}>{DAY_NAMES[d]}</span>
+              <span className={cn("text-[11px]", date === today ? "font-semibold text-ink" : "text-faint")}>{t(DAY_NAMES[d]!)}</span>
             </button>
           );
         })}

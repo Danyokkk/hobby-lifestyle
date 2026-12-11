@@ -1,4 +1,5 @@
 "use client";
+import { useLang, useLocale, useT } from "@/lib/i18n-client";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,8 +21,8 @@ import { burst, rewardToast } from "@/lib/celebrate";
 import { minutesLabel, minutesToTime, parseIso, timeToMinutes } from "@/lib/utils";
 import { VoiceButton } from "@/components/voice/voice-button";
 
-export function formatDay(date: string) {
-  return parseIso(date).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" });
+export function formatDay(date: string, locale?: string) {
+  return parseIso(date).toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
 }
 
 export function SessionSheet({
@@ -33,6 +34,9 @@ export function SessionSheet({
   open: boolean;
   onOpenChange: (v: boolean) => void;
 }) {
+  const t = useT();
+  const locale = useLocale();
+  const lang = useLang();
   const router = useRouter();
   const [busy, setBusy] = React.useState<string | null>(null);
   const [date, setDate] = React.useState("");
@@ -62,7 +66,7 @@ export function SessionSheet({
       after?.();
       router.refresh();
     } catch {
-      toast.error("That did not work. Try again.");
+      toast.error(t("That did not work. Try again."));
     } finally {
       setBusy(null);
     }
@@ -73,19 +77,19 @@ export function SessionSheet({
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
-            <CalendarClock /> {formatDay(s.date)}, {s.start}–{end}
+            <CalendarClock /> {formatDay(s.date, locale)}, {s.start}–{end}
           </Badge>
-          <Badge tone="neutral">{minutesLabel(s.minutes)}</Badge>
-          {s.status === "done" && <Badge tone="green">Done</Badge>}
-          {s.status === "skipped" && <Badge tone="amber">Skipped</Badge>}
-          {s.gcalEventId && <Badge tone="accent">In Google Calendar</Badge>}
+          <Badge tone="neutral">{minutesLabel(s.minutes, lang)}</Badge>
+          {s.status === "done" && <Badge tone="green">{t("Done")}</Badge>}
+          {s.status === "skipped" && <Badge tone="amber">{t("Skipped")}</Badge>}
+          {s.gcalEventId && <Badge tone="accent">{t("In Google Calendar")}</Badge>}
         </div>
 
         {s.detail && <p className="text-[15px] text-body">{s.detail}</p>}
 
         {s.steps.length > 0 && (
           <div>
-            <div className="eyebrow mb-3">Lesson plan</div>
+            <div className="eyebrow mb-3">{t("Lesson plan")}</div>
             <ol className="space-y-2">
               {s.steps.map((st, i) => (
                 <motion.li
@@ -101,7 +105,7 @@ export function SessionSheet({
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="font-medium text-ink">{st.title}</span>
-                      <span className="tabular shrink-0 text-[13px] text-faint">{st.minutes} min</span>
+                      <span className="tabular shrink-0 text-[13px] text-faint">{st.minutes} {t("min")}</span>
                     </div>
                     {st.tip && <p className="mt-0.5 text-[13px] text-muted">{st.tip}</p>}
                   </div>
@@ -113,7 +117,7 @@ export function SessionSheet({
 
         {s.resources.length > 0 && (
           <div>
-            <div className="eyebrow mb-3">Tutorials</div>
+            <div className="eyebrow mb-3">{t("Tutorials")}</div>
             <div className="grid gap-2">
               {s.resources.map((r, i) => (
                 <a
@@ -141,8 +145,7 @@ export function SessionSheet({
             <>
               <Button asChild variant="accent" size="lg">
                 <Link href={`/lesson/${s.id}`}>
-                  <Play className="fill-current" /> Start lesson
-                </Link>
+                  <Play className="fill-current" /> {t("Start lesson")}</Link>
               </Button>
               <Button
                 variant="outline"
@@ -158,30 +161,27 @@ export function SessionSheet({
                   }, () => onOpenChange(false));
                 }}
               >
-                <Check /> Mark done
-              </Button>
+                <Check /> {t("Mark done")}</Button>
               {s.status !== "skipped" && (
                 <Button variant="ghost" size="lg" loading={busy === "skip"} onClick={() => act("skip", () => skipSessionAction(s.id), () => onOpenChange(false))}>
-                  <SkipForward /> Skip
-                </Button>
+                  <SkipForward /> {t("Skip")}</Button>
               )}
             </>
           ) : (
             <Button variant="outline" loading={busy === "reopen"} onClick={() => act("reopen", () => reopenSessionAction(s.id))}>
-              <RotateCcw /> Mark as not done
-            </Button>
+              <RotateCcw /> {t("Mark as not done")}</Button>
           )}
         </div>
 
         <div className="rounded-2xl border border-line p-4">
-          <div className="eyebrow mb-3">Move it</div>
+          <div className="eyebrow mb-3">{t("Move it")}</div>
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Label htmlFor="s-date">Day</Label>
+              <Label htmlFor="s-date">{t("Day")}</Label>
               <Input id="s-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
             </div>
             <div>
-              <Label htmlFor="s-time">Start</Label>
+              <Label htmlFor="s-time">{t("Start")}</Label>
               <Input id="s-time" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
             </div>
           </div>
@@ -192,41 +192,36 @@ export function SessionSheet({
             disabled={date === s.date && start === s.start}
             loading={busy === "move"}
             onClick={() =>
-              act("move", () => rescheduleSessionAction(s.id, { date, start }), () => toast("Moved. Google Calendar follows in a moment."))
+              act("move", () => rescheduleSessionAction(s.id, { date, start }), () => toast(t("Moved. Google Calendar follows in a moment.")))
             }
           >
-            Save new time
-          </Button>
+            {t("Save new time")}</Button>
         </div>
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <div className="eyebrow">Notes</div>
+            <div className="eyebrow">{t("Notes")}</div>
             <VoiceButton size="sm" onText={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
           </div>
-          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="What went well, what felt hard… (or press the mic and talk)" />
+          <Textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder={t("What went well, what felt hard… (or press the mic and talk)")} />
           {note !== s.note && (
-            <Button className="mt-2" size="sm" variant="soft" loading={busy === "note"} onClick={() => act("note", () => saveNoteAction(s.id, note), () => toast("Note saved"))}>
-              Save note
-            </Button>
+            <Button className="mt-2" size="sm" variant="soft" loading={busy === "note"} onClick={() => act("note", () => saveNoteAction(s.id, note), () => toast(t("Note saved")))}>
+              {t("Save note")}</Button>
           )}
         </div>
 
         <div className="border-t border-line pt-4">
           {confirmDelete ? (
             <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[14px] text-body">Delete this session for good?</span>
+              <span className="text-[14px] text-body">{t("Delete this session for good?")}</span>
               <Button variant="danger" size="sm" loading={busy === "delete"} onClick={() => act("delete", () => deleteSessionAction(s.id), () => onOpenChange(false))}>
-                Delete
-              </Button>
+                {t("Delete")}</Button>
               <Button variant="ghost" size="sm" onClick={() => setConfirmDelete(false)}>
-                Keep it
-              </Button>
+                {t("Keep it")}</Button>
             </div>
           ) : (
             <Button variant="ghost" size="sm" className="text-muted" onClick={() => setConfirmDelete(true)}>
-              <Trash2 /> Delete session
-            </Button>
+              <Trash2 /> {t("Delete session")}</Button>
           )}
         </div>
       </div>

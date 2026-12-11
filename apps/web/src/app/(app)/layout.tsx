@@ -6,6 +6,7 @@ import { Shell } from "@/components/shell/shell";
 import { Assistant } from "@/components/assistant/assistant";
 import { TourHost } from "@/components/tour/tour";
 import { TimezoneSync } from "@/components/shell/timezone";
+import { LangProvider } from "@/lib/i18n-client";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const lvl = levelFor(profile.xp);
   const streak = streakFrom(days);
   return (
+    <LangProvider lang={profile.lang}>
     <Shell
       user={{
         name: user.name,
@@ -38,5 +40,6 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <TourHost seen={profile.toursSeen} />
       <TimezoneSync current={profile.timezone} />
     </Shell>
+    </LangProvider>
   );
 }

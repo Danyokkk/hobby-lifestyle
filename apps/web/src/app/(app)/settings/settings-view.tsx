@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -38,6 +39,7 @@ export function SettingsView({
   user: { name: string; email: string; isDemo: boolean };
   profile: { freeSlots: Slot[]; sessionMinutes: number; assistantLearning: boolean; showOnLeaderboard: boolean; lang: string; timezone: string };
 }) {
+  const t = useT();
   const router = useRouter();
   const { dark, toggle } = useTheme();
   const [name, setName] = React.useState(user.name);
@@ -56,12 +58,12 @@ export function SettingsView({
 
   return (
     <div className="max-w-5xl">
-      <PageHeader eyebrow="Settings" title="Settings" />
+      <PageHeader eyebrow={t("Settings")} title={t("Settings")} />
 
-      <Section title="Profile" hint="How you appear on the leaderboard and in the assistant.">
+      <Section title={t("Profile")} hint={t("How you appear on the leaderboard and in the assistant.")}>
         <div className="flex max-w-md gap-2">
           <div className="flex-1">
-            <Label htmlFor="name">Name</Label>
+            <Label htmlFor="name">{t("Name")}</Label>
             <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <Button
@@ -70,28 +72,27 @@ export function SettingsView({
             disabled={!name.trim() || name === user.name}
             onClick={async () => {
               await authClient.updateUser({ name: name.trim() });
-              toast("Name saved");
+              toast(t("Name saved"));
               router.refresh();
             }}
           >
-            Save
-          </Button>
+            {t("Save")}</Button>
         </div>
         <p className="mt-2 text-[13px] text-faint">{user.email}</p>
       </Section>
 
-      <Section title="Free time" hint="New plans and the assistant use these times. Your time zone: detected automatically.">
+      <Section title={t("Free time")} hint={t("New plans and the assistant use these times. Your time zone: detected automatically.")}>
         <div className="overflow-x-auto">
           <div className="grid min-w-[520px] grid-cols-[84px_repeat(7,1fr)] gap-1.5">
             <div />
             {DAY_NAMES.map((d) => (
               <div key={d} className="text-center text-[12px] text-muted">
-                {d}
+                {t(d)}
               </div>
             ))}
             {PARTS.map((p) => (
               <React.Fragment key={p.key}>
-                <div className="text-[13px] text-body">{p.label}</div>
+                <div className="text-[13px] text-body">{t(p.label)}</div>
                 {DAY_NAMES.map((_, d) => {
                   const k = `${d}:${p.key}`;
                   const on = free.has(k);
@@ -100,7 +101,7 @@ export function SettingsView({
                       key={k}
                       onClick={() => setFree((s) => { const n = new Set(s); if (on) n.delete(k); else n.add(k); return n; })}
                       className={cn("h-9 rounded-xl border transition-colors", on ? "border-accent bg-accent" : "border-line bg-surface-2 hover:border-line-strong")}
-                      aria-label={`${DAY_NAMES[d]} ${p.label}`}
+                      aria-label={`${t(DAY_NAMES[d]!)} ${t(p.label)}`}
                     />
                   );
                 })}
@@ -122,17 +123,16 @@ export function SettingsView({
             });
             await updateProfileAction({ freeSlots: slots });
             setSavingFree(false);
-            toast("Free time saved");
+            toast(t("Free time saved"));
           }}
         >
-          Save free time
-        </Button>
+          {t("Save free time")}</Button>
       </Section>
 
-      <Section title="Look and language">
+      <Section title={t("Look and language")}>
         <div className="flex flex-wrap items-center gap-3">
           <Button variant="outline" onClick={toggle}>
-            {dark ? <Sun /> : <Moon />} {dark ? "Light theme" : "Dark theme"}
+            {dark ? <Sun /> : <Moon />} {dark ? t("Light theme") : t("Dark theme")}
           </Button>
           <Segmented
             value={lang}
@@ -140,7 +140,7 @@ export function SettingsView({
             onChange={async (v) => {
               setLang(v);
               await updateProfileAction({ lang: v });
-              toast(v === "ru" ? "Ассистент будет отвечать по-русски" : "The assistant answers in English");
+              toast(v === "ru" ? "Интерфейс и ассистент теперь на русском" : "The app and the assistant are now in English");
             }}
             options={[
               { value: "en", label: "English" },
@@ -150,18 +150,17 @@ export function SettingsView({
         </div>
       </Section>
 
-      <Section title="Privacy" hint="You are in control of what is shared.">
+      <Section title={t("Privacy")} hint={t("You are in control of what is shared.")}>
         <div className="space-y-4">
           <label className="flex items-start justify-between gap-6 rounded-2xl border border-line p-4">
             <span>
-              <span className="block font-medium text-ink">Help the assistant learn</span>
+              <span className="block font-medium text-ink">{t("Help the assistant learn")}</span>
               <span className="mt-0.5 block text-[14px] text-muted">
-                Your chats are kept so the assistant improves for everyone; the Hobby Lifestyle team can review them. Personal details are never turned into shared knowledge. Off: chats stay private to you.
-              </span>
+                {t("Your chats are kept so the assistant improves for everyone; the Hobby Lifestyle team can review them. Personal details are never turned into shared knowledge. Off: chats stay private to you.")}</span>
             </span>
             <Switch
               checked={learning}
-              label="Help the assistant learn"
+              label={t("Help the assistant learn")}
               onCheckedChange={async (v) => {
                 setLearning(v);
                 await updateProfileAction({ assistantLearning: v });
@@ -171,34 +170,32 @@ export function SettingsView({
           </label>
           <label className="flex items-start justify-between gap-6 rounded-2xl border border-line p-4">
             <span>
-              <span className="block font-medium text-ink">Show me on the leaderboard</span>
-              <span className="mt-0.5 block text-[14px] text-muted">Others see your name and XP, nothing else.</span>
+              <span className="block font-medium text-ink">{t("Show me on the leaderboard")}</span>
+              <span className="mt-0.5 block text-[14px] text-muted">{t("Others see your name and XP, nothing else.")}</span>
             </span>
-            <Switch checked={board} label="Show me on the leaderboard" onCheckedChange={async (v) => { setBoard(v); await updateProfileAction({ showOnLeaderboard: v }); }} />
+            <Switch checked={board} label={t("Show me on the leaderboard")} onCheckedChange={async (v) => { setBoard(v); await updateProfileAction({ showOnLeaderboard: v }); }} />
           </label>
           <Button variant="outline" asChild>
             <a href="/api/export" download>
-              <Download /> Download my data
-            </a>
+              <Download /> {t("Download my data")}</a>
           </Button>
         </div>
       </Section>
 
-      <Section title="Sign-in" hint="Passkeys use Face ID, Touch ID or your phone: no password to remember.">
+      <Section title={t("Sign-in")} hint={t("Passkeys use Face ID, Touch ID or your phone: no password to remember.")}>
         <Button
           variant="outline"
           disabled={user.isDemo}
           onClick={async () => {
             const r = await authClient.passkey.addPasskey({ name: navigator.platform || "This device" });
             if (r?.error) toast.error(r.error.message ?? "Could not add a passkey.");
-            else toast("Passkey added. Next time, sign in with one touch.");
+            else toast(t("Passkey added. Next time, sign in with one touch."));
           }}
         >
-          <Fingerprint /> Add a passkey
-        </Button>
+          <Fingerprint /> {t("Add a passkey")}</Button>
       </Section>
 
-      <Section title="Live tutorials" hint="Replay the guided tours any time, or ask the assistant to show you something.">
+      <Section title={t("Live tutorials")} hint={t("Replay the guided tours any time, or ask the assistant to show you something.")}>
         <div className="flex flex-wrap gap-2">
           {[
             ["app", "The app in 60 seconds"],
@@ -207,7 +204,7 @@ export function SettingsView({
             ["connections", "Connections"],
           ].map(([k, l]) => (
             <Button key={k} variant="soft" size="sm" onClick={() => startTour(k!)}>
-              <GraduationCap /> {l}
+              <GraduationCap /> {t(l!)}
             </Button>
           ))}
         </div>

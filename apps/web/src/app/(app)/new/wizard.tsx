@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -27,6 +28,7 @@ type WeekView = {
 const STEPS = ["Hobby", "Goal", "Level", "Time", "Plan"] as const;
 
 export function NewGoalWizard({ firstName, firstTime }: { firstName: string; firstTime: boolean }) {
+  const t = useT();
   const router = useRouter();
   const [step, setStep] = React.useState(0);
   const [dir, setDir] = React.useState(1);
@@ -63,8 +65,8 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
   return (
     <div className="mx-auto max-w-3xl">
       <div className="mb-8">
-        <div className="eyebrow mb-2">{firstTime ? `Welcome${firstName ? `, ${firstName}` : ""}` : "New goal"}</div>
-        <h1 className="title">{["What do you want to learn?", "What is the goal?", "Where are you starting?", "When can you practise?", "Your plan"][step]}</h1>
+        <div className="eyebrow mb-2">{firstTime ? `Welcome${firstName ? `, ${firstName}` : ""}` : t("New goal")}</div>
+        <h1 className="title">{t(["What do you want to learn?", "What is the goal?", "Where are you starting?", "When can you practise?", "Your plan"][step]!)}</h1>
         <div className="mt-6 flex gap-2">
           {STEPS.map((s, i) => (
             <div key={s} className="h-1.5 flex-1 overflow-hidden rounded-full bg-wash">
@@ -110,7 +112,7 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                         <motion.span className="text-[30px]" animate={active ? { rotate: [0, -12, 10, 0], scale: [1, 1.2, 1] } : {}} transition={{ duration: 0.5 }}>
                           {h.emoji}
                         </motion.span>
-                        <span className="text-[14px] font-medium">{h.name}</span>
+                        <span className="text-[14px] font-medium">{t(h.name)}</span>
                       </motion.button>
                     );
                   })}
@@ -118,15 +120,13 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                 <div className="mt-4">
                   {ownOpen ? (
                     <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex gap-2">
-                      <Input autoFocus value={own} maxLength={32} onChange={(e) => setOwn(e.target.value)} placeholder="Name your hobby (e.g. any skill you want)" />
+                      <Input autoFocus value={own} maxLength={32} onChange={(e) => setOwn(e.target.value)} placeholder={t("Name your hobby (e.g. any skill you want)")} />
                       <Button variant="ghost" onClick={() => setOwnOpen(false)}>
-                        Cancel
-                      </Button>
+                        {t("Cancel")}</Button>
                     </motion.div>
                   ) : (
                     <Button variant="outline" onClick={() => setOwnOpen(true)}>
-                      <Plus /> Your own hobby
-                    </Button>
+                      <Plus /> {t("Your own hobby")}</Button>
                   )}
                 </div>
               </div>
@@ -135,8 +135,7 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
             {step === 1 && (
               <div>
                 <p className="mb-4 text-muted">
-                  Say it the way you would tell a friend. Your coach turns it into weekly milestones and lessons.
-                </p>
+                  {t("Say it the way you would tell a friend. Your coach turns it into weekly milestones and lessons.")}</p>
                 <div className="relative">
                   <Textarea
                     autoFocus
@@ -144,13 +143,13 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                     onChange={(e) => setTarget(e.target.value)}
                     maxLength={200}
                     className="min-h-32 pr-16 text-[18px]"
-                    placeholder="Write your own goal"
+                    placeholder={t("Write your own goal")}
                   />
                   <div className="absolute bottom-3 right-3">
                     <VoiceButton size="lg" onInterim={(t) => setTarget(t)} onText={(t) => setTarget(t)} />
                   </div>
                 </div>
-                <p className="mt-2 text-[13px] text-faint">Tip: press the mic and just talk.</p>
+                <p className="mt-2 text-[13px] text-faint">{t("Tip: press the mic and just talk.")}</p>
               </div>
             )}
 
@@ -173,12 +172,12 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                           <span key={b} className={cn("w-1.5 rounded-full", b <= i ? (level === l ? "bg-accent" : "bg-ink") : "bg-line-strong")} style={{ height: 8 + b * 4 }} />
                         ))}
                       </span>
-                      <span className="font-medium">{l}</span>
+                      <span className="font-medium">{t(l)}</span>
                     </motion.button>
                   ))}
                 </div>
                 <div>
-                  <div className="mb-3 text-[15px] font-medium text-ink">By when?</div>
+                  <div className="mb-3 text-[15px] font-medium text-ink">{t("By when?")}</div>
                   <div className="flex flex-wrap items-center gap-2">
                     {[
                       ["4 weeks", 27],
@@ -196,7 +195,7 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                             deadline === value ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink",
                           )}
                         >
-                          {label}
+                          {t(label as string)}
                         </button>
                       );
                     })}
@@ -210,7 +209,7 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
               <div className="space-y-8">
                 <div className="grid gap-6 sm:grid-cols-2">
                   <div>
-                    <div className="mb-3 text-[15px] font-medium text-ink">Minutes per session</div>
+                    <div className="mb-3 text-[15px] font-medium text-ink">{t("Minutes per session")}</div>
                     <div className="flex flex-wrap gap-2">
                       {[15, 20, 30, 45, 60, 90].map((m) => (
                         <button key={m} type="button" onClick={() => setMinutes(m)} className={cn("h-10 min-w-14 rounded-full border px-3 text-[14px] tabular transition", minutes === m ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink")}>
@@ -220,7 +219,7 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                     </div>
                   </div>
                   <div>
-                    <div className="mb-3 text-[15px] font-medium text-ink">Sessions per week</div>
+                    <div className="mb-3 text-[15px] font-medium text-ink">{t("Sessions per week")}</div>
                     <div className="flex flex-wrap gap-2">
                       {[1, 2, 3, 4, 5, 6, 7].map((n) => (
                         <button key={n} type="button" onClick={() => setPerWeek(n)} className={cn("size-10 rounded-full border text-[14px] tabular transition", perWeek === n ? "border-ink bg-ink text-on-ink" : "border-line-strong hover:border-ink")}>
@@ -231,21 +230,21 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                   </div>
                 </div>
                 <div>
-                  <div className="mb-1 text-[15px] font-medium text-ink">When are you usually free?</div>
-                  <p className="mb-3 text-[13px] text-muted">Tap the times that work. Sessions go there, and into Google Calendar if it is connected.</p>
+                  <div className="mb-1 text-[15px] font-medium text-ink">{t("When are you usually free?")}</div>
+                  <p className="mb-3 text-[13px] text-muted">{t("Tap the times that work. Sessions go there, and into Google Calendar if it is connected.")}</p>
                   <div className="overflow-x-auto">
                     <div className="grid min-w-[560px] grid-cols-[90px_repeat(7,1fr)] gap-1.5">
                       <div />
                       {DAY_NAMES.map((d) => (
                         <div key={d} className="pb-1 text-center text-[12px] font-medium text-muted">
-                          {d}
+                          {t(d)}
                         </div>
                       ))}
                       {PARTS.map((p) => (
                         <React.Fragment key={p.key}>
                           <div className="flex items-center gap-1.5 text-[13px] text-body">
                             <span>{p.emoji}</span>
-                            {p.label}
+                            {t(p.label)}
                           </div>
                           {DAY_NAMES.map((_, d) => {
                             const k = `${d}:${p.key}`;
@@ -264,7 +263,7 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                                   })
                                 }
                                 className={cn("h-11 rounded-xl border transition-colors", on ? "border-accent bg-accent" : "border-line bg-surface-2 hover:border-line-strong")}
-                                aria-label={`${DAY_NAMES[d]} ${p.label}`}
+                                aria-label={`${t(DAY_NAMES[d]!)} ${t(p.label)}`}
                               >
                                 {on && <Check className="mx-auto size-4 text-white" />}
                               </motion.button>
@@ -291,16 +290,14 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
       {step < 4 && (
         <div className="mt-8 flex items-center justify-between border-t border-line pt-6">
           <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
-            <ArrowLeft /> Back
-          </Button>
+            <ArrowLeft /> {t("Back")}</Button>
           <Button variant={step === 3 ? "accent" : "primary"} size="lg" disabled={!canNext} onClick={() => go(step + 1)}>
             {step === 3 ? (
               <>
-                <Wand2 /> Build my plan
-              </>
+                <Wand2 /> {t("Build my plan")}</>
             ) : (
               <>
-                Continue <ArrowRight />
+                {t("Continue")}{" "}<ArrowRight />
               </>
             )}
           </Button>
@@ -317,6 +314,7 @@ function Generate({
   payload: { hobby: string; target: string; level: string; deadline: string; minutes: number; perWeek: number; freeSlots: Slot[] };
   onDone: (goalId: string) => void;
 }) {
+  const t = useT();
   const [summary, setSummary] = React.useState("");
   const [weeks, setWeeks] = React.useState<WeekView[]>([]);
   const [outline, setOutline] = React.useState<{ week: number; title: string }[]>([]);
@@ -373,11 +371,11 @@ function Generate({
           }
         }
       } catch (e) {
-        if ((e as Error).name !== "AbortError") setError("The connection dropped. Try again.");
+        if ((e as Error).name !== "AbortError") setError(t("The connection dropped. Try again."));
       }
     })();
     return () => ctrl.abort();
-  }, [payload]);
+  }, [payload, t]);
 
   return (
     <div>
@@ -391,7 +389,7 @@ function Generate({
         </motion.div>
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-semibold text-ink">
-            {saved ? `Your plan is ready: ${saved.sessions} sessions over ${saved.weeks} weeks` : error ? "Something went wrong" : `${status}…`}
+            {saved ? `Your plan is ready: ${saved.sessions} sessions over ${saved.weeks} weeks` : error ? t("Something went wrong") : `${status}…`}
           </div>
           <div className="text-[14px] text-muted">
             {saved
@@ -401,7 +399,7 @@ function Generate({
         </div>
         {saved && (
           <Button variant="accent" onClick={() => onDone(saved.goalId)}>
-            Open my plan <ArrowRight />
+            {t("Open my plan")}{" "}<ArrowRight />
           </Button>
         )}
       </div>

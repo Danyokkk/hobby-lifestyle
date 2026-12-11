@@ -36,11 +36,12 @@ export function daysBetween(a: string, b: string): number {
   return Math.round((parseIso(b).getTime() - parseIso(a).getTime()) / 86_400_000);
 }
 
-export function minutesLabel(min: number): string {
-  if (min < 60) return `${min} min`;
+export function minutesLabel(min: number, lang = "en"): string {
+  const [mi, hr] = lang === "ru" ? ["мин", "ч"] : ["min", "h"];
+  if (min < 60) return `${min} ${mi}`;
   const h = Math.floor(min / 60);
   const m = min % 60;
-  return m ? `${h} h ${m} min` : `${h} h`;
+  return m ? `${h} ${hr} ${m} ${mi}` : `${h} ${hr}`;
 }
 
 export function timeToMinutes(hhmm: string): number {

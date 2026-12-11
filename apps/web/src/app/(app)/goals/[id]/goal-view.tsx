@@ -1,4 +1,5 @@
 "use client";
+import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -23,6 +24,7 @@ const STAGES = [
 ] as const;
 
 export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) {
+  const t = useT();
   const router = useRouter();
   const { goal, milestones, sessions } = detail;
   const [tab, setTab] = React.useState<"plan" | "skills" | "sessions">("plan");
@@ -51,23 +53,19 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
         actions={
           <>
             <Button variant="outline" onClick={() => router.push(`/calendar?view=month&date=${today}`)}>
-              <CalendarDays /> Calendar
-            </Button>
+              <CalendarDays /> {t("Calendar")}</Button>
             {confirm ? (
               <>
-                <Button variant="danger" onClick={async () => { await deleteGoalAction(goal.id); toast("Goal deleted"); router.push("/goals"); }}>
-                  Delete for good
-                </Button>
-                <Button variant="ghost" onClick={() => setConfirm(false)}>Keep</Button>
+                <Button variant="danger" onClick={async () => { await deleteGoalAction(goal.id); toast(t("Goal deleted")); router.push("/goals"); }}>
+                  {t("Delete for good")}</Button>
+                <Button variant="ghost" onClick={() => setConfirm(false)}>{t("Keep")}</Button>
               </>
             ) : (
               <>
-                <Button variant="ghost" onClick={async () => { await archiveGoalAction(goal.id); toast("Goal archived"); router.push("/goals"); }}>
-                  <Archive /> Archive
-                </Button>
+                <Button variant="ghost" onClick={async () => { await archiveGoalAction(goal.id); toast(t("Goal archived")); router.push("/goals"); }}>
+                  <Archive /> {t("Archive")}</Button>
                 <Button variant="ghost" onClick={() => setConfirm(true)}>
-                  <Trash2 /> Delete
-                </Button>
+                  <Trash2 /> {t("Delete")}</Button>
               </>
             )}
           </>
@@ -94,9 +92,9 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
         onChange={setTab}
         layoutId="goal-tab"
         options={[
-          { value: "plan", label: "Milestones" },
-          { value: "skills", label: "Skill board" },
-          { value: "sessions", label: "Sessions" },
+          { value: "plan", label: t("Milestones") },
+          { value: "skills", label: t("Skill board") },
+          { value: "sessions", label: t("Sessions") },
         ]}
       />
 
@@ -115,9 +113,9 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
                   </span>
                   <div className={cn("card p-5", isNow && "border-line-heavy shadow-[0_0_0_4px_var(--wash)]")}>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-[13px] text-faint">Week {m.week}</span>
-                      {isNow && <Badge tone="accent">This week</Badge>}
-                      {m.done && <Badge tone="green"><Flag /> Reached</Badge>}
+                      <span className="text-[13px] text-faint">{t("Week")}{" "}{m.week}</span>
+                      {isNow && <Badge tone="accent">{t("This week")}</Badge>}
+                      {m.done && <Badge tone="green"><Flag /> {t("Reached")}</Badge>}
                     </div>
                     <div className="mt-1 text-[17px] font-semibold text-ink">{m.title}</div>
                     {m.detail && <p className="mt-1 text-[14px] text-muted">{m.detail}</p>}
@@ -150,7 +148,7 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
                 setSkills((list) => list.map((s) => (s.id === id ? { ...s, stage: st.key } : s)));
                 if (st.key === "mastered") {
                   bigCelebration();
-                  toast("+25 XP", { description: "Skill mastered" });
+                  toast("+25 XP", { description: t("Skill mastered") });
                 }
                 await moveSkillAction(id, st.key);
                 router.refresh();
@@ -158,7 +156,7 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
             >
               <div className="mb-3 flex items-center justify-between px-1">
                 <span className="text-[14px] font-semibold text-ink">
-                  {st.emoji} {st.label}
+                  {st.emoji} {t(st.label)}
                 </span>
                 <span className="text-[12px] text-faint">{skills.filter((s) => s.stage === st.key).length}</span>
               </div>
@@ -187,7 +185,7 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
                             }}
                             className="rounded-full bg-wash px-2 py-0.5 text-[11px] text-muted transition hover:bg-line hover:text-ink"
                           >
-                            → {x.label}
+                            → {t(x.label)}
                           </button>
                         ))}
                       </div>
@@ -207,15 +205,14 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
               <span className="min-w-0 flex-1">
                 <span className={cn("block truncate font-medium text-ink", s.status === "done" && "line-through")}>{s.title}</span>
                 <span className="text-[13px] text-faint">
-                  Week {s.week} · {s.start} · {s.minutes} min
-                </span>
+                  {t("Week")}{" "}{s.week} · {s.start} · {s.minutes} {t("min")}</span>
               </span>
               {s.status === "planned" && s.date >= today ? (
                 <Link href={`/lesson/${s.id}`} onClick={(e) => e.stopPropagation()} className="grid size-9 place-items-center rounded-full bg-wash text-ink transition hover:bg-accent hover:text-white">
                   <Play className="size-4 fill-current" />
                 </Link>
               ) : (
-                <Badge tone={s.status === "done" ? "green" : s.status === "skipped" ? "amber" : "neutral"}>{s.status === "planned" ? "missed" : s.status}</Badge>
+                <Badge tone={s.status === "done" ? "green" : s.status === "skipped" ? "amber" : "neutral"}>{s.status === "planned" ? t("missed") : t(s.status)}</Badge>
               )}
             </button>
           ))}
