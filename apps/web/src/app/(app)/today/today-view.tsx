@@ -330,6 +330,7 @@ function HabitsCard({ habits }: { habits: Data["habits"] }) {
             return (
               <button
                 key={h.id}
+                aria-pressed={done}
                 className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition hover:bg-wash"
                 onClick={async (e) => {
                   const el = e.currentTarget.querySelector("span");

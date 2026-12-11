@@ -1,0 +1,43 @@
+import { expect, test } from "@playwright/test";
+
+test("landing page shows the product and the daan1k credit", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("with a coach that plans every session");
+  await expect(page.getByRole("link", { name: /daan1k/i }).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /Try the live demo/ })).toBeVisible();
+});
+
+test("demo account: Today, live tutorial, habit, calendar, lesson", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try the live demo/ }).click();
+  await page.waitForURL("**/today");
+
+  // First visit: the live tutorial starts by itself and moves with the arrow keys.
+  await expect(page.getByText(/Live tutorial/)).toBeVisible({ timeout: 10_000 });
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByRole("heading", { name: "Your next lesson" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByText(/Live tutorial/)).toBeHidden();
+
+  // The demo always has a lesson today.
+  await expect(page.locator('[data-tour="next-up"]')).toContainText("Start lesson");
+
+  // Ticking a habit flips it at once.
+  const habit = page.locator('[data-tour="habits"] button[aria-pressed]').first();
+  const before = await habit.getAttribute("aria-pressed");
+  await habit.click();
+  await expect(habit).toHaveAttribute("aria-pressed", before === "true" ? "false" : "true");
+
+  await page.goto("/calendar");
+  await expect(page.locator('[data-tour="cal-grid"]')).toBeVisible();
+
+  await page.goto("/today");
+  await page.locator('[data-tour="start-lesson"]').click();
+  await page.waitForURL("**/lesson/**");
+  await expect(page.getByText(/Step 1 of \d+/)).toBeVisible();
+});
+
+test("the MCP server asks for a token", async ({ request }) => {
+  const r = await request.post("/api/mcp", { data: {} });
+  expect(r.status()).toBe(401);
+});
