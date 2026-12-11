@@ -55,7 +55,7 @@ client, Claude Code, mcp-remote and the CLI, and the main flows were clicked thr
 | 9 | Assistant | Done. First words in about 2 s; voice works in English and Russian on any browser. |
 | 10 | Learning loop | Done. Runs by itself every 10 minutes; the first production review made a live coaching tip. |
 | 11 | Admin | Done, with a line showing when the loop last ran. |
-| 12 | Google Calendar | Done. The imported connection syncs every 5 minutes; connecting a new account needs a real Google account test. |
+| 12 | Google Calendar | Done and checked with a real account on 11 Dec: Google sign-in, a new plan placed around the person's busy times (no clashes), every lesson in the Hobby Lifestyle calendar at the right time, and deleted plans or sessions removed from Google within seconds. |
 | 13 | Connections | Done. AI apps connect with the plain URL and "Sign in to Hobby Lifestyle" (OAuth 2.1 with dynamic registration, consent screen, Disconnect that takes effect at once); personal tokens (URL or Bearer header) still work for every client and the CLI. |
 | 14 | Live tutorials | Done. |
 | 15 | Shell | Done, including the notifications bell, ⌘K and EN/RU. |
