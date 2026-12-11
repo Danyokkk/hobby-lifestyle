@@ -128,9 +128,10 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
         </motion.div>
         <motion.h1 className="display mx-auto mt-7 max-w-[980px] text-center" initial={{ opacity: 0, y: 18, filter: "blur(10px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.8, ease }}>
           Learn{" "}
-          <span className="relative inline-grid overflow-hidden align-bottom">
+          {/* Baseline-aligned with "Learn": overflow-clip (unlike hidden) keeps the text baseline; the padding only makes room for descenders. */}
+          <span className="relative inline-grid overflow-clip align-baseline">
             <AnimatePresence mode="popLayout">
-              <motion.span key={WORDS[i]} className="col-start-1 row-start-1 bg-gradient-to-br from-accent to-accent-deep bg-clip-text pb-2 text-transparent" initial={{ y: "100%", opacity: 0 }} animate={{ y: "0%", opacity: 1 }} exit={{ y: "-100%", opacity: 0 }} transition={{ duration: 0.5, ease }}>
+              <motion.span key={WORDS[i]} className="col-start-1 row-start-1 bg-gradient-to-br from-accent to-accent-deep bg-clip-text pb-[0.16em] text-transparent" initial={{ y: "100%", opacity: 0 }} animate={{ y: "0%", opacity: 1 }} exit={{ y: "-100%", opacity: 0 }} transition={{ duration: 0.5, ease }}>
                 {WORDS[i]}
               </motion.span>
             </AnimatePresence>
