@@ -23,12 +23,12 @@ const PARTS = [
 
 function Section({ title, hint, children, guide }: { title: string; hint?: string; children: React.ReactNode; guide?: string }) {
   return (
-    <motion.section data-guide={guide} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid gap-4 border-t border-line py-8 first:border-t-0 first:pt-0 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <motion.section data-guide={guide} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-line py-8 first:border-t-0 first:pt-0 lg:grid-cols-[280px_minmax(0,1fr)]">
       <div>
         <h2 className="text-[16px] font-semibold">{title}</h2>
         {hint && <p className="mt-1 text-[14px] text-muted">{hint}</p>}
       </div>
-      <div>{children}</div>
+      <div className="min-w-0">{children}</div>
     </motion.section>
   );
 }

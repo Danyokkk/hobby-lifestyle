@@ -73,7 +73,7 @@ export function SessionSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={s.title} description={`${row.g.emoji} ${row.g.hobby} · week ${s.week}`}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={s.title} description={`${row.g.emoji} ${t(row.g.hobby)} · ${t("week {n}", { n: s.week })}`}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
@@ -163,7 +163,7 @@ export function SessionSheet({
               >
                 <Check /> {t("Mark done")}</Button>
               {s.status !== "skipped" && (
-                <Button variant="ghost" size="lg" loading={busy === "skip"} onClick={() => act("skip", () => skipSessionAction(s.id), () => onOpenChange(false))}>
+                <Button variant="ghost" size="lg" loading={busy === "skip"} onClick={() => act("skip", () => skipSessionAction(s.id), () => (onOpenChange(false), toast(t("Session skipped. The rest of your plan stays the same."))))}>
                   <SkipForward /> {t("Skip")}</Button>
               )}
             </>

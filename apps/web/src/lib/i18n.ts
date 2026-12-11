@@ -441,6 +441,10 @@ export const RU: Record<string, string> = {
   'Install it once with Node 22+, sign in with your token, then try: today, week, done <id>, move <id> <date> <time>, ask "…".':
     "Установите один раз (Node 22+), войдите с токеном и попробуйте: today, week, done <id>, move <id> <date> <time>, ask \"…\".",
   "Add the server": "Добавьте сервер",
+  "{n}× {min} min a week": "{n}× по {min} мин в неделю",
+  "{n} sessions this month · {done} done": "Занятий в этом месяце: {n} · выполнено: {done}",
+  "week {n}": "неделя {n}",
+  "Session skipped. The rest of your plan stays the same.": "Занятие пропущено. Остальной план не меняется.",
   "Gemini app: Customize → Connected Apps → + Custom → Cloud MCP → paste the URL → Next. Sign in to Hobby Lifestyle and press Allow.": "Приложение Gemini: Customize → Connected Apps → + Custom → Cloud MCP → вставьте адрес → Next. Войдите в Hobby Lifestyle и нажмите «Разрешить».",
   "Cursor → Settings → Tools & MCP → Add Custom MCP, paste this into mcp.json. Then press Connect next to Hobby Lifestyle and sign in.": "Cursor → Settings → Tools & MCP → Add Custom MCP, вставьте это в mcp.json. Затем нажмите Connect рядом с Hobby Lifestyle и войдите.",
   "Prefer a token? Use the second version instead.": "Удобнее токен? Используйте второй вариант.",

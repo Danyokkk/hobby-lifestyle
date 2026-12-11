@@ -487,7 +487,7 @@ function Generate({
             if (ev.type === "summary") setSummary(ev.text ?? "");
             if (ev.type === "milestone" && typeof ev.week === "number") {
               const m = { week: ev.week, title: ev.title ?? "" };
-              setStatus(`Outline ready: writing the lessons`);
+              setStatus("Outline ready: writing the lessons");
               setOutline((o) => [...o.filter((x) => x.week !== m.week), m].sort((a, b) => a.week - b.week));
             }
             if (ev.type === "week" && ev.week && typeof ev.week === "object") {
@@ -521,12 +521,14 @@ function Generate({
         </motion.div>
         <div className="min-w-0 flex-1">
           <div className="text-[17px] font-semibold text-ink">
-            {saved ? `Your plan is ready: ${saved.sessions} sessions over ${saved.weeks} weeks` : error ? t("Something went wrong") : `${status}…`}
+            {saved ? t("Your plan is ready: {sessions} sessions over {weeks} weeks", { sessions: saved.sessions, weeks: saved.weeks }) : error ? t("Something went wrong") : `${t(status)}…`}
           </div>
           <div className="text-[14px] text-muted">
             {saved
-              ? `Built in ${(saved.ms / 1000).toFixed(1)} s${fallback ? " (from the built-in coach)" : " by your AI coach"}. Every session has a time, steps and tutorials.`
-              : error || `${payload.target} · ${payload.perWeek}× ${payload.minutes} min a week`}
+              ? fallback
+                ? t("Built in {s} s from the built-in coach. Every session has a time, steps and tutorials.", { s: (saved.ms / 1000).toFixed(1) })
+                : t("Built in {s} s by your AI coach. Every session has a time, steps and tutorials.", { s: (saved.ms / 1000).toFixed(1) })
+              : error || `${payload.target} · ${t("{n}× {min} min a week", { n: payload.perWeek, min: payload.minutes })}`}
           </div>
         </div>
         {saved && (

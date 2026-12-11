@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { reloadForChunkError } from "@/lib/chunk-reload";
 
 /* Install as an app, and lesson reminders (Web Push), shared by Settings and the notification bell. */
 
@@ -60,11 +61,18 @@ export function PwaRegister() {
       store.installed = true;
       emit();
     };
+    // A code file that failed to load (network blip, or a tab left open across a deploy): reload once.
+    const onError = (e: ErrorEvent) => void reloadForChunkError(e.error ?? e.message);
+    const onRejection = (e: PromiseRejectionEvent) => void reloadForChunkError(e.reason);
     window.addEventListener("beforeinstallprompt", onPrompt);
     window.addEventListener("appinstalled", onInstalled);
+    window.addEventListener("error", onError);
+    window.addEventListener("unhandledrejection", onRejection);
     return () => {
       window.removeEventListener("beforeinstallprompt", onPrompt);
       window.removeEventListener("appinstalled", onInstalled);
+      window.removeEventListener("error", onError);
+      window.removeEventListener("unhandledrejection", onRejection);
     };
   }, []);
   return null;

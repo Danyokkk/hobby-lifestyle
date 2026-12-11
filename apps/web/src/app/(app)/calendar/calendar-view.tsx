@@ -268,7 +268,7 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
   return (
     <div>
       <p className="mb-3 text-[14px] text-muted">
-        {monthRows.length ? `${monthRows.length} sessions this month · ${done} done` : t("No sessions this month.")}
+        {monthRows.length ? t("{n} sessions this month · {done} done", { n: monthRows.length, done }) : t("No sessions this month.")}
       </p>
       <div className="card overflow-hidden p-0">
         <div className="grid grid-cols-7 border-b border-line">

@@ -241,7 +241,7 @@ export function SessionRow({ row, onOpen }: { row: SessionWithGoal; onOpen: () =
     <motion.div layout className="group flex items-center gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong">
       <button
         ref={ref}
-        aria-label={done ? "Done" : "Mark done"}
+        aria-label={done ? t("Done") : t("Mark done")}
         disabled={done}
         onClick={async () => {
           setDone(true);

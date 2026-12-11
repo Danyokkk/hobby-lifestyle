@@ -147,7 +147,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
               "flex h-9 w-full items-center gap-2 rounded-full px-3 text-[13px] text-faint transition hover:bg-wash hover:text-ink",
               collapsed && "justify-center px-0",
             )}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            aria-label={collapsed ? t("Expand sidebar") : t("Collapse sidebar")}
           >
             <motion.span animate={{ rotate: collapsed ? 180 : 0 }}>
               <ChevronsLeft className="size-4" />

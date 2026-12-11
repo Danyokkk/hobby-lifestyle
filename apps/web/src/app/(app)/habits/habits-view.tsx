@@ -54,7 +54,7 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
         <select value={perWeek} onChange={(e) => setPerWeek(Number(e.target.value))} className="h-10 rounded-full border border-line-strong bg-surface px-3 text-[14px] text-ink">
           {[7, 6, 5, 4, 3, 2, 1].map((n) => (
             <option key={n} value={n}>
-              {n === 7 ? t("Every day") : `${n}× a week`}
+              {n === 7 ? t("Every day") : t("{n}× a week", { n })}
             </option>
           ))}
         </select>
@@ -106,7 +106,7 @@ function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: num
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-ink">{h.title}</div>
           <div className="text-[13px] text-muted">
-            {h.perWeek === 7 ? t("Every day") : `${h.perWeek}× a week`} · {weekDone}/{h.perWeek} {t("this week")}</div>
+            {h.perWeek === 7 ? t("Every day") : t("{n}× a week", { n: h.perWeek })} · {weekDone}/{h.perWeek} {t("this week")}</div>
         </div>
         <div className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-semibold text-ink">
           <FlameIcon lit={days.has(today)} size={20} /> {streak}
@@ -121,7 +121,7 @@ function HabitCard({ h, i, monday, today, onChange }: { h: HabitWithDays; i: num
           const date = addDays(monday, d);
           const future = date > today;
           return (
-            <button key={date} disabled={future} onClick={(e) => toggle(date, e.currentTarget)} className="flex flex-col items-center gap-1.5 disabled:opacity-30">
+            <button key={date} disabled={future} aria-pressed={days.has(date)} onClick={(e) => toggle(date, e.currentTarget)} className="flex flex-col items-center gap-1.5 disabled:opacity-30">
               <CheckBurst checked={days.has(date)} color={h.color} size={30} />
               <span className={cn("text-[11px]", date === today ? "font-semibold text-ink" : "text-faint")}>{t(DAY_NAMES[d]!)}</span>
             </button>
