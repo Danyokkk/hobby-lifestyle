@@ -28,12 +28,6 @@ const nextConfig: NextConfig = {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
     },
   },
-  async rewrites() {
-    return [
-      // The redirect URI already registered in the Google client (kept from version 1).
-      { source: "/auth/google/callback", destination: "/api/auth/callback/google" },
-    ];
-  },
   async headers() {
     return [
       {
