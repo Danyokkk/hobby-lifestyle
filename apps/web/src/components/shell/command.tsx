@@ -2,7 +2,7 @@
 import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
-import { Command } from "cmdk";
+import { Command, defaultFilter } from "cmdk";
 import { Dialog as D } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
 import { GraduationCap, Moon, Plus, Search, Sparkles } from "lucide-react";
@@ -10,6 +10,10 @@ import { NAV } from "./nav";
 import { useTheme } from "./shell";
 import { openAssistant } from "@/components/assistant/bus";
 import { startTour } from "@/components/tour/bus";
+
+/** "Ask the assistant" always shows, but below any page or action that matches: Enter on "habits" opens Habits. */
+const ASK = "__ask_assistant__";
+const rank = (value: string, search: string, keywords?: string[]) => (value === ASK ? 0.0001 : defaultFilter(value, search, keywords));
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const t = useT();
@@ -44,7 +48,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
               >
                 <D.Title className="sr-only">{t("Search and commands")}</D.Title>
                 <D.Description className="sr-only">{t("Jump anywhere or run a command")}</D.Description>
-                <Command loop className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-3">
+                <Command loop filter={rank} className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-3">
                   <div className="flex items-center gap-3 border-b border-line px-5">
                     <Search className="size-[18px] text-faint" />
                     <Command.Input
@@ -57,13 +61,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                   <Command.List className="max-h-[52vh] overflow-y-auto p-2">
                     <Command.Empty className="px-3 py-6 text-center text-[14px] text-muted">
                       {t("Press Enter to ask the assistant.")}</Command.Empty>
-                    {query.trim().length > 2 && (
-                      <Command.Group heading={t("Assistant")}>
-                        <Item icon={<Sparkles className="size-4 text-accent" />} onSelect={() => run(() => openAssistant(query))}>
-                          {t("Ask: “")}{query}”
-                        </Item>
-                      </Command.Group>
-                    )}
                     <Command.Group heading={t("Go to")}>
                       {NAV.map((n) => (
                         <Item key={n.href} icon={<n.icon className="size-4" />} onSelect={() => run(() => router.push(n.href))}>
@@ -81,6 +78,13 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                       <Item icon={<Moon className="size-4" />} onSelect={() => run(toggle)}>
                         {t("Toggle dark theme")}</Item>
                     </Command.Group>
+                    {query.trim().length > 2 && (
+                      <Command.Group heading={t("Assistant")}>
+                        <Item value={ASK} icon={<Sparkles className="size-4 text-accent" />} onSelect={() => run(() => openAssistant(query))}>
+                          {t("Ask: “")}{query}”
+                        </Item>
+                      </Command.Group>
+                    )}
                   </Command.List>
                 </Command>
               </motion.div>
@@ -92,9 +96,10 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
   );
 }
 
-function Item({ children, icon, onSelect }: { children: React.ReactNode; icon: React.ReactNode; onSelect: () => void }) {
+function Item({ children, icon, onSelect, value }: { children: React.ReactNode; icon: React.ReactNode; onSelect: () => void; value?: string }) {
   return (
     <Command.Item
+      value={value}
       onSelect={onSelect}
       className="flex h-11 cursor-pointer items-center gap-3 rounded-xl px-3 text-[14px] text-body data-[selected=true]:bg-wash data-[selected=true]:text-ink"
     >

@@ -1,5 +1,5 @@
 "use client";
-import { useT } from "@/lib/i18n-client";
+import { useT, useLocale } from "@/lib/i18n-client";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -24,6 +24,7 @@ const STAGES = [
 ] as const;
 
 export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) {
+  const locale = useLocale();
   const t = useT();
   const router = useRouter();
   const { goal, milestones, sessions } = detail;
@@ -77,7 +78,7 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
           ["Progress", `${Math.round(pct * 100)}%`],
           ["Sessions done", `${done} / ${sessions.length}`],
           ["Week", `${currentWeek} of ${goal.weeks}`],
-          ["Deadline", formatDay(goal.deadline).split(",").slice(-1)[0]?.trim() ?? goal.deadline],
+          ["Deadline", formatDay(goal.deadline, locale).split(",").slice(-1)[0]?.trim() ?? goal.deadline],
         ].map(([k, v], i) => (
           <motion.div key={k} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.05 }} className="card p-4">
             <div className="text-[12px] text-faint">{k}</div>
@@ -123,7 +124,7 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
                       {weekSessions.map((s) => (
                         <button key={s.id} onClick={() => setOpen({ s, g })} className={cn("rounded-full border px-3 py-1 text-[12px] transition hover:border-line-strong", s.status === "done" ? "border-transparent bg-green-bg text-green" : s.status === "skipped" ? "border-line text-faint line-through" : "border-line text-body")}>
                           {s.status === "done" ? "✓ " : ""}
-                          {s.title} · {formatDay(s.date).split(",")[0]}
+                          {s.title} · {formatDay(s.date, locale).split(",")[0]}
                         </button>
                       ))}
                     </div>
@@ -201,7 +202,7 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
         <div className="space-y-2">
           {sessions.map((s) => (
             <button key={s.id} onClick={() => setOpen({ s, g })} className="card flex w-full items-center gap-4 p-4 text-left transition hover:border-line-strong">
-              <span className="w-28 shrink-0 text-[13px] text-muted">{formatDay(s.date).split(",").slice(0, 2).join(",")}</span>
+              <span className="w-28 shrink-0 text-[13px] text-muted">{formatDay(s.date, locale).split(",").slice(0, 2).join(",")}</span>
               <span className="min-w-0 flex-1">
                 <span className={cn("block truncate font-medium text-ink", s.status === "done" && "line-through")}>{s.title}</span>
                 <span className="text-[13px] text-faint">

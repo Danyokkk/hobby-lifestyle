@@ -1,5 +1,5 @@
 "use client";
-import { useT } from "@/lib/i18n-client";
+import { useT, useLocale } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -19,13 +19,15 @@ type Tok = { id: string; name: string; prefix: string; createdAt: Date; lastUsed
 
 const CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.app.created", "https://www.googleapis.com/auth/calendar.freebusy"];
 
-function ago(d: Date | null) {
-  if (!d) return "never";
-  const s = Math.round((Date.now() - new Date(d).getTime()) / 1000);
-  if (s < 60) return "just now";
-  if (s < 3600) return `${Math.round(s / 60)} min ago`;
-  if (s < 86400) return `${Math.round(s / 3600)} h ago`;
-  return new Date(d).toLocaleDateString();
+/** "5 minutes ago" in the app's language. */
+function ago(d: Date | null, locale: string, t: (text: string) => string) {
+  if (!d) return t("never");
+  const s = Math.round((new Date(d).getTime() - Date.now()) / 1000);
+  if (Math.abs(s) < 60) return t("just now");
+  const rtf = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (Math.abs(s) < 3600) return rtf.format(Math.round(s / 60), "minute");
+  if (Math.abs(s) < 86400) return rtf.format(Math.round(s / 3600), "hour");
+  return new Date(d).toLocaleDateString(locale);
 }
 
 function CopyBox({ value, label }: { value: string; label?: string }) {
@@ -54,6 +56,7 @@ function CopyBox({ value, label }: { value: string; label?: string }) {
 const CLIENTS = ["ChatGPT", "Claude", "Gemini", "Cursor", "OpenClaw", "CLI"] as const;
 
 export function ConnectionsView({ base, googleEnabled, calendar, tokens, justConnected, isDemo }: { base: string; googleEnabled: boolean; calendar: Cal; tokens: Tok[]; justConnected: boolean; isDemo: boolean }) {
+  const locale = useLocale();
   const t = useT();
   const router = useRouter();
   const [cal, setCal] = useSynced(calendar);
@@ -132,7 +135,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
     <Badge>{t("Not connected")}</Badge>
   ) : cal.status === "ok" || cal.status === "new" || cal.status === "syncing" ? (
     <Badge tone="green">
-      <Check /> {t("Connected · synced")}{" "}{ago(cal.lastSyncAt)}
+      <Check /> {t("Connected · synced")}{" "}{ago(cal.lastSyncAt, locale, t)}
     </Badge>
   ) : cal.status === "setup" ? (
     <Badge tone="amber">{t("Calendar API is off in Google Cloud")}</Badge>
@@ -269,7 +272,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
                   <div className="min-w-0 flex-1">
                     <div className="truncate text-[14px] font-medium text-ink">{tok.name}</div>
                     <div className="font-mono text-[12px] text-faint">
-                      {tok.prefix}… · {t("used {when}", { when: ago(tok.lastUsedAt) })}
+                      {tok.prefix}… · {t("used {when}", { when: ago(tok.lastUsedAt, locale, t) })}
                     </div>
                   </div>
                   <button onClick={async () => { await revokeTokenAction(tok.id); toast(t("Token revoked")); router.refresh(); }} className="grid size-8 place-items-center rounded-full text-faint hover:bg-wash hover:text-red" aria-label={t("Revoke")}>

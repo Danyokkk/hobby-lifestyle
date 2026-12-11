@@ -441,6 +441,7 @@ export const RU: Record<string, string> = {
   'Install it once with Node 22+, sign in with your token, then try: today, week, done <id>, move <id> <date> <time>, ask "…".':
     "Установите один раз (Node 22+), войдите с токеном и попробуйте: today, week, done <id>, move <id> <date> <time>, ask \"…\".",
   "Add the server": "Добавьте сервер",
+  "Moved to {when}": "Перенесено на {when}",
   "Notifications": "Уведомления",
   "Notifications: {n} new": "Уведомления: новых {n}",
   "Mark all read": "Прочитать все",

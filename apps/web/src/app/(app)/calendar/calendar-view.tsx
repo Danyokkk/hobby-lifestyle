@@ -41,7 +41,7 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
     view === "month"
       ? parseIso(date).toLocaleDateString(locale, { month: "long", year: "numeric" })
       : view === "day"
-        ? formatDay(date)
+        ? formatDay(date, locale)
         : (() => {
             const ws = weekStart(date);
             const we = addDays(ws, 6);
@@ -54,7 +54,7 @@ export function CalendarView({ rows, date, view }: { rows: SessionWithGoal[]; da
     setLocal((rs) => rs.map((r) => (r.s.id === id ? { ...r, s: { ...r.s, date: newDate, start } } : r)));
     try {
       await rescheduleSessionAction(id, { date: newDate, start });
-      toast(`Moved to ${formatDay(newDate)}, ${start}`, { description: t("Google Calendar follows in a moment.") });
+      toast(t("Moved to {when}", { when: `${formatDay(newDate, locale)}, ${start}` }), { description: t("Google Calendar follows in a moment.") });
       router.refresh();
     } catch {
       toast.error(t("Could not move it."));
@@ -312,6 +312,7 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
 }
 
 function Agenda({ from, rows, onOpen }: { from: string; rows: SessionWithGoal[]; onOpen: (r: SessionWithGoal) => void }) {
+  const locale = useLocale();
   const t = useT();
   const upcoming = rows.filter((r) => r.s.date >= from);
   const groups = new Map<string, SessionWithGoal[]>();
@@ -322,7 +323,7 @@ function Agenda({ from, rows, onOpen }: { from: string; rows: SessionWithGoal[];
       {[...groups.entries()].slice(0, 21).map(([d, items], gi) => (
         <motion.div key={d} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: gi * 0.03 }}>
           <div className="mb-2 flex items-baseline gap-3">
-            <span className="text-[15px] font-semibold text-ink">{formatDay(d)}</span>
+            <span className="text-[15px] font-semibold text-ink">{formatDay(d, locale)}</span>
             {d === isoDate() && <span className="text-[12px] font-medium text-accent">{t("Today")}</span>}
           </div>
           <div className="space-y-2">
