@@ -14,6 +14,7 @@ import {
   user,
   xpEvent,
   type FreeSlot,
+  googleLink,
 } from "@hobby/db";
 import { addDays, daysBetween, isoDate, parseIso, weekStart } from "@/lib/utils";
 import type { GoalInput, PlanDraft, ScheduledSession } from "./planner";
@@ -196,7 +197,17 @@ export async function archiveGoal(userId: string, goalId: string) {
 
 export async function deleteGoal(userId: string, goalId: string) {
   await db().delete(goal).where(and(eq(goal.id, goalId), eq(goal.userId, userId)));
+  await calendarNeedsFullRead(userId);
   queueCalendarSync(userId);
+}
+
+/**
+ * A hard delete changes nothing in Google, so the next sync's incremental read would never see the
+ * events left behind. Forget the sync position: the next sync reads the whole Hobby Lifestyle
+ * calendar and removes every event whose session no longer exists.
+ */
+async function calendarNeedsFullRead(userId: string) {
+  await db().update(googleLink).set({ syncToken: "" }).where(eq(googleLink.userId, userId));
 }
 
 /* ------------------------------------------------------------------ Sessions */
@@ -276,6 +287,7 @@ export async function completeSession(
 
 export async function deleteSession(userId: string, id: string) {
   await db().delete(practice).where(and(eq(practice.id, id), eq(practice.userId, userId)));
+  await calendarNeedsFullRead(userId);
   queueCalendarSync(userId);
 }
 
