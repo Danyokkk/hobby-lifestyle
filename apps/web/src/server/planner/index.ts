@@ -250,6 +250,42 @@ const milestoneSchema = z.object({
   detail: z.string().catch("").transform((t) => t.slice(0, 300)),
 });
 
+const text = (v: unknown, max: number): string => (typeof v === "string" ? v.trim().slice(0, max) : typeof v === "number" ? String(v) : "");
+
+/**
+ * One AI lesson, read leniently: the model's JSON varies a little between runs (name for title, plain-string
+ * steps, null tips, 7.5 minutes). Anything usable is kept; only a lesson with no title is dropped.
+ */
+function looseSession(x: unknown): SessionDraft | null {
+  if (!x || typeof x !== "object") return null;
+  const o = x as Record<string, unknown>;
+  const title = text(o.title ?? o.name, 90);
+  if (!title) return null;
+  const steps = (Array.isArray(o.steps) ? o.steps : [])
+    .map((st): SessionDraft["steps"][number] | null => {
+      if (typeof st === "string") return st.trim() ? { title: st.trim().slice(0, 120), minutes: 5 } : null;
+      if (!st || typeof st !== "object") return null;
+      const so = st as Record<string, unknown>;
+      const t = text(so.title ?? so.name ?? so.step, 120);
+      if (!t) return null;
+      const m = Math.round(Number(so.minutes ?? so.min ?? so.duration));
+      const tip = text(so.tip ?? so.cue, 240);
+      return { title: t, minutes: Number.isFinite(m) && m >= 1 ? Math.min(m, 180) : 5, ...(tip ? { tip } : {}) };
+    })
+    .filter((st): st is SessionDraft["steps"][number] => st !== null)
+    .slice(0, 8);
+  const resources = (Array.isArray(o.resources) ? o.resources : o.resource ? [o.resource] : [])
+    .map((r) => {
+      if (!r || typeof r !== "object") return null;
+      const ro = r as Record<string, unknown>;
+      const t = text(ro.title ?? ro.name, 140);
+      return t ? { title: t, url: text(ro.url, 400), kind: text(ro.kind, 30) || "Video", source: text(ro.source, 60) } : null;
+    })
+    .filter((r): r is SessionDraft["resources"][number] => r !== null)
+    .slice(0, 4);
+  return { title, detail: text(o.detail ?? o.focus ?? o.description, 400), steps, resources };
+}
+
 /**
  * Streams the AI curriculum in one call: the summary and the whole outline (one milestone per
  * week) arrive within seconds, then each week's lessons. (The AI account answers one request at a
@@ -297,8 +333,17 @@ Minutes per session: ${input.minutes}`;
       const base = fallback.weeks[n - 1];
       if (!base || done.has(n)) return;
       const milestone = milestones.get(n) ?? (obj.milestone as { title: string; detail: string } | undefined) ?? base.milestone;
-      const parsed = weekDraftSchema.safeParse({ ...obj, milestone: { title: milestone.title, detail: milestone.detail || base.milestone.detail } });
-      if (!parsed.success) return;
+      const raw = (Array.isArray(obj.sessions) ? obj.sessions : Array.isArray(obj.lessons) ? obj.lessons : Array.isArray(obj.items) ? obj.items : []) as unknown[];
+      const sessions = raw.map(looseSession).filter((x): x is SessionDraft => x !== null);
+      const parsed = weekDraftSchema.safeParse({
+        week: n,
+        milestone: { title: milestone.title.slice(0, 100), detail: (milestone.detail || base.milestone.detail).slice(0, 300) },
+        sessions,
+      });
+      if (!parsed.success) {
+        console.warn(`[planner] week ${n} rejected:`, parsed.error.issues.slice(0, 3).map((i) => `${i.path.join(".")}: ${i.message}`).join("; "));
+        return;
+      }
       const w = parsed.data;
       w.sessions = w.sessions.slice(0, input.perWeek);
       while (w.sessions.length < input.perWeek) w.sessions.push(base.sessions[w.sessions.length % base.sessions.length]!);
