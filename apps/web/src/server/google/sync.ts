@@ -98,6 +98,43 @@ function eventBody(s: typeof practice.$inferSelect, g: { hobby: string; emoji: s
   };
 }
 
+/* ------------------------------------------------------------------ Busy times */
+
+const FREEBUSY_SCOPE = "https://www.googleapis.com/auth/calendar.freebusy";
+
+/**
+ * Times the person is busy in their main Google Calendar (meetings, classes, work), as local
+ * date + start + minutes, so new plans are scheduled around them. Empty when not connected.
+ */
+export async function googleBusy(userId: string, from: string, to: string, tz: string): Promise<{ date: string; start: string; minutes: number }[]> {
+  const a = await googleAccount(userId);
+  if (!a?.refreshToken || !(a.scope ?? "").includes(FREEBUSY_SCOPE)) return [];
+  const token = await accessToken(userId);
+  const out: { date: string; start: string; minutes: number }[] = [];
+  // Google answers at most a few months per request: ask in 8-week pieces.
+  for (let chunk = from; chunk <= to; chunk = addDays(chunk, 56)) {
+    const end = addDays(chunk, 56) < to ? addDays(chunk, 56) : addDays(to, 1);
+    const r = await call<{ calendars?: Record<string, { busy?: { start: string; end: string }[] }> }>(token, "POST", "/freeBusy", {
+      timeMin: new Date(`${chunk}T00:00:00Z`).toISOString(),
+      timeMax: new Date(new Date(`${end}T00:00:00Z`).getTime() + 86400_000).toISOString(),
+      timeZone: tz,
+      items: [{ id: "primary" }],
+    });
+    for (const b of r.calendars?.primary?.busy ?? []) {
+      let s = localParts(b.start, tz);
+      const e = localParts(b.end, tz);
+      // Split across midnight so each piece belongs to one local day.
+      for (let guard = 0; guard < 62 && s.date <= e.date; guard++) {
+        const startMin = timeToMinutes(s.time);
+        const endMin = s.date === e.date ? timeToMinutes(e.time) : 24 * 60;
+        if (endMin > startMin) out.push({ date: s.date, start: s.time, minutes: endMin - startMin });
+        s = { date: addDays(s.date, 1), time: "00:00" };
+      }
+    }
+  }
+  return out;
+}
+
 /* ------------------------------------------------------------------ Sync */
 
 const syncing = new Set<string>();

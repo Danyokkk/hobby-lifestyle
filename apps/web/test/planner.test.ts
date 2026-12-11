@@ -99,6 +99,24 @@ describe("schedule", () => {
     for (const s of out) for (const b of busy) expect(`${s.date} ${s.start}`).not.toBe(`${b.date} ${b.start}`);
     expect(out).toHaveLength(24);
   });
+  it("fits around Google Calendar events: slides a lesson past a meeting, skips a busy evening", () => {
+    const g = input();
+    const busy: { date: string; start: string; minutes: number }[] = [];
+    for (let d = TODAY; d <= g.deadline; d = addDays(d, 1)) {
+      const day = (new Date(`${d}T12:00:00`).getDay() + 6) % 7;
+      if (day === 0) busy.push({ date: d, start: "18:00", minutes: 60 }); // Monday meeting until 19:00
+      if (day === 2) busy.push({ date: d, start: "17:00", minutes: 300 }); // Wednesday evening class
+    }
+    const out = schedule(builtinDraft(g, 8), g, TODAY, busy);
+    expect(out).toHaveLength(24);
+    const overlap = (s: { date: string; start: string; minutes: number }) =>
+      busy.some((b) => b.date === s.date && timeToMinutes(s.start) < timeToMinutes(b.start) + b.minutes && timeToMinutes(b.start) < timeToMinutes(s.start) + s.minutes);
+    expect(out.filter(overlap)).toEqual([]);
+    const mondays = out.filter((s) => (new Date(`${s.date}T12:00:00`).getDay() + 6) % 7 === 0);
+    expect(mondays.length).toBeGreaterThan(0);
+    expect(mondays.every((s) => s.start === "19:00")).toBe(true);
+    expect(out.some((s) => (new Date(`${s.date}T12:00:00`).getDay() + 6) % 7 === 2 && timeToMinutes(s.start) >= 17 * 60)).toBe(false);
+  });
   it("falls back to evening slots when no free time is given", () => {
     const g = input({ freeSlots: [] });
     const out = schedule(builtinDraft(g, 2), g, TODAY);

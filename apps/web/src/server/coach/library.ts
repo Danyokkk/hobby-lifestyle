@@ -116,19 +116,25 @@ async function verify(item: LibraryItem): Promise<LibraryItem | null> {
   const signal = AbortSignal.timeout(7000);
   try {
     const vid = youtubeId(item.url);
-    if (/youtube\.com|youtu\.be/.test(item.url)) {
+    if (vid) {
       const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent(item.url)}`, { signal });
-      if (!r.ok) return null;
+      if (!r.ok) return drop(item, `oEmbed ${r.status}`);
       const o = (await r.json()) as { title?: string; author_name?: string };
-      return { ...item, url: vid ? `https://www.youtube.com/watch?v=${vid}` : item.url, kind: vid ? "video" : "channel", title: o.title || item.title, source: o.author_name || item.source };
+      return { ...item, url: `https://www.youtube.com/watch?v=${vid}`, kind: "video", title: o.title || item.title, source: o.author_name || item.source };
     }
+    if (/youtube\.com\/(@|channel\/|c\/|user\/|playlist)/.test(item.url)) item = { ...item, kind: item.url.includes("playlist") ? "course" : "channel" };
     const r = await fetch(item.url, { method: "GET", redirect: "follow", signal, headers: { "user-agent": "Mozilla/5.0 (compatible; HobbyLifestyleLinkCheck/1.0)", accept: "text/html,*/*" } });
     void r.body?.cancel();
     // Some sites refuse automated requests (403/429) though the page is real; 404s and dead hosts are dropped.
-    return r.ok || r.status === 403 || r.status === 429 || r.status === 405 ? item : null;
-  } catch {
-    return null;
+    return r.ok || r.status === 403 || r.status === 429 || r.status === 405 ? item : drop(item, `HTTP ${r.status}`);
+  } catch (err) {
+    return drop(item, err instanceof Error ? err.message : "failed");
   }
+}
+
+function drop(item: LibraryItem, why: string): null {
+  console.warn(`[library] dropped ${item.url} (${why})`);
+  return null;
 }
 
 /** Gives each planned lesson the videos picked for its week (before the search links it already had). */

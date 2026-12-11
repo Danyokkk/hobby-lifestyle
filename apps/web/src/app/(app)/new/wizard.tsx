@@ -27,7 +27,7 @@ type WeekView = {
 
 const STEPS = ["Hobby", "Goal", "Level", "Time", "Plan"] as const;
 
-export function NewGoalWizard({ firstName, firstTime }: { firstName: string; firstTime: boolean }) {
+export function NewGoalWizard({ firstName, firstTime, google = false }: { firstName: string; firstTime: boolean; google?: boolean }) {
   const t = useT();
   const router = useRouter();
   const [step, setStep] = React.useState(0);
@@ -240,6 +240,11 @@ export function NewGoalWizard({ firstName, firstTime }: { firstName: string; fir
                 <div>
                   <div className="mb-1 text-[15px] font-medium text-ink">{t("When are you usually free?")}</div>
                   <p className="mb-3 text-[13px] text-muted">{t("Tap the times that work. Sessions go there, and into Google Calendar if it is connected.")}</p>
+                  {google && (
+                    <p className="mb-3 inline-flex items-center gap-1.5 rounded-full bg-green-bg px-3 py-1 text-[12px] font-medium text-green">
+                      <Check className="size-3.5" /> {t("Google Calendar is connected: lessons avoid your meetings and classes.")}
+                    </p>
+                  )}
                   <div className="overflow-x-auto">
                     <div className="grid min-w-[560px] grid-cols-[90px_repeat(7,1fr)] gap-1.5">
                       <div />

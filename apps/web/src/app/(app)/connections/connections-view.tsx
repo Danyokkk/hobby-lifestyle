@@ -1,4 +1,5 @@
 "use client";
+import { CALENDAR_SCOPES } from "@/lib/google-scopes";
 import { useT, useLocale } from "@/lib/i18n-client";
 import * as React from "react";
 import { useRouter } from "next/navigation";
@@ -17,7 +18,6 @@ import { useSynced } from "@/lib/hooks";
 type Cal = { connected: boolean; hasGoogle: boolean; status: string; lastSyncAt: Date | null; lastError: string; calendarId: string };
 type Tok = { id: string; name: string; prefix: string; createdAt: Date; lastUsedAt: Date | null };
 
-const CALENDAR_SCOPES = ["https://www.googleapis.com/auth/calendar.app.created", "https://www.googleapis.com/auth/calendar.freebusy"];
 
 /** "5 minutes ago" in the app's language. */
 function ago(d: Date | null, locale: string, t: (text: string) => string) {

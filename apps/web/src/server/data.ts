@@ -101,10 +101,22 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
   const style = hobbyStyle(input.hobby);
   const goalId = newId("goal");
   // Times other goals already use, so the new plan never lands on top of them.
-  const busy = await db()
-    .select({ date: practice.date, start: practice.start, minutes: practice.minutes })
-    .from(practice)
-    .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), gte(practice.date, start < isoDate() ? isoDate() : start)));
+  const from = start < isoDate() ? isoDate() : start;
+  const [planned, [prof]] = await Promise.all([
+    db()
+      .select({ date: practice.date, start: practice.start, minutes: practice.minutes })
+      .from(practice)
+      .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), gte(practice.date, from))),
+    db().select({ tz: profile.timezone }).from(profile).where(eq(profile.userId, userId)),
+  ]);
+  // And everything already in their Google Calendar (work, classes, plans), when it is connected.
+  const google = await import("./google/sync")
+    .then((m) => m.googleBusy(userId, from, input.deadline, prof?.tz || "UTC"))
+    .catch((err) => {
+      console.warn("[plan] Google busy times unavailable:", err instanceof Error ? err.message : err);
+      return [];
+    });
+  const busy = [...planned, ...google];
   const scheduled: ScheduledSession[] = schedule(draft, input, start, busy);
   await db().transaction(async (tx) => {
     await tx.insert(goal).values({

@@ -2,7 +2,7 @@ import "server-only";
 import { z } from "zod";
 import { hobbyStyle } from "@hobby/config";
 import type { FreeSlot, LessonStep, Resource } from "@hobby/db";
-import { addDays, daysBetween, isoDate, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
+import { addDays, daysBetween, isoDate, minutesToTime, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import catalogJson from "./catalog.json";
 import { AIError, aiSettings, streamResponse } from "../ai/openai";
 
@@ -158,7 +158,7 @@ function pickSlots(free: FreeSlot[], perWeek: number, minutes: number): FreeSlot
   return chosen.sort((a, b) => a.day - b.day || timeToMinutes(a.start) - timeToMinutes(b.start));
 }
 
-/** A time already taken in the person's calendar (another goal's session). */
+/** A time already taken: another goal's session, or an event in the person's Google Calendar. */
 export type Busy = { date: string; start: string; minutes: number };
 
 function overlaps(a: Busy, b: Busy): boolean {
@@ -169,12 +169,12 @@ function overlaps(a: Busy, b: Busy): boolean {
 }
 
 /** Every date a weekly slot falls on between two dates (inclusive), earliest first. */
-function occurrences(slots: FreeSlot[], from: string, to: string): { date: string; start: string }[] {
-  const out: { date: string; start: string }[] = [];
+function occurrences(slots: FreeSlot[], from: string, to: string): { date: string; start: string; end: string }[] {
+  const out: { date: string; start: string; end: string }[] = [];
   for (let monday = weekStart(from); monday <= to; monday = addDays(monday, 7))
     for (const s of slots) {
       const date = addDays(monday, s.day);
-      if (date >= from && date <= to) out.push({ date, start: s.start });
+      if (date >= from && date <= to) out.push({ date, start: s.start, end: s.end });
     }
   return out.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 }
@@ -198,11 +198,30 @@ export function schedule(draft: PlanDraft, input: GoalInput, start: string, busy
   const lessons = draft.weeks.flatMap((w) => w.sessions.map((s) => ({ ...s, week: w.week })));
   const slots = pickSlots(input.freeSlots, input.perWeek, minutes);
   const isFree = (o: { date: string; start: string }) => !busy.some((b) => overlaps({ ...o, minutes }, b));
-  const spots = occurrences(slots, from, input.deadline).filter(isFree);
-  const fill = (candidates: { date: string; start: string }[]) => {
+  // The first free start inside the free window (a meeting until 19:00 moves an 18:00 lesson to 19:00).
+  const place = (o: { date: string; start: string; end: string }): { date: string; start: string } | null => {
+    const lo = timeToMinutes(o.start);
+    const hi = Math.min(24 * 60 - minutes, Math.max(lo, timeToMinutes(o.end) - minutes));
+    for (let m = lo; m <= hi; m += 15) {
+      const c = { date: o.date, start: minutesToTime(m) };
+      if (isFree(c)) return c;
+    }
+    return null;
+  };
+  const spots = occurrences(slots, from, input.deadline)
+    .map(place)
+    .filter((o): o is { date: string; start: string } => o !== null);
+  const fill = (candidates: { date: string; start: string; end: string }[]) => {
     const used = new Set(spots.map((o) => o.date));
     const open: { date: string; start: string }[] = [];
-    for (const o of candidates) if (!used.has(o.date) && isFree(o)) { used.add(o.date); open.push(o); }
+    for (const o of candidates) {
+      if (used.has(o.date)) continue;
+      const c = place(o);
+      if (c) {
+        used.add(o.date);
+        open.push(c);
+      }
+    }
     spots.push(...spread(open, lessons.length - spots.length));
   };
   if (spots.length < lessons.length) {

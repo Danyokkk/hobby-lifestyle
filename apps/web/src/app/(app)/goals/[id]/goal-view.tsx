@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { toast } from "sonner";
-import { Archive, CalendarDays, Check, Flag, Play, Trash2 } from "lucide-react";
+import { Archive, CalendarDays, CalendarPlus, Check, Flag, Play, Trash2 } from "lucide-react";
 import type { goalDetail, SessionWithGoal } from "@/server/data";
 import { archiveGoalAction, deleteGoalAction, moveSkillAction } from "@/app/actions";
 import { PageHeader } from "@/components/shell/shell";
@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Segmented } from "@/components/ui/primitives";
 import { SessionSheet, formatDay } from "@/components/app/session-sheet";
 import { GoalDashboard } from "./goal-dashboard";
+import { AddToCalendar } from "./add-to-calendar";
 import { bigCelebration } from "@/lib/celebrate";
 import { cn, daysBetween, isoDate } from "@/lib/utils";
 import { useSynced } from "@/lib/hooks";
@@ -24,7 +25,7 @@ const STAGES = [
   { key: "mastered", label: "Mastered", emoji: "🏆" },
 ] as const;
 
-export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) {
+export function GoalView({ detail, fresh, google, calendarJustConnected }: { detail: Detail; fresh: boolean; google: boolean; calendarJustConnected: boolean }) {
   const locale = useLocale();
   const t = useT();
   const router = useRouter();
@@ -33,12 +34,12 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
   const [open, setOpen] = React.useState<SessionWithGoal | null>(null);
   const [skills, setSkills] = useSynced(detail.skills);
   const [confirm, setConfirm] = React.useState(false);
+  // Right after the plan is built (or back from connecting Google): offer to put it in a calendar.
+  const [calendarOpen, setCalendarOpen] = React.useState(fresh || calendarJustConnected);
   React.useEffect(() => {
-    if (fresh) {
-      bigCelebration();
-      router.replace(`/goals/${goal.id}`, { scroll: false });
-    }
-  }, [fresh, goal.id, router]);
+    if (fresh) bigCelebration();
+    if (fresh || calendarJustConnected) router.replace(`/goals/${goal.id}`, { scroll: false });
+  }, [fresh, calendarJustConnected, goal.id, router]);
 
   const today = isoDate();
   const g = { hobby: goal.hobby, emoji: goal.emoji, color: goal.color, status: goal.status };
@@ -52,7 +53,9 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
         subtitle={goal.summary}
         actions={
           <>
-            <Button variant="outline" onClick={() => router.push(`/calendar?view=month&date=${today}`)}>
+            <Button variant="outline" onClick={() => setCalendarOpen(true)}>
+              <CalendarPlus /> <span className="max-sm:sr-only">{t("Add to calendar")}</span></Button>
+            <Button variant="ghost" onClick={() => router.push(`/calendar?view=month&date=${today}`)}>
               <CalendarDays /> <span className="max-sm:sr-only">{t("Calendar")}</span></Button>
             {confirm ? (
               <>
@@ -209,6 +212,7 @@ export function GoalView({ detail, fresh }: { detail: Detail; fresh: boolean }) 
       )}
 
       <SessionSheet row={open} open={!!open} onOpenChange={(v) => !v && setOpen(null)} />
+      <AddToCalendar open={calendarOpen} onOpenChange={setCalendarOpen} goalId={goal.id} lessons={sessions.filter((s) => s.status === "planned").length} google={google} />
     </div>
   );
 }
