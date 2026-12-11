@@ -36,6 +36,7 @@ and keeps you going with streaks, XP and tiny daily habits.
   be switched off in Settings.
 - **Live tutorials.** Guided tours spotlight the real screen; the assistant starts them on request.
 - **Habits, streaks, XP and levels**, a skill board per goal, stats, and a community leaderboard.
+- **English and Russian.** The language switch in Settings changes the whole app and the assistant.
 - **Your AI, any AI.** An MCP server for ChatGPT, Claude, Gemini, Cursor and OpenClaw, a REST API,
   and the `hobby` command line. Setups are on the Connections page.
 
@@ -51,7 +52,7 @@ How it compares with TickTick and Voiset, and why: [docs/research/competitors.md
 | Sign-in | Better Auth: email and password, Google, passkeys |
 | AI | OpenAI Responses API, streamed; Web Speech API for dictation and speech |
 | Repository | pnpm workspaces and Turborepo: `apps/web`, `packages/{db,config,cli}` |
-| Checks | Vitest, ESLint, GitHub Actions (types, lint, tests, build, Docker image, secret scan) |
+| Checks | Vitest, Playwright, ESLint, GitHub Actions (types, lint, tests, build, the Docker image clicked through, secret scan) |
 
 ## Run it
 
@@ -75,7 +76,7 @@ Settings live in `.env` (checked at start, the app stops with a clear message if
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Google sign-in and Calendar; redirect URI `${PUBLIC_URL}/auth/google/callback` |
 | `ADMIN_PASSWORD` | Opens `/admin` |
 
-Checks: `pnpm -r typecheck`, `pnpm --filter web lint`, `pnpm -r test`.
+Checks: `pnpm -r typecheck`, `pnpm --filter web lint`, `pnpm -r test`, and with the app running `pnpm --filter web test:e2e`.
 
 ## Connect an AI or automate
 
