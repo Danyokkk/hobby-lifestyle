@@ -20,8 +20,17 @@ export function startJobs() {
   };
   const review = safe("assistant review", async () => {
     const { runReview } = await import("./assistant/reviewer");
-    const r = await runReview();
-    if ("reviewed" in r) console.log(`[jobs] assistant review: ${r.reviewed} messages, ${r.created} new, ${r.updated} updated`);
+    const { setSetting } = await import("./settings");
+    let outcome: string;
+    try {
+      const r = await runReview();
+      outcome = "reviewed" in r ? `reviewed ${r.reviewed} messages: ${r.created} new, ${r.updated} updated` : "skipped" in r ? String(r.skipped) : `failed: ${r.error}`;
+    } catch (err) {
+      outcome = `failed: ${err instanceof Error ? err.message : String(err)}`;
+    }
+    console.log(`[jobs] assistant review: ${outcome}`);
+    // A heartbeat for the admin panel: proof the loop is running even when there is nothing to learn yet.
+    await setSetting("learning.lastCheck", { at: new Date().toISOString(), outcome });
   });
   const calendar = safe("calendar sync", async () => {
     const { syncEveryone } = await import("./google/sync");

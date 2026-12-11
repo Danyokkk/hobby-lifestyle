@@ -1,4 +1,5 @@
 import "server-only";
+import { translate } from "@/lib/i18n";
 import { addDays, isoDate } from "@/lib/utils";
 import type { ToolDef } from "../ai/openai";
 import * as data from "../data";
@@ -101,27 +102,29 @@ export const TOOLS: ToolDef[] = [
 
 export type ClientEffect = { kind: "navigate"; href: string } | { kind: "tour"; name: string } | { kind: "refresh" };
 
-/** Short, human labels for the tool chips in the chat. */
-export function toolLabel(name: string, args: Record<string, unknown>): string {
+/** Short, human labels for the tool chips in the chat, in the app's language. */
+export function toolLabel(name: string, args: Record<string, unknown>, lang = "en"): string {
+  const tr = (text: string, vars?: Record<string, string | number>) => translate(text, lang, vars);
+  const v = (k: string) => String(args[k] ?? "");
   switch (name) {
     case "get_overview":
-      return "Looked at your plan";
+      return tr("Looked at your plan");
     case "list_sessions":
-      return "Checked your sessions";
+      return tr("Checked your sessions");
     case "move_session":
-      return `Moved a session to ${args.date} ${args.start}`;
+      return tr("Moved a session to {date} {start}", { date: v("date"), start: v("start") });
     case "complete_session":
-      return "Marked a session done";
+      return tr("Marked a session done");
     case "skip_session":
-      return "Skipped a session";
+      return tr("Skipped a session");
     case "add_session":
-      return `Added “${args.title}”`;
+      return tr("Added “{title}”", { title: v("title") });
     case "create_habit":
-      return `New habit: ${args.title}`;
+      return tr("New habit: {title}", { title: v("title") });
     case "open_page":
-      return `Opening ${args.path}`;
+      return tr("Opening {path}", { path: v("path") });
     case "start_tutorial":
-      return "Starting a live tutorial";
+      return tr("Starting a live tutorial");
     default:
       return name;
   }

@@ -97,13 +97,21 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, justCon
       code: [{ label: "~/.cursor/mcp.json", value: JSON.stringify({ mcpServers: { "hobby-lifestyle": { url: mcpUrl, headers: { Authorization: `Bearer ${token}` } } } }, null, 2) }],
     },
     OpenClaw: {
-      steps: ["Add Hobby Lifestyle as an MCP server in your OpenClaw config (any stdio MCP client works the same way through mcp-remote)."],
-      code: [{ label: "MCP server (stdio bridge)", value: JSON.stringify({ mcpServers: { "hobby-lifestyle": { command: "npx", args: ["-y", "mcp-remote", `${mcpUrl}/${token}`] } } }, null, 2) }],
+      steps: [
+        "Run this where OpenClaw runs (2026.6 or newer), then check it: the probe lists the Hobby Lifestyle tools.",
+        "Then ask your OpenClaw agent “What should I practise tonight?”. Any other stdio MCP client works through mcp-remote.",
+      ],
+      code: [
+        { label: "Add the server", value: `openclaw mcp add hobby-lifestyle --url ${mcpUrl}/${token} --transport streamable-http` },
+        { label: "Check it", value: "openclaw mcp doctor hobby-lifestyle --probe" },
+        { label: "Other stdio clients", value: JSON.stringify({ mcpServers: { "hobby-lifestyle": { command: "npx", args: ["-y", "mcp-remote", `${mcpUrl}/${token}`] } } }, null, 2) },
+      ],
     },
     CLI: {
-      steps: ["Run it with Node 22+ (no install needed), then try: today, week, done <id>, move <id> <date> <time>, ask \"…\"."],
+      steps: ["Install it once with Node 22+, sign in with your token, then try: today, week, done <id>, move <id> <date> <time>, ask \"…\"."],
       code: [
-        { label: "Sign in once", value: `npx -y github:Danyokkk/hobby-lifestyle#main -- login ${token}` },
+        { label: "Install", value: "npm install -g github:Danyokkk/hobby-lifestyle" },
+        { label: "Sign in once", value: `hobby login ${token}` },
         { label: "Use it", value: `hobby today\nhobby ask "move tonight's session to tomorrow 19:00"` },
       ],
     },

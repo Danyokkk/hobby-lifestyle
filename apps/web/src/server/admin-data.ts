@@ -78,6 +78,11 @@ export async function knowledgeList() {
   return db().select().from(assistantKnowledge).orderBy(desc(assistantKnowledge.updatedAt)).limit(200);
 }
 
+/** When the automatic reviewer last checked, and what it did. */
+export async function reviewerHeartbeat() {
+  return getSetting<{ at: string; outcome: string } | null>("learning.lastCheck", null);
+}
+
 export async function reviews() {
   return db().select().from(assistantReview).orderBy(desc(assistantReview.startedAt)).limit(20);
 }

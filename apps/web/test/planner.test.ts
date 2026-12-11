@@ -74,6 +74,31 @@ describe("schedule", () => {
     expect([...keys].sort()).toEqual(keys);
     expect(sessions.every((s) => s.minutes === 30)).toBe(true);
   });
+  it("never puts two sessions at the same time, even when the plan starts mid-week", () => {
+    // Started on a Thursday: Monday and Wednesday of week 1 have passed.
+    const keys = sessions.map((s) => `${s.date} ${s.start}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(new Set(sessions.map((s) => s.date)).size).toBe(sessions.length);
+  });
+  it("keeps every lesson when the free time allows it, in curriculum order", () => {
+    expect(sessions).toHaveLength(24);
+    const weeks = sessions.map((s) => s.week);
+    expect([...weeks].sort((a, b) => a - b)).toEqual(weeks);
+  });
+  it("keeps every lesson even when only the usual three evenings are free", () => {
+    const g = input({ freeSlots: input().freeSlots.slice(0, 3), deadline: addDays(TODAY, 6 * 7) });
+    const out = schedule(builtinDraft(g, weeksBetween(TODAY, g.deadline)), g, TODAY);
+    expect(out).toHaveLength(weeksBetween(TODAY, g.deadline) * 3);
+    expect(new Set(out.map((s) => s.date)).size).toBe(out.length);
+    expect(out.every((s) => s.date >= TODAY && s.date <= g.deadline)).toBe(true);
+  });
+  it("leaves the times other goals already use", () => {
+    const busy = sessions.slice(0, 6).map((s) => ({ date: s.date, start: s.start, minutes: 30 }));
+    const g = input();
+    const out = schedule(builtinDraft(g, 8), g, TODAY, busy);
+    for (const s of out) for (const b of busy) expect(`${s.date} ${s.start}`).not.toBe(`${b.date} ${b.start}`);
+    expect(out).toHaveLength(24);
+  });
   it("falls back to evening slots when no free time is given", () => {
     const g = input({ freeSlots: [] });
     const out = schedule(builtinDraft(g, 2), g, TODAY);

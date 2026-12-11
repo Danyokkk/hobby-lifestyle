@@ -10,7 +10,7 @@ export const metadata = { title: "Community" };
 
 export default async function CommunityPage() {
   const user = await requireUser();
-  const [rows, profile] = await Promise.all([leaderboard(30), currentProfile(user.id)]);
+  const [rows, profile] = await Promise.all([leaderboard(30, user.id), currentProfile(user.id)]);
   const tr = (s: string, v?: Record<string, string | number>) => translate(s, profile.lang, v);
   return (
     <div>

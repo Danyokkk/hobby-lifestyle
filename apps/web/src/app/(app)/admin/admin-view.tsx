@@ -5,11 +5,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { toast } from "sonner";
 import { Brain, Check, Eye, Lock, Mic, Pause, Play, Plus, RefreshCw, ThumbsDown, ThumbsUp, Trash2, Wrench, X } from "lucide-react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
-import type { adminOverview, aiAdminSettings, knowledgeList, liveConversations, recentUsers, reviews } from "@/server/admin-data";
+import type { adminOverview, aiAdminSettings, knowledgeList, liveConversations, recentUsers, reviewerHeartbeat, reviews } from "@/server/admin-data";
 import { PageHeader } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Input, Label, Segmented, Textarea } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
+import { useClientValue } from "@/lib/hooks";
 import { knowledgeDeleteAction, knowledgeSaveAction, knowledgeStatusAction, liveAction, runReviewAction, saveAiSettingsAction, unlockAdminAction } from "./actions";
 
 type Live = Awaited<ReturnType<typeof liveConversations>>;
@@ -58,6 +59,7 @@ export function AdminView({
   runs,
   users,
   settings,
+  heartbeat,
 }: {
   overview: Awaited<ReturnType<typeof adminOverview>>;
   live: Live;
@@ -65,6 +67,7 @@ export function AdminView({
   runs: Awaited<ReturnType<typeof reviews>>;
   users: Awaited<ReturnType<typeof recentUsers>>;
   settings: Awaited<ReturnType<typeof aiAdminSettings>>;
+  heartbeat: Awaited<ReturnType<typeof reviewerHeartbeat>>;
 }) {
   const router = useRouter();
   const [tab, setTab] = React.useState<"live" | "knowledge" | "learning" | "settings" | "users">("live");
@@ -111,6 +114,7 @@ export function AdminView({
           </Button>
         }
       />
+      <LoopStatus heartbeat={heartbeat} />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3 xl:grid-cols-6">
         {[
@@ -439,5 +443,20 @@ function SettingsTab({ settings }: { settings: Awaited<ReturnType<typeof aiAdmin
         <RefreshCw /> Save settings
       </Button>
     </form>
+  );
+}
+
+/** Proof the learning loop runs by itself: when the reviewer last checked and what it did. */
+function LoopStatus({ heartbeat }: { heartbeat: { at: string; outcome: string } | null }) {
+  const nowMin = useClientValue(() => Math.floor(Date.now() / 60_000), 0); // minute steps: a stable snapshot
+  if (!heartbeat) return <div className="mb-5 text-[13px] text-muted">Automatic learning: waiting for its first check (runs a minute after start, then every 10 minutes).</div>;
+  const min = nowMin ? Math.max(0, nowMin - Math.floor(Date.parse(heartbeat.at) / 60_000)) : 0;
+  const late = nowMin > 0 && min > 25;
+  return (
+    <div className="mb-5 flex flex-wrap items-center gap-2 text-[13px] text-muted">
+      <span className={cn("size-2 rounded-full", late ? "bg-amber" : "animate-pulse bg-green")} />
+      <span className="font-medium text-ink">Automatic learning {late ? "has not checked lately" : "is on"}</span>
+      <span>· checked {min === 0 ? "just now" : `${min} min ago`} · {heartbeat.outcome}</span>
+    </div>
   );
 }

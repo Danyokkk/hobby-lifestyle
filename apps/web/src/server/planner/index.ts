@@ -158,24 +158,65 @@ function pickSlots(free: FreeSlot[], perWeek: number, minutes: number): FreeSlot
   return chosen.sort((a, b) => a.day - b.day || timeToMinutes(a.start) - timeToMinutes(b.start));
 }
 
-/** Gives every drafted session a real date and time inside the user's free time. */
-export function schedule(draft: PlanDraft, input: GoalInput, start: string): ScheduledSession[] {
-  const today = isoDate();
-  const slots = pickSlots(input.freeSlots, input.perWeek, input.minutes);
-  const monday = weekStart(start);
-  const out: ScheduledSession[] = [];
-  for (const week of draft.weeks) {
-    const base = addDays(monday, (week.week - 1) * 7);
-    week.sessions.forEach((s, i) => {
-      const slot = slots[i % slots.length]!;
-      let date = addDays(base, slot.day);
-      // The first week starts today: sessions already in the past move to the next free day.
-      if (date < today) date = addDays(date, 7 * Math.ceil(daysBetween(date, today) / 7));
-      if (date > input.deadline) return;
-      out.push({ ...s, week: week.week, date, start: slot.start, minutes: input.minutes });
-    });
-  }
+/** A time already taken in the person's calendar (another goal's session). */
+export type Busy = { date: string; start: string; minutes: number };
+
+function overlaps(a: Busy, b: Busy): boolean {
+  if (a.date !== b.date) return false;
+  const as = timeToMinutes(a.start);
+  const bs = timeToMinutes(b.start);
+  return as < bs + b.minutes && bs < as + a.minutes;
+}
+
+/** Every date a weekly slot falls on between two dates (inclusive), earliest first. */
+function occurrences(slots: FreeSlot[], from: string, to: string): { date: string; start: string }[] {
+  const out: { date: string; start: string }[] = [];
+  for (let monday = weekStart(from); monday <= to; monday = addDays(monday, 7))
+    for (const s of slots) {
+      const date = addDays(monday, s.day);
+      if (date >= from && date <= to) out.push({ date, start: s.start });
+    }
   return out.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+}
+
+/** `n` items spread evenly over a list. */
+function spread<T>(list: T[], n: number): T[] {
+  if (n >= list.length) return list;
+  return Array.from({ length: n }, (_, i) => list[Math.floor((i * list.length) / n)]!);
+}
+
+/**
+ * Gives every drafted session a real date and time: the lessons go in order onto the person's usual practice
+ * times from today on, skipping any time another session already uses. When those times run out before the
+ * deadline (a plan started mid-week, or other goals use them), it takes their other free times, then their usual
+ * time on days that have nothing yet. Never two sessions at once, never in the past, never after the deadline.
+ */
+export function schedule(draft: PlanDraft, input: GoalInput, start: string, busy: Busy[] = []): ScheduledSession[] {
+  const today = isoDate();
+  const from = start > today ? start : today;
+  const minutes = input.minutes;
+  const lessons = draft.weeks.flatMap((w) => w.sessions.map((s) => ({ ...s, week: w.week })));
+  const slots = pickSlots(input.freeSlots, input.perWeek, minutes);
+  const isFree = (o: { date: string; start: string }) => !busy.some((b) => overlaps({ ...o, minutes }, b));
+  const spots = occurrences(slots, from, input.deadline).filter(isFree);
+  const fill = (candidates: { date: string; start: string }[]) => {
+    const used = new Set(spots.map((o) => o.date));
+    const open: { date: string; start: string }[] = [];
+    for (const o of candidates) if (!used.has(o.date) && isFree(o)) { used.add(o.date); open.push(o); }
+    spots.push(...spread(open, lessons.length - spots.length));
+  };
+  if (spots.length < lessons.length) {
+    const other = (input.freeSlots.length ? input.freeSlots : DEFAULT_SLOTS).filter(
+      (s) => !slots.includes(s) && timeToMinutes(s.end) - timeToMinutes(s.start) >= Math.min(minutes, 30),
+    );
+    fill(occurrences(other, from, input.deadline));
+  }
+  if (spots.length < lessons.length) {
+    const usual = slots[0]?.start ?? "18:30";
+    fill(occurrences([0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: usual, end: usual })), from, input.deadline));
+  }
+  spots.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
+  return lessons.slice(0, spots.length).map((s, i) => ({ ...s, date: spots[i]!.date, start: spots[i]!.start, minutes }));
 }
 
 /* ------------------------------------------------------------------ AI curriculum (streamed) */

@@ -1,5 +1,6 @@
 {
   "name": "hobby-lifestyle",
+  "version": "2.0.0",
   "private": true,
   "description": "Hobby Lifestyle: an AI coach that turns any hobby goal into a plan, lessons and a calendar.",
   "license": "MIT",
@@ -26,5 +27,8 @@
   },
   "bin": {
     "hobby": "packages/cli/bin/hobby.mjs"
-  }
+  },
+  "files": [
+    "packages/cli/bin"
+  ]
 }

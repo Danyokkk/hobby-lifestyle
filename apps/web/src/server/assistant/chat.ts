@@ -141,7 +141,7 @@ export async function* chat(opts: {
         } catch {
           /* bad arguments: the tool reports the error */
         }
-        yield { type: "tool", name: call.name, label: toolLabel(call.name, args) };
+        yield { type: "tool", name: call.name, label: toolLabel(call.name, args, opts.lang) };
         const { result, effect } = await runTool(opts.userId, call.name, args);
         if (effect) yield { type: "effect", effect };
         toolLog.push({ name: call.name, args, result });

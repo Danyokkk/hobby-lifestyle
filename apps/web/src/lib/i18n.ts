@@ -434,7 +434,33 @@ export const RU: Record<string, string> = {
   "Drag it in Google or in the app: both stay the same, within minutes.": "Перетащите в Google или в приложении: всё совпадёт за пару минут.",
   "MCP server URL": "Адрес MCP-сервера",
   "Connector URL": "Адрес коннектора",
-  "MCP server (stdio bridge)": "MCP-сервер (мост stdio)",
+  "Run this where OpenClaw runs (2026.6 or newer), then check it: the probe lists the Hobby Lifestyle tools.":
+    "Выполните это там, где работает OpenClaw (2026.6 или новее), затем проверьте: probe покажет инструменты Hobby Lifestyle.",
+  "Then ask your OpenClaw agent “What should I practise tonight?”. Any other stdio MCP client works through mcp-remote.":
+    "Затем спросите агента OpenClaw «Что мне практиковать сегодня вечером?». Любой другой stdio-клиент MCP работает через mcp-remote.",
+  'Install it once with Node 22+, sign in with your token, then try: today, week, done <id>, move <id> <date> <time>, ask "…".':
+    "Установите один раз (Node 22+), войдите с токеном и попробуйте: today, week, done <id>, move <id> <date> <time>, ask \"…\".",
+  "Add the server": "Добавьте сервер",
+  "Looked at your plan": "Посмотрел ваш план",
+  "Checked your sessions": "Проверил занятия",
+  "Moved a session to {date} {start}": "Перенёс занятие на {date} {start}",
+  "Marked a session done": "Отметил занятие выполненным",
+  "Skipped a session": "Пропустил занятие",
+  "Added “{title}”": "Добавил «{title}»",
+  "New habit: {title}": "Новая привычка: {title}",
+  "Opening {path}": "Открываю {path}",
+  "Starting a live tutorial": "Запускаю живой урок",
+  "Allow the microphone to talk to Hobby Lifestyle.": "Разрешите доступ к микрофону, чтобы говорить с Hobby Lifestyle.",
+  "Could not understand the recording.": "Не удалось разобрать запись.",
+  "Listening…": "Слушаю…",
+  "Writing it down…": "Записываю…",
+  "Ask or tell me what to do…": "Спросите или скажите, что сделать…",
+  "Talk": "Сказать голосом",
+  "Stop dictation": "Остановить диктовку",
+  "Dictate with your voice": "Продиктовать голосом",
+  "Check it": "Проверьте",
+  "Other stdio clients": "Другие stdio-клиенты",
+  Install: "Установка",
   "Sign in once": "Войдите один раз",
   "Use it": "Пользуйтесь",
   "Settings → Apps & Connectors → Advanced → turn on Developer mode.": "Настройки → Apps & Connectors → Advanced → включите Developer mode.",
@@ -449,10 +475,6 @@ export const RU: Record<string, string> = {
     "Gemini CLI: добавьте это в ~/.gemini/settings.json, запустите gemini и введите /mcp.",
   "Cursor → Settings → MCP → Add new global MCP server, paste this into mcp.json.":
     "Cursor → Settings → MCP → Add new global MCP server, вставьте это в mcp.json.",
-  "Add Hobby Lifestyle as an MCP server in your OpenClaw config (any stdio MCP client works the same way through mcp-remote).":
-    "Добавьте Hobby Lifestyle как MCP-сервер в настройках OpenClaw (любой stdio-клиент MCP работает так же через mcp-remote).",
-  'Run it with Node 22+ (no install needed), then try: today, week, done <id>, move <id> <date> <time>, ask "…".':
-    "Запустите на Node 22+ (установка не нужна) и попробуйте: today, week, done <id>, move <id> <date> <time>, ask \"…\".",
 
   // Wizard step titles, days, palette
   "What is the goal?": "Какая цель?",

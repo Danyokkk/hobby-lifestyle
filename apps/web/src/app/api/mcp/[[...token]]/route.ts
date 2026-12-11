@@ -15,7 +15,8 @@ export const maxDuration = 300;
  *   - as a header:  Authorization: Bearer hl_…      url: https://hobby.daan1k.xyz/api/mcp
  *   - or in the URL (for apps that only take a URL): https://hobby.daan1k.xyz/api/mcp/hl_…
  */
-const text = (t: string) => ({ content: [{ type: "text" as const, text: t }] });
+// Tool answers that start with "Error" are flagged, so the AI app knows the action did not happen.
+const text = (t: string) => ({ content: [{ type: "text" as const, text: t }], ...(t.startsWith("Error") ? { isError: true } : {}) });
 
 function handlerFor(userId: string) {
   const tool = async (name: string, args: Record<string, unknown>) => text((await runTool(userId, name, args)).result);

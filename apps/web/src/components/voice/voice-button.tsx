@@ -1,9 +1,10 @@
 "use client";
 import * as React from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { Mic, Square } from "lucide-react";
+import { Loader2, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useLang, useT } from "@/lib/i18n-client";
 
 type Recognition = {
   lang: string;
@@ -23,115 +24,147 @@ function getRecognition(): Recognition | null {
   return C ? new C() : null;
 }
 
+/** Recorder formats the transcription accepts, best first (Safari records mp4). */
+function recorderType(): string | undefined {
+  if (typeof MediaRecorder === "undefined") return undefined;
+  return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
+}
+
+const SILENCE_MS = 1600; // stop by itself after this much quiet once you have spoken
+const MAX_MS = 60_000;
+
 /**
- * Voice dictation everywhere. Uses the browser's live speech recognition (instant, words appear while
- * you talk); where it is missing, records audio and transcribes it on the server.
+ * Voice dictation everywhere. The microphone is recorded and transcribed by the AI (in the app's language),
+ * so it works in every browser and on networks that block Google. Where the browser also has live speech
+ * recognition, your words appear while you talk; if that fails, nothing breaks. It stops by itself when
+ * you pause, or when you tap again.
  */
-export function useDictation(onText: (text: string, final: boolean) => void, lang?: string) {
+export function useDictation(onText: (text: string, final: boolean) => void, langOverride?: string) {
+  const appLang = useLang();
+  const lang = langOverride ?? appLang;
+  const t = useT();
   const [listening, setListening] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
   const [level, setLevel] = React.useState(0);
-  const recRef = React.useRef<Recognition | null>(null);
-  const mediaRef = React.useRef<{ rec: MediaRecorder; stream: MediaStream; raf: number } | null>(null);
+  const run = React.useRef<{ stop: () => void } | null>(null);
   const cb = React.useRef(onText);
   React.useLayoutEffect(() => {
     cb.current = onText;
   });
 
-  const stop = React.useCallback(() => {
-    recRef.current?.stop();
-    if (mediaRef.current) {
-      mediaRef.current.rec.stop();
-      cancelAnimationFrame(mediaRef.current.raf);
-    }
-  }, []);
-
-  const meter = (stream: MediaStream) => {
-    const ctx = new AudioContext();
-    const src = ctx.createMediaStreamSource(stream);
-    const an = ctx.createAnalyser();
-    an.fftSize = 256;
-    src.connect(an);
-    const buf = new Uint8Array(an.frequencyBinCount);
-    const tick = () => {
-      an.getByteFrequencyData(buf);
-      setLevel(buf.reduce((a, b) => a + b, 0) / buf.length / 128);
-      if (mediaRef.current) mediaRef.current.raf = requestAnimationFrame(tick);
-    };
-    return { ctx, tick };
-  };
+  const stop = React.useCallback(() => run.current?.stop(), []);
 
   const start = React.useCallback(async () => {
-    const rec = getRecognition();
-    if (rec) {
-      rec.lang = lang || navigator.language || "en-US";
-      rec.interimResults = true;
-      rec.continuous = false;
-      rec.onresult = (e) => {
-        let text = "";
-        let final = false;
-        for (let i = e.resultIndex; i < e.results.length; i++) {
-          text += e.results[i]![0].transcript;
-          final = final || e.results[i]!.isFinal;
-        }
-        cb.current(text, final);
-      };
-      rec.onend = () => {
-        setListening(false);
-        setLevel(0);
-      };
-      rec.onerror = (e) => {
-        if (e.error !== "aborted" && e.error !== "no-speech") toast.error("The microphone did not work: " + e.error);
-      };
-      recRef.current = rec;
-      setListening(true);
-      rec.start();
-      // Animate the waveform from the mic level too, when the browser allows it.
-      navigator.mediaDevices
-        ?.getUserMedia({ audio: true })
-        .then((stream) => {
-          const { tick } = meter(stream);
-          mediaRef.current = { rec: { stop: () => stream.getTracks().forEach((t) => t.stop()) } as unknown as MediaRecorder, stream, raf: 0 };
-          tick();
-          const end = rec.onend;
-          rec.onend = () => {
-            stream.getTracks().forEach((t) => t.stop());
-            if (mediaRef.current) cancelAnimationFrame(mediaRef.current.raf);
-            mediaRef.current = null;
-            end?.();
-          };
-        })
-        .catch(() => {});
+    if (run.current) return;
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch {
+      toast.error(t("Allow the microphone to talk to Hobby Lifestyle."));
       return;
     }
-    // Fallback: record, then transcribe on the server.
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
-      const chunks: Blob[] = [];
-      mr.ondataavailable = (e) => chunks.push(e.data);
-      mr.onstop = async () => {
-        stream.getTracks().forEach((t) => t.stop());
-        setListening(false);
-        setLevel(0);
-        mediaRef.current = null;
+    const type = recorderType();
+    const mr = new MediaRecorder(stream, type ? { mimeType: type } : undefined);
+    const chunks: Blob[] = [];
+    mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+
+    // Live words while you talk (Chrome, Edge, Safari). Only a preview: the AI transcript is the final text.
+    let live = "";
+    const rec = getRecognition();
+    if (rec) {
+      rec.lang = lang === "ru" ? "ru-RU" : "en-US";
+      rec.interimResults = true;
+      rec.continuous = true;
+      rec.onresult = (e) => {
+        let text = "";
+        for (let i = 0; i < e.results.length; i++) text += e.results[i]![0].transcript;
+        live = text;
+        cb.current(text, false);
+      };
+      rec.onerror = () => {};
+      rec.onend = null;
+      try {
+        rec.start();
+      } catch {
+        /* the recording still works */
+      }
+    }
+
+    // Level meter for the waveform, and the pause detector.
+    const ctx = new AudioContext();
+    const an = ctx.createAnalyser();
+    an.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    const began = Date.now();
+    let spoke = false;
+    let quietSince = Date.now();
+    let raf = 0;
+    const tick = () => {
+      an.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += ((v - 128) / 128) ** 2;
+      const rms = Math.sqrt(sum / buf.length);
+      setLevel(Math.min(1, rms * 6));
+      const now = Date.now();
+      if (rms > 0.04) {
+        spoke = true;
+        quietSince = now;
+      }
+      if ((spoke && now - quietSince > SILENCE_MS) || now - began > MAX_MS) return finish();
+      raf = requestAnimationFrame(tick);
+    };
+
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      cancelAnimationFrame(raf);
+      try {
+        rec?.stop();
+      } catch {
+        /* already stopped */
+      }
+      if (mr.state !== "inactive") mr.stop();
+    };
+    mr.onstop = async () => {
+      stream.getTracks().forEach((tr) => tr.stop());
+      void ctx.close();
+      run.current = null;
+      setListening(false);
+      setLevel(0);
+      const blob = new Blob(chunks, { type: mr.mimeType || type || "audio/webm" });
+      if (blob.size < 1200) {
+        if (live.trim()) cb.current(live.trim(), true);
+        return;
+      }
+      setBusy(true);
+      try {
         const form = new FormData();
-        form.append("audio", new Blob(chunks, { type: mr.mimeType || "audio/webm" }), "speech.webm");
+        form.append("audio", blob, `speech.${blob.type.includes("mp4") ? "mp4" : blob.type.includes("ogg") ? "ogg" : "webm"}`);
+        form.append("lang", lang);
         const res = await fetch("/api/transcribe", { method: "POST", body: form });
         const json = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
-        if (json.text) cb.current(json.text, true);
-        else toast.error(json.error ?? "Could not understand the recording.");
-      };
-      const { tick } = meter(stream);
-      mediaRef.current = { rec: mr, stream, raf: 0 };
-      tick();
-      setListening(true);
-      mr.start();
-    } catch {
-      toast.error("Allow the microphone to talk to Hobby Lifestyle.");
-    }
-  }, [lang]);
+        const text = (json.text ?? "").trim() || live.trim();
+        if (text) cb.current(text, true);
+        else toast.error(json.error ?? t("Could not understand the recording."));
+      } catch {
+        if (live.trim()) cb.current(live.trim(), true);
+        else toast.error(t("Could not understand the recording."));
+      } finally {
+        setBusy(false);
+      }
+    };
 
-  return { listening, level, start, stop, toggle: () => (listening ? stop() : void start()) };
+    run.current = { stop: finish };
+    mr.start(250);
+    setListening(true);
+    tick();
+  }, [lang, t]);
+
+  React.useEffect(() => () => run.current?.stop(), []);
+
+  return { listening, busy, level, start, stop, toggle: () => (listening ? stop() : busy ? undefined : void start()) };
 }
 
 /** A mic button with a live waveform ring. Calls onText with the final words. */
@@ -146,13 +179,15 @@ export function VoiceButton({
   size?: "sm" | "md" | "lg";
   className?: string;
 }) {
-  const { listening, level, toggle } = useDictation((text, final) => (final ? onText(text) : onInterim?.(text)));
+  const t = useT();
+  const { listening, busy, level, toggle } = useDictation((text, final) => (final ? onText(text) : onInterim?.(text)));
   const px = size === "sm" ? 32 : size === "lg" ? 52 : 40;
   return (
     <button
       type="button"
       onClick={toggle}
-      aria-label={listening ? "Stop dictation" : "Dictate with your voice"}
+      aria-label={listening ? t("Stop dictation") : busy ? t("Writing it down…") : t("Dictate with your voice")}
+      aria-busy={busy}
       className={cn(
         "relative grid shrink-0 place-items-center rounded-full transition-colors",
         listening ? "bg-accent text-white" : "bg-wash text-ink hover:bg-line",
@@ -171,7 +206,13 @@ export function VoiceButton({
           />
         )}
       </AnimatePresence>
-      {listening ? <Square className="relative size-3.5 fill-current" /> : <Mic className={cn("relative", size === "sm" ? "size-4" : "size-[18px]")} />}
+      {listening ? (
+        <Square className="relative size-3.5 fill-current" />
+      ) : busy ? (
+        <Loader2 className={cn("relative animate-spin", size === "sm" ? "size-4" : "size-[18px]")} />
+      ) : (
+        <Mic className={cn("relative", size === "sm" ? "size-4" : "size-[18px]")} />
+      )}
     </button>
   );
 }

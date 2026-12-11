@@ -102,7 +102,7 @@ try {
       console.log(JSON.stringify(await tool(args[0], args[1] ? JSON.parse(args[1]) : {}), null, 2));
       break;
     default:
-      console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(2, 16).map((l) => l.replace(/^ \* ?/, "")).join("\n"));
+      console.log(readFileSync(new URL(import.meta.url), "utf8").split("\n").slice(2, 15).map((l) => l.replace(/^ \* ?/, "")).join("\n"));
   }
 } catch (e) {
   console.error("\x1b[31m✗\x1b[0m " + e.message);

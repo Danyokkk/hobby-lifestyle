@@ -3,7 +3,7 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, Mic, Plus, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, Zap } from "lucide-react";
+import { ArrowUp, Check, Mic, Plus, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, Zap, Loader2 } from "lucide-react";
 import { updateProfileAction } from "@/app/actions";
 import { useDictation } from "@/components/voice/voice-button";
 import { startTour } from "@/components/tour/bus";
@@ -325,12 +325,12 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                       void send(text);
                     }
                   }}
-                  placeholder={dictation.listening ? "Listening…" : "Ask or tell me what to do…"}
+                  placeholder={dictation.listening ? t("Listening…") : dictation.busy ? t("Writing it down…") : t("Ask or tell me what to do…")}
                   className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink outline-none placeholder:text-faint"
                 />
-                <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={dictation.toggle} className={cn("relative grid size-9 shrink-0 place-items-center rounded-full transition", dictation.listening ? "bg-accent text-white" : "text-muted hover:bg-wash hover:text-ink")} aria-label={dictation.listening ? "Stop" : "Talk"}>
+                <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={dictation.toggle} className={cn("relative grid size-9 shrink-0 place-items-center rounded-full transition", dictation.listening ? "bg-accent text-white" : "text-muted hover:bg-wash hover:text-ink")} aria-label={dictation.listening ? t("Stop") : t("Talk")} aria-busy={dictation.busy}>
                   {dictation.listening && <motion.span className="absolute inset-0 rounded-full bg-accent/40" animate={{ scale: [1, 1.4 + dictation.level], opacity: [0.6, 0] }} transition={{ duration: 0.9, repeat: Infinity }} />}
-                  {dictation.listening ? <Square className="relative size-3.5 fill-current" /> : <Mic className="relative size-[18px]" />}
+                  {dictation.listening ? <Square className="relative size-3.5 fill-current" /> : dictation.busy ? <Loader2 className="relative size-[18px] animate-spin" /> : <Mic className="relative size-[18px]" />}
                 </motion.button>
                 {busy ? (
                   <button type="button" onClick={() => abortRef.current?.abort()} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-on-ink" aria-label={t("Stop")}>

@@ -142,12 +142,13 @@ export async function completeText(opts: Parameters<typeof streamResponse>[0]): 
 }
 
 /** Speech to text (voice notes, dictation fallback when the browser has no speech recognition). */
-export async function transcribe(audio: Blob, filename = "speech.webm"): Promise<string> {
+export async function transcribe(audio: Blob, filename = "speech.webm", language?: string): Promise<string> {
   const s = await aiSettings();
   if (!s.key) throw new AIError("The AI is not configured.");
   const form = new FormData();
   form.append("file", audio, filename);
   form.append("model", env().TRANSCRIBE_MODEL);
+  if (language) form.append("language", language);
   const res = await fetch(`${s.baseUrl}/audio/transcriptions`, {
     method: "POST",
     headers: { authorization: `Bearer ${s.key}` },

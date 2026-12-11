@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, or, sql } from "drizzle-orm";
 import { XP, hobbyStyle, levelFor } from "@hobby/config";
 import {
   db,
@@ -100,7 +100,12 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
   const weeks = weeksBetween(start, input.deadline);
   const style = hobbyStyle(input.hobby);
   const goalId = newId("goal");
-  const scheduled: ScheduledSession[] = schedule(draft, input, start);
+  // Times other goals already use, so the new plan never lands on top of them.
+  const busy = await db()
+    .select({ date: practice.date, start: practice.start, minutes: practice.minutes })
+    .from(practice)
+    .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), gte(practice.date, start < isoDate() ? isoDate() : start)));
+  const scheduled: ScheduledSession[] = schedule(draft, input, start, busy);
   await db().transaction(async (tx) => {
     await tx.insert(goal).values({
       id: goalId,
@@ -443,12 +448,14 @@ export async function stats(userId: string) {
   };
 }
 
-export async function leaderboard(limit = 20) {
+/** Real accounts that chose to be on the board, plus the person looking (a demo account sees itself too). */
+export async function leaderboard(limit = 20, viewerId?: string) {
+  const visible = and(eq(profile.showOnLeaderboard, true), eq(user.isDemo, false));
   return db()
     .select({ id: user.id, name: user.name, image: user.image, xp: profile.xp, color: profile.avatarColor })
     .from(profile)
     .innerJoin(user, eq(user.id, profile.userId))
-    .where(and(eq(profile.showOnLeaderboard, true), eq(user.isDemo, false)))
+    .where(viewerId ? or(visible, eq(user.id, viewerId)) : visible)
     .orderBy(desc(profile.xp))
     .limit(limit);
 }
