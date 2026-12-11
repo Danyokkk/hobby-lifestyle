@@ -186,22 +186,34 @@ Write in the same language as the goal. Be concrete: real exercises, drills, son
 
 Output format: JSON Lines. One compact JSON object per line, no markdown, no code fences, nothing else.
 Line 1: {"type":"summary","text":"<2 sentences: the approach and what they will be able to do>"}
-Then exactly one line per week, in order:
-{"type":"week","week":<n>,"milestone":{"title":"<what they can do by the end of the week, max 8 words>","detail":"<how to know it is done>"},"sessions":[{"title":"<max 6 words>","detail":"<one sentence focus>","steps":[{"title":"<step>","minutes":<int>,"tip":"<coaching cue>"}],"resources":[{"title":"<specific tutorial or video name>","url":"","kind":"Video|Article|Drill|App|Book","source":"<creator or site>"}]}]}
+Then the whole outline first, exactly one line per week, in order:
+{"type":"milestone","week":<n>,"title":"<what they can do by the end of the week, max 8 words>","detail":"<how to know it is done>"}
+Then the lessons, exactly one line per week, in order:
+{"type":"week","week":<n>,"sessions":[{"title":"<max 6 words>","detail":"<one sentence focus>","steps":[{"title":"<step>","minutes":<int>,"tip":"<coaching cue>"}],"resources":[{"title":"<specific tutorial or video name>","url":"","kind":"Video|Article|Drill|App|Book","source":"<creator or site>"}]}]}
 Then one final line: {"type":"extras","skills":["<6-10 concrete skills from first to last>"],"habits":[{"title":"<tiny daily habit>","emoji":"<one emoji>","perWeek":<3-7>}]}
 
-Rules: each week has exactly the requested number of sessions; step minutes add up to the session length; 2-5 steps per session;
+Rules: each week has exactly the requested number of sessions; step minutes add up to the session length; 2-4 steps per session;
+keep it tight: details under 15 words, tips under 12 words, one resource per session;
 difficulty grows week by week; include rest/review naturally; resources must be well-known, real (e.g. JustinGuitar, Proko, NHS Couch to 5K); leave url empty.`;
 
 export type PlanEvent =
   | { type: "status"; text: string }
   | { type: "summary"; text: string }
+  | { type: "milestone"; week: number; title: string; detail: string }
   | { type: "week"; week: WeekDraft }
   | { type: "fallback"; reason: string };
 
+const milestoneSchema = z.object({
+  week: z.number().int().min(1),
+  title: z.string().min(1).transform((t) => t.slice(0, 120)),
+  detail: z.string().catch("").transform((t) => t.slice(0, 300)),
+});
+
 /**
- * Streams the AI curriculum week by week. Weeks the AI misses or gets wrong are filled from the
- * built-in plan, so the result is always complete.
+ * Streams the AI curriculum in one call: the summary and the whole outline (one milestone per
+ * week) arrive within seconds, then each week's lessons. (The AI account answers one request at a
+ * time, so one stream is faster than parallel calls.) Weeks the AI misses or gets wrong are filled
+ * from the built-in plan, so the result is always complete.
  */
 export async function* aiDraft(input: GoalInput, weeks: number, signal?: AbortSignal): AsyncGenerator<PlanEvent, PlanDraft> {
   const fallback = builtinDraft(input, weeks);
@@ -219,7 +231,8 @@ Weeks: ${weeks} (today ${isoDate()}, deadline ${input.deadline})
 Sessions per week: ${input.perWeek}
 Minutes per session: ${input.minutes}`;
   let buffer = "";
-  const seen = new Set<number>();
+  const milestones = new Map<number, { title: string; detail: string }>();
+  const done = new Map<number, WeekDraft>();
   const handleLine = function* (line: string): Generator<PlanEvent> {
     const trimmed = line.trim().replace(/^```(json)?/, "").replace(/```$/, "").trim();
     if (!trimmed.startsWith("{")) return;
@@ -232,21 +245,28 @@ Minutes per session: ${input.minutes}`;
     if (obj.type === "summary" && typeof obj.text === "string") {
       draft.summary = obj.text.slice(0, 500);
       yield { type: "summary", text: draft.summary };
-    } else if (obj.type === "week") {
-      const parsed = weekDraftSchema.safeParse(obj);
-      if (parsed.success && parsed.data.week <= weeks && !seen.has(parsed.data.week)) {
-        const w = parsed.data;
-        w.sessions = w.sessions.slice(0, input.perWeek);
-        while (w.sessions.length < input.perWeek)
-          w.sessions.push(fallback.weeks[w.week - 1]!.sessions[w.sessions.length % input.perWeek]!);
-        w.sessions = w.sessions.map((sess) => ({
-          ...sess,
-          resources: sess.resources.map((r) => ({ ...r, url: r.url || searchUrl(r.kind, `${r.source} ${r.title}`) })),
-        }));
-        seen.add(w.week);
-        draft.weeks.push(w);
-        yield { type: "week", week: w };
+    } else if (obj.type === "milestone") {
+      const m = milestoneSchema.safeParse(obj);
+      if (m.success && m.data.week <= weeks && !milestones.has(m.data.week)) {
+        milestones.set(m.data.week, { title: m.data.title, detail: m.data.detail });
+        yield { type: "milestone", week: m.data.week, title: m.data.title, detail: m.data.detail };
       }
+    } else if (obj.type === "week" && typeof obj.week === "number") {
+      const n = obj.week;
+      const base = fallback.weeks[n - 1];
+      if (!base || done.has(n)) return;
+      const milestone = milestones.get(n) ?? (obj.milestone as { title: string; detail: string } | undefined) ?? base.milestone;
+      const parsed = weekDraftSchema.safeParse({ ...obj, milestone: { title: milestone.title, detail: milestone.detail || base.milestone.detail } });
+      if (!parsed.success) return;
+      const w = parsed.data;
+      w.sessions = w.sessions.slice(0, input.perWeek);
+      while (w.sessions.length < input.perWeek) w.sessions.push(base.sessions[w.sessions.length % base.sessions.length]!);
+      w.sessions = w.sessions.map((sess) => ({
+        ...sess,
+        resources: sess.resources.map((r) => ({ ...r, url: r.url || searchUrl(r.kind, `${r.source} ${r.title}`) })),
+      }));
+      done.set(n, w);
+      yield { type: "week", week: w };
     } else if (obj.type === "extras") {
       const skills = z.array(z.string().max(80)).max(12).safeParse(obj.skills);
       if (skills.success && skills.data.length) draft.skills = skills.data;
@@ -259,12 +279,7 @@ Minutes per session: ${input.minutes}`;
   };
   try {
     yield { type: "status", text: "Designing your curriculum" };
-    for await (const e of streamResponse({
-      instructions: PLANNER_INSTRUCTIONS,
-      input: prompt,
-      effort: s.plannerEffort,
-      signal,
-    })) {
+    for await (const e of streamResponse({ instructions: PLANNER_INSTRUCTIONS, input: prompt, effort: s.plannerEffort, signal })) {
       if (e.type !== "delta") continue;
       buffer += e.text;
       let nl: number;
@@ -278,13 +293,15 @@ Minutes per session: ${input.minutes}`;
   } catch (err) {
     yield { type: "fallback", reason: err instanceof AIError ? err.message : "The AI stopped early" };
   }
-  for (const w of fallback.weeks) {
-    if (!seen.has(w.week)) {
-      draft.weeks.push(w);
-      yield { type: "week", week: w };
-    }
+  // Weeks the AI did not write: the built-in lessons, under the AI's milestone when there is one.
+  for (const base of fallback.weeks) {
+    if (done.has(base.week)) continue;
+    const m = milestones.get(base.week);
+    const w = m ? { ...base, milestone: { title: m.title, detail: m.detail || base.milestone.detail } } : base;
+    done.set(base.week, w);
+    yield { type: "week", week: w };
   }
-  draft.weeks.sort((a, b) => a.week - b.week);
+  draft.weeks = [...done.values()].sort((a, b) => a.week - b.week);
   return draft;
 }
 

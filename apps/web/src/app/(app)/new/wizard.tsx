@@ -319,15 +319,13 @@ function Generate({
 }) {
   const [summary, setSummary] = React.useState("");
   const [weeks, setWeeks] = React.useState<WeekView[]>([]);
+  const [outline, setOutline] = React.useState<{ week: number; title: string }[]>([]);
   const [status, setStatus] = React.useState("Reading your goal");
   const [saved, setSaved] = React.useState<{ goalId: string; sessions: number; weeks: number; ms: number } | null>(null);
   const [error, setError] = React.useState("");
   const [fallback, setFallback] = React.useState(false);
-  const started = React.useRef(false);
-
   React.useEffect(() => {
-    if (started.current) return;
-    started.current = true;
+    // Runs once in production; in development React runs it twice and the first request is aborted.
     const ctrl = new AbortController();
     (async () => {
       try {
@@ -354,12 +352,17 @@ function Generate({
             const line = buf.slice(0, i);
             buf = buf.slice(i + 1);
             if (!line.trim()) continue;
-            const ev = JSON.parse(line) as { type: string; text?: string; week?: WeekView; message?: string; goalId?: string; sessions?: number; weeks?: number; ms?: number };
+            const ev = JSON.parse(line) as { type: string; text?: string; title?: string; week?: WeekView | number; message?: string; goalId?: string; sessions?: number; weeks?: number; ms?: number };
             if (ev.type === "status") setStatus(ev.text ?? "");
             if (ev.type === "summary") setSummary(ev.text ?? "");
-            if (ev.type === "week" && ev.week) {
-              setStatus(`Writing week ${ev.week.week}`);
-              setWeeks((w) => [...w, ev.week!]);
+            if (ev.type === "milestone" && typeof ev.week === "number") {
+              const m = { week: ev.week, title: ev.title ?? "" };
+              setStatus(`Outline ready: writing the lessons`);
+              setOutline((o) => [...o.filter((x) => x.week !== m.week), m].sort((a, b) => a.week - b.week));
+            }
+            if (ev.type === "week" && ev.week && typeof ev.week === "object") {
+              const wk = ev.week;
+              setWeeks((w) => [...w.filter((x) => x.week !== wk.week), wk].sort((a, b) => a.week - b.week));
             }
             if (ev.type === "fallback") setFallback(true);
             if (ev.type === "error") setError(ev.message ?? "Could not build the plan.");
@@ -411,30 +414,39 @@ function Generate({
 
       <div className="mt-5 grid gap-3">
         <AnimatePresence>
-          {weeks.map((w) => (
+          {[...new Set([...outline.map((o) => o.week), ...weeks.map((w) => w.week)])]
+            .sort((a, b) => a - b)
+            .map((n) => {
+              const w = weeks.find((x) => x.week === n);
+              const title = w?.milestone.title ?? outline.find((o) => o.week === n)?.title ?? "";
+              return (
             <motion.div
-              key={w.week}
+              key={n}
               initial={{ opacity: 0, y: 16, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ duration: 0.4, ease }}
               className="card flex gap-4 p-4"
             >
-              <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-wash text-[13px] font-bold text-accent-deep">W{w.week}</div>
-              <div className="min-w-0">
-                <div className="font-semibold text-ink">{w.milestone.title}</div>
+              <div className="grid size-11 shrink-0 place-items-center rounded-2xl bg-accent-wash text-[13px] font-bold text-accent-deep">W{n}</div>
+              <div className="min-w-0 flex-1">
+                <div className="font-semibold text-ink">{title}</div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
-                  {w.sessions.map((s, i) => (
-                    <span key={i} className="rounded-full bg-wash px-2.5 py-0.5 text-[12px] text-body">
-                      {s.title}
-                    </span>
-                  ))}
+                  {w
+                    ? w.sessions.map((s, i) => (
+                        <motion.span key={i} initial={{ opacity: 0, scale: 0.9 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: i * 0.06 }} className="rounded-full bg-wash px-2.5 py-0.5 text-[12px] text-body">
+                          {s.title}
+                        </motion.span>
+                      ))
+                    : Array.from({ length: payload.perWeek }).map((_, i) => <span key={i} className="skeleton h-[22px] w-24 rounded-full" />)}
                 </div>
               </div>
+              {w && <Check className="size-4 shrink-0 self-center text-green" />}
             </motion.div>
-          ))}
+              );
+            })}
         </AnimatePresence>
         {!saved && !error &&
-          Array.from({ length: Math.max(0, 2 - weeks.length) }).map((_, i) => <div key={i} className="skeleton h-[76px]" />)}
+          Array.from({ length: Math.max(0, 2 - Math.max(weeks.length, outline.length)) }).map((_, i) => <div key={i} className="skeleton h-[76px]" />)}
       </div>
     </div>
   );

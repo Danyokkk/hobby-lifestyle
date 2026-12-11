@@ -1,4 +1,5 @@
 "use client";
+import * as React from "react";
 import { motion, type Variants } from "motion/react";
 import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -42,6 +43,8 @@ export function AnimatedIcon({
 
 /** An animated flame for streaks: flickers forever when lit. */
 export function FlameIcon({ lit = true, size = 22 }: { lit?: boolean; size?: number }) {
+  // A gradient id per flame: shared ids make every flame take the first one's colours.
+  const id = `flame-${React.useId().replace(/:/g, "")}`;
   return (
     <motion.svg
       width={size}
@@ -52,7 +55,7 @@ export function FlameIcon({ lit = true, size = 22 }: { lit?: boolean; size?: num
       style={{ originY: 1 }}
     >
       <defs>
-        <linearGradient id="flame-g" x1="0" y1="1" x2="0" y2="0">
+        <linearGradient id={id} x1="0" y1="1" x2="0" y2="0">
           <stop offset="0" stopColor={lit ? "#D9541E" : "#a3a3a3"} />
           <stop offset="0.6" stopColor={lit ? "#EE6A35" : "#c4c4c4"} />
           <stop offset="1" stopColor={lit ? "#FFC09F" : "#e5e5e5"} />
@@ -60,7 +63,7 @@ export function FlameIcon({ lit = true, size = 22 }: { lit?: boolean; size?: num
       </defs>
       <path
         d="M12 2.5c.6 3-1.6 4.6-3 6.3C7.4 10.7 6 12.6 6 15a6 6 0 0 0 12 0c0-2.3-1-4.3-2.3-5.8-.4 1.4-1.2 2.3-2.2 2.6.6-3.4-.4-6.6-1.5-9.3Z"
-        fill="url(#flame-g)"
+        fill={`url(#${id})`}
       />
       {lit && (
         <motion.path

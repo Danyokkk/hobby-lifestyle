@@ -58,6 +58,8 @@ export async function POST(req: Request) {
           source = "builtin";
           for (const w of draft.weeks) send({ type: "week", week: w });
         }
+        // The person left before the plan was ready: keep nothing.
+        if (req.signal.aborted) return;
         const saved = await saveDraftAsGoal(u.id, input, draft, source);
         send({ type: "saved", ...saved, source, ms: Date.now() - started });
       } catch (err) {

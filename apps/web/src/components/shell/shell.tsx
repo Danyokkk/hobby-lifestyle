@@ -158,7 +158,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
         </div>
       </header>
 
-      <main className="min-h-dvh pb-28 lg:pb-10 lg:pl-[var(--side-w)] lg:transition-[padding] lg:duration-300">
+      <main className="min-h-dvh pb-44 lg:pb-10 lg:pl-[var(--side-w)] lg:transition-[padding] lg:duration-300">
         {user.isDemo && (
           <div className="border-b border-accent-line bg-accent-wash px-4 py-2 text-center text-[13px] text-accent-deep">
             You are exploring a demo account: everything works, and it is removed after 7 days.{" "}
