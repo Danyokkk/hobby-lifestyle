@@ -1,4 +1,5 @@
 "use client";
+import { hostOf } from "@/lib/utils";
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
@@ -64,7 +65,7 @@ export function ConsentView({ clientId, who }: { clientId: string; scope: string
           <Logo size={48} />
         </div>
         <h1 className="mt-5 text-center text-[24px] font-bold leading-tight tracking-[-0.03em] text-ink">{t("{app} wants to use your Hobby Lifestyle", { app: name })}</h1>
-        {client?.client_uri && <p className="mt-1 text-center text-[13px] text-faint">{new URL(client.client_uri).hostname}</p>}
+        {client?.client_uri && <p className="mt-1 text-center text-[13px] text-faint">{hostOf(client.client_uri)}</p>}
         <ul className="mt-5 space-y-2.5">
           {can.map((c) => (
             <li key={c.text} className="flex items-center gap-3 text-[14px] text-body">

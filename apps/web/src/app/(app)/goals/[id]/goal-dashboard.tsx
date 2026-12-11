@@ -10,7 +10,7 @@ import { plural } from "@/lib/i18n";
 import { useNow } from "@/lib/hooks";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/primitives";
-import { cn, daysBetween, isoDate, minutesToTime, parseIso, timeToMinutes, youtubeId } from "@/lib/utils";
+import { cn, daysBetween, hostOf, isoDate, minutesToTime, parseIso, timeToMinutes, youtubeId } from "@/lib/utils";
 
 type Detail = NonNullable<Awaited<ReturnType<typeof goalDetail>>>;
 type Session = Detail["sessions"][number];
@@ -229,16 +229,16 @@ function Library({ goalId, initial, ready, week }: { goalId: string; initial: Li
   return (
     <section className="card p-4 sm:p-5" data-guide="goal-library">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="grid size-9 place-items-center rounded-full bg-accent-wash text-accent-deep">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="grid size-9 shrink-0 place-items-center rounded-full bg-accent-wash text-accent-deep">
             <GraduationCap className="size-[18px]" />
           </span>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-[16px] font-semibold text-ink">{t("Your coach's library")}</h2>
             <p className="text-[13px] text-muted">{t("Free courses and video lessons picked for this plan. Every link checked.")}</p>
           </div>
         </div>
-        <div className="flex items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5">
           {FILTERS.map((f) => (
             <button key={f.key} onClick={() => setFilter(f.key)} className={cn("h-8 rounded-full px-3 text-[13px] transition", filter === f.key ? "bg-ink text-on-ink" : "text-muted hover:bg-wash hover:text-ink")}>
               {t(f.label)}
@@ -299,7 +299,7 @@ function LibraryCard({ x, i, current }: { x: LibraryItem; i: number; current: bo
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: Math.min(i, 8) * 0.04 }}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[var(--shadow-card)]"
+      className="group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line bg-surface transition hover:-translate-y-0.5 hover:border-line-strong hover:shadow-[var(--shadow-card)]"
     >
       {vid ? (
         <div className="relative aspect-video overflow-hidden bg-wash">
@@ -316,7 +316,7 @@ function LibraryCard({ x, i, current }: { x: LibraryItem; i: number; current: bo
           <span className="grid size-10 place-items-center rounded-xl bg-surface text-accent-deep shadow-sm">
             <Icon className="size-5" />
           </span>
-          <span className="truncate text-[13px] font-medium text-muted">{x.source || new URL(x.url).hostname.replace(/^www\./, "")}</span>
+          <span className="min-w-0 truncate text-[13px] font-medium text-muted">{x.source || hostOf(x.url)}</span>
         </div>
       )}
       <div className="flex flex-1 flex-col p-3">
@@ -325,8 +325,8 @@ function LibraryCard({ x, i, current }: { x: LibraryItem; i: number; current: bo
           {x.week > 0 && <Badge tone={current ? "green" : "neutral"}>{current ? t("This week") : `${t("Week")} ${x.week}`}</Badge>}
           {x.free && <span className="text-[11px] font-medium text-green">{t("Free")}</span>}
         </div>
-        <div className="mt-2 line-clamp-2 text-[14px] font-medium leading-snug text-ink">{x.title}</div>
-        {x.why && <p className="mt-1 line-clamp-2 text-[12px] text-muted">{x.why}</p>}
+        <div className="mt-2 line-clamp-2 text-[14px] font-medium leading-snug text-ink wrap-anywhere" title={x.title}>{x.title}</div>
+        {x.why && <p className="mt-1 line-clamp-2 text-[12px] text-muted wrap-anywhere">{x.why}</p>}
         <div className="mt-auto flex items-center gap-1 pt-2 text-[12px] text-faint">
           {vid && <span className="truncate">{x.source}</span>}
           <ExternalLink className="ml-auto size-3.5 shrink-0" />

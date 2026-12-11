@@ -61,6 +61,15 @@ export async function seedDemo(userId: string) {
       next.start = "18:30";
     }
   }
+  // AI-written plans often carry a long tutorial title with no kind or source; the demo shows one too,
+  // so the layout is always exercised with the real worst case (a checked link, never an invented one).
+  const todays = rows.find((r) => r.date === today && r.goalId === goalId);
+  if (todays) {
+    todays.resources = [
+      ...(todays.resources ?? []),
+      { title: "JustinGuitar Beginner Guitar Course, Grade 1: your first chords, strumming patterns and changing chords without looking", url: "https://www.justinguitar.com/classes/beginner-guitar-course-grade-one", kind: "", source: "" },
+    ];
+  }
   // Two hobbies make the stats and calendar livelier.
   const runId = newId("goal");
   const runDraft = builtinDraft({ ...input, hobby: "Running", target: "Run 5 km without stopping", perWeek: 2, minutes: 25 }, 8);

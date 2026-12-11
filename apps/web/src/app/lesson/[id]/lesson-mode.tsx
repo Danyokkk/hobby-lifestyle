@@ -15,7 +15,7 @@ import { VoiceButton } from "@/components/voice/voice-button";
 import { bigCelebration } from "@/lib/celebrate";
 import { useNow } from "@/lib/hooks";
 import { ease } from "@/lib/motion";
-import { cn, youtubeId } from "@/lib/utils";
+import { cn, resourceMeta, youtubeId } from "@/lib/utils";
 import { CoachPanel, type CoachMsg } from "./coach-panel";
 
 function fmt(sec: number) {
@@ -243,12 +243,12 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
       );
     if (which === "tutorials")
       return (
-        <div className="h-full space-y-1 overflow-y-auto">
+        <div className="h-full space-y-1 overflow-y-auto overflow-x-hidden">
           {s.resources.length ? (
             s.resources.map((r, i) => {
               const vid = youtubeId(r.url);
               return (
-                <a key={i} href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl p-2 transition hover:bg-white/5">
+                <a key={i} href={r.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-2xl p-2 transition hover:bg-white/5">
                   {vid ? (
                     // eslint-disable-next-line @next/next/no-img-element -- YouTube thumbnail
                     <img src={`https://i.ytimg.com/vi/${vid}/mqdefault.jpg`} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
@@ -258,10 +258,8 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
                     </span>
                   )}
                   <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-[14px] font-medium text-white">{r.title}</span>
-                    <span className="text-[12px] text-white/50">
-                      {t(r.kind)} · {r.source}
-                    </span>
+                    <span className="line-clamp-2 text-[14px] font-medium text-white wrap-anywhere" title={r.title}>{r.title}</span>
+                    <span className="block truncate text-[12px] text-white/50">{resourceMeta(r, t)}</span>
                   </span>
                   <ExternalLink className="size-4 shrink-0 text-white/40" />
                 </a>

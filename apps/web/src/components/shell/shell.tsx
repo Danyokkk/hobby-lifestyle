@@ -207,7 +207,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <Link
               href={item.href}
               data-tour={item.tour}
-              className={cn("relative flex w-16 flex-col items-center gap-0.5 py-1 text-[11px]", active ? "text-ink" : "text-faint")}
+              className={cn("relative flex min-w-0 max-w-16 flex-1 flex-col items-center gap-0.5 py-1 text-[11px]", active ? "text-ink" : "text-faint")}
             >
               {active && (
                 <motion.span layoutId="tab-pill" className="absolute inset-x-2 -top-1 h-1 rounded-full bg-accent" />

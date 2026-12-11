@@ -207,7 +207,7 @@ export function Sheet({
                 className={cn(
                   "fixed z-[61] flex flex-col overflow-hidden border border-line bg-surface shadow-[var(--shadow-float)] outline-none",
                   side === "right"
-                    ? "inset-y-2 right-2 w-[min(520px,calc(100vw-16px))] rounded-[24px]"
+                    ? "right-2 top-[max(0.5rem,env(safe-area-inset-top))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] w-[min(520px,calc(100vw-16px))] rounded-[24px]"
                     : "left-1/2 top-1/2 max-h-[88dvh] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 rounded-[24px]",
                   className,
                 )}

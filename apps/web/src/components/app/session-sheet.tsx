@@ -18,7 +18,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Input, Label, Sheet, Textarea } from "@/components/ui/primitives";
 import { burst, rewardToast } from "@/lib/celebrate";
-import { minutesLabel, minutesToTime, parseIso, timeToMinutes } from "@/lib/utils";
+import { minutesLabel, minutesToTime, parseIso, resourceMeta, timeToMinutes } from "@/lib/utils";
 import { VoiceButton } from "@/components/voice/voice-button";
 
 export function formatDay(date: string, locale?: string) {
@@ -129,10 +129,8 @@ export function SessionSheet({
                   className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong hover:bg-surface-2"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-ink" title={r.title}>{r.title}</span>
-                    <span className="block truncate text-[13px] text-muted">
-                      {r.kind} · {r.source}
-                    </span>
+                    <span className="line-clamp-2 font-medium leading-snug text-ink wrap-anywhere" title={r.title}>{r.title}</span>
+                    <span className="mt-0.5 block truncate text-[13px] text-muted">{resourceMeta(r, t)}</span>
                   </span>
                   <ExternalLink className="size-4 shrink-0 text-faint transition group-hover:text-ink" />
                 </a>

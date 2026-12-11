@@ -52,7 +52,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
               : t("No sessions this week yet.")}
           </p>
         </motion.div>
-        <motion.div variants={fadeUp} className="flex gap-2">
+        <motion.div variants={fadeUp} className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => openAssistant()} data-tour="ask">
             <Sparkles className="text-accent" /> {t("Ask your coach")}</Button>
           <Button asChild>
