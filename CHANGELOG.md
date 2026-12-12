@@ -61,6 +61,23 @@
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
 
+### A smarter coach that sounds like a person, in English, Russian and Greek
+- **Claude for the coach.** When the server has an `ANTHROPIC_API_KEY`, the coach answers with Claude (`claude-opus-5-5` by default, `ANTHROPIC_MODEL` to change it) through Anthropic's official SDK, ahead of the free providers. Low effort keeps replies quick; a refused answer is retried on a fallback model inside the same call (server-side fallbacks); the rules and tools are cached between rounds. Without the key nothing changes: the free providers answer, then the offline coach.
+- **Talks like a person:** natural and warm, matches your tone and length, no filler ("Great question!"), uses your name only now and then.
+- **Greek:** messages in Greek are answered in Greek (also mixed with English, like «βάλε guitar αύριο»); replies are read aloud and the mic listens with the Greek voice; Greek is a voice language option. The offline coach still answers in English.
+- **Stays on topic:** hobbies, practice, goals, habits, schedule and the app, and in a lesson the lesson's topic. Anything else gets one friendly line and an offer to help with something it can. Clearly illegal or harmful requests (drugs, weapons, breaking into accounts, hurting someone, forgery, minors) are answered with a kind no on the server before any model sees them, in English, Russian or Greek; a model's own refusal gets the same reply and is never passed to another model.
+- Tests: `test/guard.test.ts` (the guard catches 16 harmful asks and leaves 11 hobby phrases alone, such as "shooting photos", "knife skills" and «соль»; Greek detection; how chats are handed to Claude), `e2e/coach-scope.spec.ts`.
+
+### Coach chats are saved
+- The coach's conversation was lost on every reload. Chats are now saved as they happen: opening the coach brings back the conversation you were in (the app and each lesson keep their own), and New chat starts fresh. Tests: `e2e/chat-history.spec.ts`.
+
+### Faster tab switches
+- The main tabs (Today, Calendar, Goals, Habits, Stats) are fetched in full ahead of time, and a tab you just visited comes back from the browser's router cache for 30 seconds; any change refreshes it. The command palette and shortcuts sheet load after the page is ready, not with it. Sign-in already used a signed 5-minute session cookie, so pages do not look the session up in the database.
+- Measured on a production build: switching tabs went from 342 ms to 57 ms (first visit) and from 275 ms to 41 ms (back to a tab). Most of the old wait was React holding the loading skeleton for its minimum 300 ms even when the server answered in 15 ms.
+
+### Calendar lines meet
+- In the week view the day header sat outside the scrolling grid, so the scrollbar made the grid narrower than the header and the column lines missed each other. The header is now a sticky row inside the same scroller. Test: `e2e/calendar-grid.spec.ts` (columns line up on desktop and phone, and the header stays on top while scrolling).
+
 ### The live coach works again, and its comments are about you
 - Reported: in a lesson, every question got the same "quick actions" line. On the live server every coach message failed (the AI service sent back an error the app could not read), and a failure that was not "busy" was shown as an error instead of falling back. Now any AI failure before the first word falls back, the reason is read from every error shape and logged, and the AI is not asked again for 2 minutes after a hard refusal.
 - In a lesson the coach helps with the step even without the AI: a technique check for the kind of hobby, chords, strumming, rhythm, speed, scales, breathing, posture, pace, stretching, drawing, pronunciation, knife work, memorising, pain and motivation, plus what comes next, with a checklist, metronome or breathing guide on screen. English and Russian.

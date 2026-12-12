@@ -61,6 +61,17 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 7: final polish checkpoint (coach, speed, calendar, chat history)
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P1 | Week calendar: the day header's column lines did not meet the grid's (the grid's scrollbar made it narrower) | Header is a sticky row inside the same scroller; test on desktop and phone |
+| P1 | The coach's chat was gone after every reload or page change | Saved as it happens; the app and each lesson reopen their own conversation |
+| P1 | Every tab switch took about 340 ms although the server answered in about 15 ms (React holds a skeleton for at least 300 ms) | Main tabs prefetched in full, visited tabs cached for 30 s: 57 ms first visit, 41 ms back |
+| P2 | Nothing stopped clearly illegal requests before the model; small free models could drift off-topic | Server-side guard in English, Russian and Greek; topic rules in the coach's instructions; a model's refusal is final |
+| P2 | Greek messages were answered in English and read aloud with an English voice | Greek replies, Greek voice for speech and listening, Greek in the voice settings |
+
+Checks after the fixes, on a local production build: unit tests 109/109; Chrome suite 50 passed (4 opt-in live and screenshot specs skipped), including axe WCAG 2.1 AA and keyboard checks; strict iPhone sweep (SE, 15, 15 Pro Max): **0** findings, **0** console errors. First paint 100 ms, script at load 360 KB (was 378 KB).
+
 ## Pass 6: the live coach (reported from a lesson)
 | Pri | Issue | Fix |
 | --- | --- | --- |
