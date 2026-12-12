@@ -162,3 +162,12 @@ export function cueQuestion(phase: Phase, lang: string): string {
   };
   return lang === "ru" ? q[phase][1] : q[phase][0];
 }
+
+const FAMILY_KEYS = ["music", "movement", "visual", "language", "cooking"] as const;
+export type Family = (typeof FAMILY_KEYS)[number] | "generic";
+
+/** Which kind of hobby this is, for technique help (music, movement, visual, language, cooking). */
+export function familyOf(hobby: string): Family {
+  const i = FAMILIES.findIndex((f) => f.test.test(hobby));
+  return i >= 0 ? FAMILY_KEYS[i]! : "generic";
+}

@@ -1,6 +1,8 @@
 import "server-only";
 import { translate } from "@/lib/i18n";
 import type { CoachEffect } from "@/lib/coach";
+import { phaseOf } from "@/lib/lesson";
+import { lessonAnswer, lessonFallback } from "@/lib/technique";
 import * as data from "../data";
 import { runCoachTool } from "./coach-tools";
 import type { ScreenItem } from "./guard";
@@ -24,7 +26,16 @@ const PAGES: [RegExp, string][] = [
   [/today|home|сегодня|главн/, "/today"],
 ];
 
-export async function rulesReply(userId: string, message: string, ctx: { lang: string; screen: ScreenItem[]; lessonId?: string }): Promise<RulesReply> {
+/** The step they are on in a live lesson, for lesson help without a model. */
+async function lessonScene(userId: string, lessonId: string, stepIndex = 0) {
+  const row = await data.getSession(userId, lessonId);
+  if (!row) return null;
+  const steps = row.s.steps.length ? row.s.steps : [{ title: row.s.title, minutes: row.s.minutes, tip: row.s.detail }];
+  const i = Math.max(0, Math.min(stepIndex, steps.length - 1));
+  return { hobby: row.g.hobby, step: steps[i]!, next: steps[i + 1], phase: phaseOf(steps[i]!.title, i, steps.length) };
+}
+
+export async function rulesReply(userId: string, message: string, ctx: { lang: string; screen: ScreenItem[]; lessonId?: string; lessonStep?: number }): Promise<RulesReply> {
   const m = message.toLowerCase();
   const tr = (text: string, vars?: Record<string, string | number>) => translate(text, ctx.lang, vars);
   const d = await data.dashboard(userId);
@@ -36,7 +47,13 @@ export async function rulesReply(userId: string, message: string, ctx: { lang: s
   let text = "";
 
   const minutes = /(\d{1,3})\s*(m\b|min|мин)/.exec(m)?.[1];
-  if (/\b(10|ten)\b.*(min|minute)|десять минут|10 мин/.test(m) || /only have \d+/.test(m)) {
+  // In a lesson: help with the step itself (technique, chords, breathing, what's next), with a visual.
+  const scene = ctx.lessonId ? await lessonScene(userId, ctx.lessonId, ctx.lessonStep) : null;
+  const help = scene && !/timer|таймер|\b(10|ten)\b.*min|десять минут|10 мин/.test(m) ? lessonAnswer({ message, lang: ctx.lang, ...scene }) : null;
+  if (help) {
+    text = help.text;
+    if (help.visual) steps = [{ name: "show_visual", args: help.visual }];
+  } else if (/\b(10|ten)\b.*(min|minute)|десять минут|10 мин/.test(m) || /only have \d+/.test(m)) {
     if (next) {
       steps = [{ name: "show_lesson", args: { session_id: next.s.id, quick: true } }];
       text = tr("Here is the 10-minute version of {title}.", { title: next.s.title });
@@ -78,6 +95,7 @@ export async function rulesReply(userId: string, message: string, ctx: { lang: s
     }
   }
 
+  if (!text && scene) text = lessonFallback({ ...scene, lang: ctx.lang });
   if (!text) {
     text = tr("I can still help with quick actions: \"10 minutes now\", \"start my session\", \"plan my week\", \"move my next session\", \"set a 15-minute timer\" or \"open the planner\".");
   }
