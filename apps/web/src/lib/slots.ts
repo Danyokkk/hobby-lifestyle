@@ -62,3 +62,17 @@ export function nextFreeSlot(opts: {
   }
   return null;
 }
+
+/**
+ * A time someone asked for that is taken: the nearest free start after it that day (in 15-minute steps),
+ * otherwise the next free time from that day on. Never earlier than now.
+ */
+export function slotNear(opts: { date: string; start: string; today: string; nowMinutes: number; minutes: number; free: FreeWindow[]; taken: Taken[] }): { date: string; start: string } | null {
+  const { date, start, today, nowMinutes, minutes, free, taken } = opts;
+  const now = date === today ? nowMinutes : -1;
+  for (let m = timeToMinutes(start); m + minutes <= 23 * 60 + 59; m += 15) {
+    const at = minutesToTime(m);
+    if (m > now && !overlapsAny(date, at, minutes, taken)) return { date, start: at };
+  }
+  return nextFreeSlot({ from: date, nowMinutes: date === today ? nowMinutes : 0, minutes, free, taken, preferStart: start });
+}

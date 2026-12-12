@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { insideFreeTime, nextFreeSlot, overlapsAny } from "@/lib/slots";
+import { insideFreeTime, nextFreeSlot, overlapsAny, slotNear } from "@/lib/slots";
 import { levelOfWeek, phaseOf, quickSteps } from "@/lib/lesson";
 import { localNow } from "@/lib/time";
 
@@ -79,5 +79,25 @@ describe("the person's own day", () => {
     expect(localNow("UTC", at).date).toBe("2026-12-11");
     expect(localNow("Asia/Nicosia", at)).toEqual({ date: "2026-12-12", minutes: 41 });
     expect(localNow("Not/AZone", at).date).toBe("2026-12-11");
+  });
+});
+
+describe("slotNear: a taken time asked for", () => {
+  const base = { today: "2026-12-12", nowMinutes: 8 * 60, minutes: 30, free: [] as never[] };
+  it("keeps the day asked for and takes the nearest free start after the time", () => {
+    const taken = [{ date: "2026-12-13", start: "19:00", minutes: 30 }];
+    expect(slotNear({ ...base, date: "2026-12-13", start: "19:00", taken })).toEqual({ date: "2026-12-13", start: "19:30" });
+  });
+  it("never offers today's earlier time, nor a time a finished session still holds", () => {
+    const taken = [
+      { date: "2026-12-12", start: "10:30", minutes: 30 }, // done early, still on the calendar
+      { date: "2026-12-12", start: "11:00", minutes: 60 },
+    ];
+    expect(slotNear({ ...base, date: "2026-12-12", start: "10:30", taken })).toEqual({ date: "2026-12-12", start: "12:00" });
+  });
+  it("today, never before now", () => {
+    const taken = [{ date: "2026-12-12", start: "07:00", minutes: 30 }];
+    const r = slotNear({ ...base, nowMinutes: 9 * 60, date: "2026-12-12", start: "07:00", taken });
+    expect(r && r.start > "09:00").toBe(true);
   });
 });

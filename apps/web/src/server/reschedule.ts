@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, gte, lt, lte } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, lt, lte } from "drizzle-orm";
 import { db, goal, practice, profile } from "@hobby/db";
 import { addDays } from "@/lib/utils";
 import { nextFreeSlot, type Taken } from "@/lib/slots";
@@ -34,15 +34,16 @@ export async function rescheduleMissed(userId: string): Promise<number> {
   const [[prof], upcoming] = await Promise.all([
     db().select({ free: profile.freeSlots }).from(profile).where(eq(profile.userId, userId)),
     db()
-      .select({ goalId: practice.goalId, date: practice.date, start: practice.start, minutes: practice.minutes })
+      .select({ goalId: practice.goalId, date: practice.date, start: practice.start, minutes: practice.minutes, status: practice.status })
       .from(practice)
-      .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), gte(practice.date, clock.date), lte(practice.date, to))),
+      .where(and(eq(practice.userId, userId), inArray(practice.status, ["planned", "done"]), gte(practice.date, clock.date), lte(practice.date, to))),
   ]);
   const google = await import("./google/sync").then((m) => m.googleBusy(userId, clock.date, to, clock.tz)).catch(() => [] as Taken[]);
+  // Finished sessions keep their time too; only planned ones count for "same hobby that day".
   const taken: Taken[] = [...upcoming, ...google];
   let moved = 0;
   for (const m of missed) {
-    const sameHobbyDays = new Set(upcoming.filter((u) => u.goalId === m.goalId).map((u) => u.date));
+    const sameHobbyDays = new Set(upcoming.filter((u) => u.goalId === m.goalId && u.status === "planned").map((u) => u.date));
     const slot = nextFreeSlot({
       from: clock.date,
       nowMinutes: clock.minutes,
@@ -60,7 +61,7 @@ export async function rescheduleMissed(userId: string): Promise<number> {
       .returning({ id: practice.id });
     if (!row) continue;
     moved++;
-    const placed = { goalId: m.goalId, date: slot.date, start: slot.start, minutes: m.minutes };
+    const placed = { goalId: m.goalId, date: slot.date, start: slot.start, minutes: m.minutes, status: "planned" };
     upcoming.push(placed);
     taken.push(placed);
   }
@@ -75,14 +76,16 @@ export async function rescheduleMissed(userId: string): Promise<number> {
 export async function slotContext(userId: string, days = 21) {
   const clock = await userClock(userId);
   const to = addDays(clock.date, days);
-  const [[prof], upcoming] = await Promise.all([
+  const [[prof], rows] = await Promise.all([
     db().select({ free: profile.freeSlots, minutes: profile.sessionMinutes }).from(profile).where(eq(profile.userId, userId)),
     db()
-      .select({ id: practice.id, goalId: practice.goalId, title: practice.title, date: practice.date, start: practice.start, minutes: practice.minutes })
+      .select({ id: practice.id, goalId: practice.goalId, title: practice.title, date: practice.date, start: practice.start, minutes: practice.minutes, status: practice.status })
       .from(practice)
       .innerJoin(goal, eq(goal.id, practice.goalId))
-      .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), eq(goal.status, "active"), gte(practice.date, clock.date), lte(practice.date, to))),
+      .where(and(eq(practice.userId, userId), inArray(practice.status, ["planned", "done"]), eq(goal.status, "active"), gte(practice.date, clock.date), lte(practice.date, to))),
   ]);
   const google = await import("./google/sync").then((m) => m.googleBusy(userId, clock.date, to, clock.tz)).catch(() => [] as Taken[]);
-  return { clock, free: prof?.free ?? [], sessionMinutes: prof?.minutes ?? 30, upcoming, taken: [...upcoming, ...google] as (Taken & { id?: string; title?: string })[] };
+  // A session finished early still sits at its time on the calendar, so nothing new goes on top of it.
+  const upcoming = rows.filter((r) => r.status === "planned");
+  return { clock, free: prof?.free ?? [], sessionMinutes: prof?.minutes ?? 30, upcoming, taken: [...rows, ...google] as (Taken & { id?: string; title?: string })[] };
 }

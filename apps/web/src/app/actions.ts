@@ -3,7 +3,6 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/session";
 import * as data from "@/server/data";
-import { minutesToTime, timeToMinutes } from "@/lib/utils";
 
 /** Server actions used by the app's client components. Each checks the session first. */
 
@@ -171,17 +170,10 @@ const quickAdd = z.object({
 export async function quickAddSessionAction(input: z.infer<typeof quickAdd>) {
   const u = await requireUser();
   const v = quickAdd.parse(input);
-  const [{ slotContext }, { nextFreeSlot, overlapsAny }] = await Promise.all([import("@/server/reschedule"), import("@/lib/slots")]);
+  const [{ slotContext }, { nextFreeSlot, slotNear }] = await Promise.all([import("@/server/reschedule"), import("@/lib/slots")]);
   const ctx = await slotContext(u.id);
   const date = v.date && v.date >= ctx.clock.date ? v.date : ctx.clock.date;
-  let slot: { date: string; start: string } | null = null;
-  if (v.start) {
-    const now = date === ctx.clock.date ? ctx.clock.minutes : -1;
-    for (let m = timeToMinutes(v.start); m + v.minutes <= 23 * 60 + 59 && !slot; m += 15) {
-      const at = minutesToTime(m);
-      if (m > now && !overlapsAny(date, at, v.minutes, ctx.taken)) slot = { date, start: at };
-    }
-  }
+  let slot = v.start ? slotNear({ date, start: v.start, today: ctx.clock.date, nowMinutes: ctx.clock.minutes, minutes: v.minutes, free: ctx.free, taken: ctx.taken }) : null;
   slot ??= nextFreeSlot({ from: date, nowMinutes: date === ctx.clock.date ? ctx.clock.minutes : 0, minutes: v.minutes, free: ctx.free, taken: ctx.taken, preferStart: v.start ?? "18:30" });
   if (!slot) return null;
   const row = await data.addSession(u.id, { goalId: v.goalId, minutes: v.minutes, title: v.title, ...slot }, "quick");
