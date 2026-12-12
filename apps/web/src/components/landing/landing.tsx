@@ -3,7 +3,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { AnimatePresence, motion, useInView, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { AnimatePresence, motion, useInView, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
 import { ArrowRight, Bot, CalendarCheck2, Check, Flag, Flame, GraduationCap, LayoutGrid, Mic, Minus, Play, Sparkles, Target, Terminal, Timer, TrendingUp } from "lucide-react";
 import { BRAND, HOBBIES } from "@hobby/config";
 import { Logo } from "@/components/shell/logo";
@@ -32,8 +32,8 @@ function useDemo() {
 export function Landing({ signedIn }: { signedIn: boolean }) {
   const demo = useDemo();
   return (
-    // Dark-first: the landing page is always dark (the app itself follows your theme).
-    <div className="dark relative overflow-x-clip bg-bg text-body [color-scheme:dark]">
+    // Light and clean, like a product site, whatever the device theme (the app itself follows your theme).
+    <div className="light landing-light relative overflow-x-clip bg-bg text-body">
       <Nav signedIn={signedIn} />
       <Hero signedIn={signedIn} demo={demo} />
       <Marquee />
@@ -50,9 +50,9 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
 
 function Nav({ signedIn }: { signedIn: boolean }) {
   const { scrollY } = useScroll();
-  // The landing is always dark, so real colours (motion cannot animate CSS variables).
-  const bg = useTransform(scrollY, [0, 80], ["rgba(17,17,17,0)", "rgba(17,17,17,0.82)"]);
-  const border = useTransform(scrollY, [0, 80], ["rgba(255,255,255,0)", "rgba(255,255,255,0.09)"]);
+  // The landing is always light, so real colours (motion cannot animate CSS variables).
+  const bg = useTransform(scrollY, [0, 80], ["rgba(255,255,255,0)", "rgba(255,255,255,0.86)"]);
+  const border = useTransform(scrollY, [0, 80], ["rgba(0,0,0,0)", "rgba(0,0,0,0.08)"]);
   return (
     <motion.header style={{ backgroundColor: bg, borderColor: border }} className="fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between px-5">
@@ -290,90 +290,38 @@ const STORY = [
 ] as const;
 
 /**
- * How it works, told while you scroll: the stage stays put, one sentence per step, a segmented bar shows
- * where you are. With reduced motion it is a plain list. Screen readers get every step as a list.
+ * How it works: five steps as alternating rows of words and a picture, like a product site. Each row rises in
+ * once as it scrolls into view; with reduced motion they are simply there.
  */
 function Story() {
-  const ref = React.useRef<HTMLElement>(null);
   const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
-  const [step, setStep] = React.useState(0);
-  useMotionValueEvent(scrollYProgress, "change", (v) => setStep(Math.min(STORY.length - 1, Math.max(0, Math.floor(v * STORY.length * 0.999)))));
-  const go = (i: number) => {
-    const el = ref.current;
-    if (!el) return;
-    const top = el.getBoundingClientRect().top + window.scrollY;
-    const span = el.offsetHeight - window.innerHeight;
-    window.scrollTo({ top: top + (span * (i + 0.5)) / STORY.length, behavior: "smooth" });
-  };
-  const s = STORY[step]!;
-
-  const heading = (
-    <div className="mx-auto max-w-2xl text-center">
-      <div className="eyebrow">How it works</div>
-      <h2 id="how-title" className="title mt-3">From “I want to learn” to doing it every week.</h2>
-    </div>
-  );
-  const list = (
-    <ol className="sr-only">
-      {STORY.map((x) => (
-        <li key={x.kicker}>
-          {x.title} {x.body}
-        </li>
-      ))}
-    </ol>
-  );
-
-  if (reduce)
-    return (
-      <section id="how" aria-labelledby="how-title" className="mx-auto max-w-[1240px] px-5 py-28">
-        {heading}
-        <div className="mt-16 space-y-16">
-          {STORY.map((x) => (
-            <div key={x.kicker} className="grid items-center gap-8 md:grid-cols-2">
-              <div>
-                <div className="font-mono text-[13px] text-accent">{x.kicker}</div>
-                <h3 className="mt-2 text-[34px] font-semibold leading-none tracking-[-0.045em] text-ink sm:text-[44px]">{x.title}</h3>
-                <p className="mt-4 max-w-md text-[18px] leading-relaxed text-muted">{x.body}</p>
-              </div>
+  return (
+    <section id="how" aria-labelledby="how-title" className="mx-auto max-w-[1240px] px-5 py-24 sm:py-28">
+      <div className="mx-auto max-w-2xl text-center">
+        <div className="eyebrow">How it works</div>
+        <h2 id="how-title" className="title mt-3">From “I want to learn” to doing it every week.</h2>
+      </div>
+      <ol className="mt-14 space-y-16 sm:mt-20 sm:space-y-24">
+        {STORY.map((x, i) => (
+          <motion.li
+            key={x.kicker}
+            initial={reduce ? false : { opacity: 0, y: 24 }}
+            whileInView={{ opacity: 1, y: 0 }}
+            viewport={{ once: true, margin: "-80px" }}
+            transition={{ duration: 0.5, ease }}
+            className="grid items-center gap-8 md:grid-cols-2 md:gap-16"
+          >
+            <div className={cn(i % 2 === 1 && "md:order-2")}>
+              <div className="font-mono text-[13px] text-accent">{x.kicker} / 05</div>
+              <h3 className="mt-2 text-[30px] font-semibold leading-[1.05] tracking-[-0.045em] text-ink sm:text-[44px]">{x.title}</h3>
+              <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted sm:text-[18px]">{x.body}</p>
+            </div>
+            <div aria-hidden className={cn("min-w-0", i % 2 === 1 && "md:order-1")}>
               <StoryVisual kind={x.visual} />
             </div>
-          ))}
-        </div>
-      </section>
-    );
-
-  return (
-    <section id="how" ref={ref} aria-labelledby="how-title" className="relative" style={{ height: `${STORY.length * 85 + 30}vh` }}>
-      {list}
-      <div className="sticky top-0 flex h-dvh flex-col overflow-hidden pt-20 sm:pt-24">
-        {heading}
-        <div aria-hidden className="mx-auto grid min-h-0 w-full max-w-[1240px] flex-1 items-center gap-6 px-5 py-6 md:grid-cols-2 md:gap-12">
-          <AnimatePresence mode="wait">
-            <motion.div key={s.kicker} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.35, ease }}>
-              <div className="font-mono text-[13px] text-accent">{s.kicker} / 05</div>
-              <h3 className="mt-2 text-[30px] font-semibold leading-none tracking-[-0.045em] text-ink sm:text-[52px]">{s.title}</h3>
-              <p className="mt-3 max-w-md text-[16px] leading-relaxed text-muted sm:mt-5 sm:text-[19px]">{s.body}</p>
-            </motion.div>
-          </AnimatePresence>
-          <div className="relative min-h-0">
-            <AnimatePresence mode="wait">
-              <motion.div key={s.visual} initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.4, ease }} className="origin-top max-sm:scale-[0.82]">
-                <StoryVisual kind={s.visual} />
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </div>
-        <div className="mx-auto mb-6 flex w-full max-w-[1240px] gap-1.5 px-5 sm:mb-10">
-          {STORY.map((x, i) => (
-            <button key={x.kicker} onClick={() => go(i)} className="group flex-1 py-3" aria-label={`Step ${i + 1}: ${x.title}`} aria-current={i === step ? "step" : undefined}>
-              <span className="block h-[3px] overflow-hidden rounded-full bg-line-strong">
-                <motion.span className="block h-full bg-ink" initial={false} animate={{ width: i <= step ? "100%" : "0%" }} transition={{ duration: 0.35, ease }} />
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
+          </motion.li>
+        ))}
+      </ol>
     </section>
   );
 }
@@ -630,14 +578,14 @@ function Footer() {
         <div className="flex gap-12 text-[14px]">
           <div className="space-y-2">
             <div className="font-medium text-ink">Product</div>
-            <a href="#how" className="block text-muted hover:text-ink">How it works</a>
-            <a href="#features" className="block text-muted hover:text-ink">Features</a>
-            <Link href="/login" className="block text-muted hover:text-ink">Sign in</Link>
+            <a href="#how" className="block py-1 text-muted hover:text-ink">How it works</a>
+            <a href="#features" className="block py-1 text-muted hover:text-ink">Features</a>
+            <Link href="/login" className="block py-1 text-muted hover:text-ink">Sign in</Link>
           </div>
           <div className="space-y-2">
             <div className="font-medium text-ink">Legal</div>
-            <Link href="/privacy" className="block text-muted hover:text-ink">Privacy</Link>
-            <Link href="/terms" className="block text-muted hover:text-ink">Terms</Link>
+            <Link href="/privacy" className="block py-1 text-muted hover:text-ink">Privacy</Link>
+            <Link href="/terms" className="block py-1 text-muted hover:text-ink">Terms</Link>
           </div>
         </div>
       </div>
@@ -647,7 +595,7 @@ function Footer() {
           daan1k
         </div>
       </a>
-      <div className="relative border-t border-line py-5 text-center text-[12px] text-faint">© {new Date().getFullYear()} {BRAND.name} · Developed by <a href={BRAND.author.url} className="underline underline-offset-2">daan1k.xyz</a></div>
+      <div className="relative border-t border-line py-5 text-center text-[12px] text-faint">© {new Date().getFullYear()} {BRAND.name} · Developed by <a href={BRAND.author.url} className="tap inline-block underline underline-offset-2">daan1k.xyz</a></div>
     </footer>
   );
 }

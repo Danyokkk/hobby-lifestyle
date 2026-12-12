@@ -7,17 +7,21 @@ test("landing page shows the product and the daan1k credit", async ({ page }) =>
   await expect(page.getByRole("button", { name: /Try the live demo/ })).toBeVisible();
 });
 
-test("How it works: five steps told while scrolling; a plain list with reduced motion", async ({ page }) => {
+test("How it works: five steps in rows; the page stays light on a dark device", async ({ page }) => {
+  await page.emulateMedia({ colorScheme: "dark" });
   await page.goto("/");
   const how = page.locator("#how");
   await expect(how.getByRole("listitem")).toHaveCount(5);
-  await how.getByRole("button", { name: /Step 3/ }).click();
+  await how.locator("h3", { hasText: "Get your weekly plan." }).scrollIntoViewIfNeeded();
   await expect(how.locator("h3", { hasText: "Get your weekly plan." })).toBeVisible();
+  // Light, like a product site, even when the device is dark.
+  const bg = await page.locator(".landing-light").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(bg).toBe("rgb(255, 255, 255)");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
   for (const step of ["Pick a hobby.", "Tell us your free time.", "Get your weekly plan.", "Practise with your AI coach.", "Track progress."])
-    await expect(page.getByRole("heading", { name: step })).toBeAttached();
+    await expect(page.getByRole("heading", { name: step })).toBeVisible();
 });
 
 test("demo account: Today, live tutorial, habit, calendar, lesson", async ({ page }) => {
