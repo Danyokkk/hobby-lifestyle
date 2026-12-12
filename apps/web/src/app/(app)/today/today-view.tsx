@@ -429,9 +429,11 @@ export function SessionRow({ row, onOpen }: { row: SessionWithGoal; onOpen: () =
         </div>
       </button>
       {!done && row.s.status !== "skipped" && (
-        <Button asChild size="sm" variant="soft" className="opacity-0 transition group-hover:opacity-100 max-lg:opacity-100">
+        <Button asChild size="sm" variant="soft" className="opacity-0 transition group-hover:opacity-100 focus-visible:opacity-100 group-focus-within:opacity-100 max-lg:opacity-100">
           <Link href={`/lesson/${row.s.id}`}>
-            <Play className="fill-current" /> {t("Start")}</Link>
+            <Play className="fill-current" /> {t("Start")}
+            <span className="sr-only">: {row.s.title}</span>
+          </Link>
         </Button>
       )}
       {row.s.status === "skipped" && <Badge tone="amber">{t("Skipped")}</Badge>}
@@ -559,12 +561,13 @@ function QuickAsk({ ideas: raw }: { ideas: AskIdea[] }) {
           if (text.trim()) openAssistant(text.trim());
           setText("");
         }}
-        className="flex items-center gap-2 rounded-full border border-line-strong p-1 pl-4 focus-within:border-ink"
+        className="field-ring flex items-center gap-2 rounded-full border border-line-strong p-1 pl-4 focus-within:border-ink"
       >
         <input
           value={text}
           onChange={(e) => setText(e.target.value)}
           placeholder={t("Type or talk…")}
+          aria-label={t("Message to your coach")}
           className="h-9 min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-faint"
         />
         <VoiceButton size="sm" onInterim={setText} onText={(t) => openAssistant(t, { voice: true })} />
@@ -670,7 +673,7 @@ function WeekCard({ rows, onOpen, goals, minutes }: { rows: SessionWithGoal[]; o
                 sel ? "bg-ink text-on-ink" : d === today ? "bg-accent-wash text-ink" : "text-muted hover:bg-wash",
               )}
             >
-              <span className="text-[11px] uppercase tracking-wide opacity-70">{parseIso(d).toLocaleDateString(locale, { weekday: "short" }).replace(".", "")}</span>
+              <span className="text-[11px] uppercase tracking-wide opacity-90">{parseIso(d).toLocaleDateString(locale, { weekday: "short" }).replace(".", "")}</span>
               <span className="text-[16px] font-semibold tabular">{parseIso(d).getDate()}</span>
               <span className="flex h-2 items-center gap-0.5">
                 {dayRows.slice(0, 3).map((r) => (

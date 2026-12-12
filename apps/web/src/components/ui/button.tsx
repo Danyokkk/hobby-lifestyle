@@ -11,7 +11,7 @@ const buttonVariants = cva(
       variant: {
         primary: "bg-ink text-on-ink hover:bg-ink/88",
         accent:
-          "bg-accent text-white shadow-[0_8px_24px_-10px_var(--accent)] hover:bg-accent-deep hover:shadow-[0_10px_28px_-8px_var(--accent)]",
+          "bg-accent text-on-accent shadow-[0_8px_24px_-10px_var(--accent)] hover:bg-accent-deep hover:shadow-[0_10px_28px_-8px_var(--accent)]",
         outline: "border border-line-strong bg-surface text-ink hover:border-line-heavy hover:bg-surface-2",
         ghost: "text-body hover:bg-wash hover:text-ink",
         soft: "bg-wash text-ink hover:bg-line",

@@ -216,7 +216,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
                   {t("Week")}{" "}{s.week} · {s.start} · {s.minutes} {t("min")}</span>
               </span>
               {s.status === "planned" && s.date >= today ? (
-                <Link href={`/lesson/${s.id}`} onClick={(e) => e.stopPropagation()} aria-label={t("Start lesson")} className="grid size-9 place-items-center rounded-full bg-wash text-ink transition hover:bg-accent hover:text-white">
+                <Link href={`/lesson/${s.id}`} onClick={(e) => e.stopPropagation()} aria-label={t("Start lesson")} className="grid size-9 place-items-center rounded-full bg-wash text-ink transition hover:bg-accent hover:text-on-accent">
                   <Play className="size-4 fill-current" />
                 </Link>
               ) : (

@@ -242,7 +242,7 @@ export function VoiceButton({
       aria-busy={busy}
       className={cn(
         "relative grid shrink-0 place-items-center rounded-full transition-colors",
-        listening ? "bg-accent text-white" : "bg-wash text-ink hover:bg-line",
+        listening ? "bg-accent text-on-accent" : "bg-wash text-ink hover:bg-line",
         className,
       )}
       style={{ width: px, height: px }}

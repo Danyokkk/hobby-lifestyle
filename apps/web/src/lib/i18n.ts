@@ -890,4 +890,8 @@ export const RU: Record<string, string> = {
   "Read one page": "Прочитать одну страницу",
   "2 minutes of practice": "2 минуты практики",
   "Write one line about today's practice": "Написать одну строку о сегодняшней практике",
+  "In the planner": "В планировщике",
+  "Open a session to change its day or time": "Открыть занятие, чтобы изменить день или время",
+  "Move a session 15 minutes": "Сдвинуть занятие на 15 минут",
+  "Move a session a day": "Сдвинуть занятие на день",
 };

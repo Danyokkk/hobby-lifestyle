@@ -425,7 +425,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                     if (holding.current) dictation.stop();
                     holding.current = false;
                   }}
-                  className={cn("relative grid size-9 shrink-0 place-items-center rounded-full transition", dictation.listening ? "bg-accent text-white" : "text-muted hover:bg-wash hover:text-ink")} aria-label={dictation.listening ? t("Stop") : t("Talk")} aria-busy={dictation.busy}>
+                  className={cn("relative grid size-9 shrink-0 place-items-center rounded-full transition", dictation.listening ? "bg-accent text-on-accent" : "text-muted hover:bg-wash hover:text-ink")} aria-label={dictation.listening ? t("Stop") : t("Talk")} aria-busy={dictation.busy}>
                   {dictation.listening && <motion.span className="absolute inset-0 rounded-full bg-accent/40" animate={{ scale: [1, 1.4 + dictation.level], opacity: [0.6, 0] }} transition={{ duration: 0.9, repeat: Infinity }} />}
                   {dictation.listening ? <Square className="relative size-3.5 fill-current" /> : dictation.busy ? <Loader2 className="relative size-[18px] animate-spin" /> : <Mic className="relative size-[18px]" />}
                 </motion.button>

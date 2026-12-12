@@ -38,7 +38,7 @@ function CopyBox({ value, label }: { value: string; label?: string }) {
   return (
     <div className="group relative">
       {label && <div className="mb-1.5 text-[12px] font-medium text-muted">{label}</div>}
-      <pre className="overflow-x-auto rounded-2xl border border-line bg-surface-2 p-3.5 pr-12 font-mono text-[12.5px] leading-relaxed text-ink">{value}</pre>
+      <pre tabIndex={0} className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 rounded-2xl border border-line bg-surface-2 p-3.5 pr-12 font-mono text-[12.5px] leading-relaxed text-ink">{value}</pre>
       <button
         onClick={async () => {
           await navigator.clipboard.writeText(value);

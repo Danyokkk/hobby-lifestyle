@@ -54,3 +54,10 @@
 - **App-icon shortcuts:** long-press the installed app for "Start my next session" or "10 minutes now", through one link, `/lesson/next`.
 - **Tiny habits:** one-tap ideas for your own hobbies on the Habits page (two minutes, one page, one sketch), with Undo.
 
+### Quality pass: accessibility, keyboard, performance
+- **Contrast (WCAG AA):** light-theme orange is now #c84a12 (4.7:1 with white and as text); dark theme puts dark text on orange fills; faint grey raised in both themes. New `--on-accent` token.
+- **Keyboard:** every stop on Today, Planner, Habits and Goals shows a focus ring (text boxes drawn by a wrapper ring the wrapper); hidden-until-hover Start buttons appear on focus; **Alt+arrows move a focused planner session** (15 minutes or a day), listed in the Ctrl+/ sheet.
+- **Screen readers:** the coach box on Today has a label; the account button is named by its visible text; scrollable code and comparison tables can be focused; "Start" links say what they start.
+- **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
+- New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
+

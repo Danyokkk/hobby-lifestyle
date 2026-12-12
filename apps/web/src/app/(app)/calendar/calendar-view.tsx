@@ -275,7 +275,7 @@ function TimeGrid({
           return (
             <div key={d} className="border-l border-line px-2 py-3 text-center">
               <div className="text-[12px] text-faint">{t(DAY_NAMES[(dd.getDay() + 6) % 7]!)}</div>
-              <div className={cn("mx-auto mt-0.5 grid size-8 place-items-center rounded-full text-[15px] font-semibold", isToday ? "bg-accent text-white" : "text-ink")}>{dd.getDate()}</div>
+              <div className={cn("mx-auto mt-0.5 grid size-8 place-items-center rounded-full text-[15px] font-semibold", isToday ? "bg-accent text-on-accent" : "text-ink")}>{dd.getDate()}</div>
             </div>
           );
         })}
@@ -369,8 +369,19 @@ function Block({
         setTimeout(() => (dragged.current = false), 50);
       }}
       onClick={() => !dragged.current && onOpen(r)}
+      // Dragging by keyboard: Alt+Up/Down moves 15 minutes, Alt+Left/Right a day (Undo in the toast).
+      onKeyDown={(e) => {
+        if (!e.altKey || r.s.status === "done") return;
+        const step = { ArrowUp: [0, -15], ArrowDown: [0, 15], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key];
+        if (!step) return;
+        e.preventDefault();
+        const col = Math.min(cols.length - 1, Math.max(0, colIndex + step[0]!));
+        const at = Math.min((END_H - 1) * 60, Math.max(START_H * 60, startMin + step[1]!));
+        if (col !== colIndex || at !== startMin) onMove(r.s.id, cols[col]!, minutesToTime(at));
+      }}
       data-session-block={r.s.status}
       aria-label={`${r.s.title}, ${r.s.start}`}
+      aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
       className="absolute inset-x-1 z-20 cursor-grab overflow-hidden rounded-xl border-l-[3px] border px-2 py-1 text-left"
       style={{ top, height: h, ...statusStyle(r) }}
     >
@@ -421,7 +432,7 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
                 transition={{ delay: i * 0.006 }}
                 className={cn("min-h-[104px] border-b border-l border-line p-1.5 first:border-l-0 [&:nth-child(7n+1)]:border-l-0", !inMonth && "bg-surface-2/60")}
               >
-                <button onClick={() => onDay(d)} className={cn("mb-1 grid size-7 place-items-center rounded-full text-[13px] transition hover:bg-wash", d === today ? "bg-accent font-semibold text-white hover:bg-accent" : inMonth ? "text-ink" : "text-faint")}>
+                <button onClick={() => onDay(d)} className={cn("mb-1 grid size-7 place-items-center rounded-full text-[13px] transition hover:bg-wash", d === today ? "bg-accent font-semibold text-on-accent hover:bg-accent" : inMonth ? "text-ink" : "text-faint")}>
                   {parseIso(d).getDate()}
                 </button>
                 <div className="space-y-1">

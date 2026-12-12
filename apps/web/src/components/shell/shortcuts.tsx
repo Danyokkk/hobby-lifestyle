@@ -12,6 +12,7 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const groups: [string, [string[], string][]][] = [
     [t("Everywhere"), [[[m, "K"], t("Search, commands and quick actions")], [[m, "J"], t("Open the coach")], [[m, "/"], t("Keyboard shortcuts")], [["Esc"], t("Close a window or panel")]]],
     [t("Adding a practice"), [[["Enter"], t("Add it (“Guitar tomorrow 7pm 30 min”)")], [["Esc"], t("Clear the line")]]],
+    [t("In the planner"), [[["Enter"], t("Open a session to change its day or time")], [["Alt", "↑ ↓"], t("Move a session 15 minutes")], [["Alt", "← →"], t("Move a session a day")]]],
     [t("In a lesson"), [[["Space"], t("Pause or resume the timer")]]],
     [t("Coach"), [[["Enter"], t("Send")], [["Shift", "Enter"], t("New line")]]],
   ];

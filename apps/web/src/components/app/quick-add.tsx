@@ -82,7 +82,7 @@ export function QuickAdd({
 
   if (!goals.length) return null;
   return (
-    <div className="rounded-2xl border border-line bg-surface-2 transition focus-within:border-line-strong focus-within:bg-surface" data-guide="quick-add">
+    <div className="field-ring rounded-2xl border border-line bg-surface-2 transition focus-within:border-line-strong focus-within:bg-surface" data-guide="quick-add">
       <div className="flex items-center gap-2 px-3">
         <Plus className="size-4 shrink-0 text-faint" />
         <div className="relative min-w-0 flex-1">

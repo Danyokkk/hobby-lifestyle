@@ -19,4 +19,7 @@ Choices made without asking, with the reason for each (the final pass was autono
 | 13 | Skipped lists, tags, filters, Kanban, matrix, timeline, constant reminders and 40+ themes. | We are a hobby planner; each would add clutter for the people we serve. |
 | 14 | Shortcuts use Ctrl/⌘ only (K, J, /), no single-letter keys. | Single-key shortcuts fire while screen-reader and voice users type (WCAG 2.1.4). |
 | 15 | Home-screen "widgets" are app-icon shortcuts to `/lesson/next`. | A PWA has no native widgets; shortcuts give the same one-tap start. |
+| 16 | Light-theme accent darkened from #ee6a35 to #c84a12; dark theme keeps the bright orange with dark text on fills. | #ee6a35 fails 4.5:1 both as text on white and under white text; the brief requires 4.5:1. The logo and celebrations keep the bright orange (decorative). |
+| 17 | Lighthouse for signed-in pages was run through a Chrome profile signed in to a demo account. | Lighthouse ignores injected Cookie headers; a real session is the honest measurement. |
+| 18 | Kept motion's full bundle; landing and sign-in sit at 90 for mobile performance. | Switching every animation to the lazy bundle is a wide refactor; logged in REMAINING.md as the next performance step. |
 

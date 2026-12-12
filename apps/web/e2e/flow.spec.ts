@@ -54,6 +54,7 @@ test("Onboarding: four short steps with smart defaults, then a real plan", async
   await expect(page.getByText("Step 4 of 4")).toBeVisible();
   await page.locator('[data-ai-id="build-plan"]').click();
   await expect(page.getByText(/Your plan is ready/)).toBeVisible({ timeout: 90_000 });
+  console.log(`time to first plan: ${((Date.now() - began) / 1000).toFixed(1)} s`);
   expect(Date.now() - began, "hobby to plan").toBeLessThan(120_000);
 });
 

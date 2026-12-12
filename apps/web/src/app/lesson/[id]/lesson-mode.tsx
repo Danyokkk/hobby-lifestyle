@@ -382,7 +382,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: Sessi
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mt-7 flex flex-wrap justify-center gap-3">
                 <span className="rounded-full bg-white/10 px-4 py-2 text-[15px] font-semibold">+{finished.points} XP</span>
                 {finished.levelUp && (
-                  <span className="rounded-full bg-accent px-4 py-2 text-[15px] font-semibold">
+                  <span className="rounded-full bg-accent px-4 py-2 text-[15px] font-semibold text-on-accent">
                     {t("Level")} {finished.level}!
                   </span>
                 )}

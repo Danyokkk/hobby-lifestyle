@@ -124,7 +124,8 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }} className="flex justify-center">
           <ChromeCredit />
         </motion.div>
-        <motion.h1 className="display mx-auto mt-7 max-w-[980px] text-center" initial={{ opacity: 0, y: 18, filter: "blur(10px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.8, ease }}>
+        {/* Visible from the first paint (it is the largest element): a small rise only, no fade or blur. */}
+        <motion.h1 className="display mx-auto mt-7 max-w-[980px] text-center" initial={{ y: 10 }} animate={{ y: 0 }} transition={{ duration: 0.6, ease }}>
           Learn{" "}
           {/* Baseline-aligned with "Learn": overflow-clip (unlike hidden) keeps the text baseline; the padding only makes room for descenders. */}
           <span className="relative inline-grid overflow-clip align-baseline">
@@ -196,7 +197,7 @@ function HeroMock() {
                     </span>
                   ))}
                 </div>
-                <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-white">
+                <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-on-accent">
                   <Play className="size-4 fill-current" /> Start lesson
                 </div>
               </div>
@@ -567,7 +568,7 @@ function Compare() {
           <div className="eyebrow">Compare</div>
           <h2 className="title mt-3">TickTick organises tasks. Voiset finds time.<br />Hobby Lifestyle teaches you the hobby.</h2>
         </div>
-        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease }} className="card mt-14 overflow-x-auto p-0">
+        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease }} tabIndex={0} role="region" aria-label="Comparison table" className="card mt-14 overflow-x-auto p-0">
           <table className="w-full min-w-[620px] text-[14px]">
             <thead>
               <tr className="border-b border-line">

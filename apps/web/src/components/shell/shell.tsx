@@ -284,7 +284,8 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
     <DM.Root>
       <DM.Trigger asChild>
         <button
-          aria-label={user.name}
+          // Named by its visible text (name and email); collapsed, by the name alone.
+          aria-label={collapsed || compact ? user.name : undefined}
           data-guide="user-menu"
           className={cn(
             "flex w-full items-center gap-2.5 rounded-full p-1.5 text-left transition hover:bg-wash",
