@@ -2,30 +2,16 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AnimatePresence, motion, useScroll, useSpring, useTransform, useInView } from "motion/react";
-import {
-  ArrowRight,
-  Bot,
-  CalendarCheck2,
-  Check,
-  Flame,
-  GraduationCap,
-  LayoutGrid,
-  Mic,
-  Minus,
-  Play,
-  Sparkles,
-  Target,
-  Terminal,
-  Timer,
-  TrendingUp,
-} from "lucide-react";
+import { toast } from "sonner";
+import { AnimatePresence, motion, useInView, useMotionValueEvent, useReducedMotion, useScroll, useSpring, useTransform } from "motion/react";
+import { ArrowRight, Bot, CalendarCheck2, Check, Flag, Flame, GraduationCap, LayoutGrid, Mic, Minus, Play, Sparkles, Target, Terminal, Timer, TrendingUp } from "lucide-react";
 import { BRAND, HOBBIES } from "@hobby/config";
 import { Logo } from "@/components/shell/logo";
 import { Button } from "@/components/ui/button";
 import { FlameIcon } from "@/components/ui/animated-icon";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 const WORDS = ["guitar", "running", "drawing", "piano", "cooking", "chess", "yoga", "any hobby"];
 
@@ -34,9 +20,19 @@ function useDemo() {
   const [busy, setBusy] = React.useState(false);
   const start = async () => {
     setBusy(true);
-    const r = await fetch("/api/demo", { method: "POST" });
-    if (r.ok) router.push("/today");
-    else setBusy(false);
+    let ok = false;
+    try {
+      const r = await fetch("/api/demo", { method: "POST" });
+      ok = r.ok;
+      if (ok) router.push("/today");
+    } catch {
+      ok = false;
+    } finally {
+      if (!ok) {
+        setBusy(false);
+        toast.error("Could not start the demo. Try again.");
+      }
+    }
   };
   return { busy, start };
 }
@@ -44,7 +40,8 @@ function useDemo() {
 export function Landing({ signedIn }: { signedIn: boolean }) {
   const demo = useDemo();
   return (
-    <div className="relative overflow-x-clip bg-bg">
+    // Dark-first: the landing page is always dark (the app itself follows your theme).
+    <div className="dark relative overflow-x-clip bg-bg text-body [color-scheme:dark]">
       <Nav signedIn={signedIn} />
       <Hero signedIn={signedIn} demo={demo} />
       <Marquee />
@@ -61,8 +58,9 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
 
 function Nav({ signedIn }: { signedIn: boolean }) {
   const { scrollY } = useScroll();
-  const bg = useTransform(scrollY, [0, 80], ["rgba(0,0,0,0)", "var(--surface)"]);
-  const border = useTransform(scrollY, [0, 80], ["rgba(0,0,0,0)", "var(--line)"]);
+  // The landing is always dark, so real colours (motion cannot animate CSS variables).
+  const bg = useTransform(scrollY, [0, 80], ["rgba(17,17,17,0)", "rgba(17,17,17,0.82)"]);
+  const border = useTransform(scrollY, [0, 80], ["rgba(255,255,255,0)", "rgba(255,255,255,0.09)"]);
   return (
     <motion.header style={{ backgroundColor: bg, borderColor: border }} className="fixed inset-x-0 top-0 z-50 border-b backdrop-blur-xl">
       <div className="mx-auto flex h-16 max-w-[1240px] items-center justify-between px-5">
@@ -126,7 +124,8 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
         <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }} className="flex justify-center">
           <ChromeCredit />
         </motion.div>
-        <motion.h1 className="display mx-auto mt-7 max-w-[980px] text-center" initial={{ opacity: 0, y: 18, filter: "blur(10px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} transition={{ duration: 0.8, ease }}>
+        {/* Visible from the first paint (it is the largest element): a small rise only, no fade or blur. */}
+        <motion.h1 className="display mx-auto mt-7 max-w-[980px] text-center" initial={{ y: 10 }} animate={{ y: 0 }} transition={{ duration: 0.6, ease }}>
           Learn{" "}
           {/* Baseline-aligned with "Learn": overflow-clip (unlike hidden) keeps the text baseline; the padding only makes room for descenders. */}
           <span className="relative inline-grid overflow-clip align-baseline">
@@ -137,10 +136,10 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
             </AnimatePresence>
           </span>
           <br />
-          with a coach that plans every session.
+          in the free time you really have.
         </motion.h1>
         <motion.p className="mx-auto mt-6 max-w-[620px] text-center text-[18px] leading-relaxed text-muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3, duration: 0.6 }}>
-          Say what you want to learn. Hobby Lifestyle writes a week-by-week curriculum, puts every lesson in your calendar, coaches you through it live, and keeps you going.
+          Tell it when you are free. Hobby Lifestyle builds a weekly plan around that time, coaches you through each session, and keeps you going, even on busy weeks.
         </motion.p>
         <motion.div className="mt-9 flex flex-wrap justify-center gap-3" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.5 }}>
           <Button asChild size="xl" variant="accent">
@@ -189,7 +188,7 @@ function HeroMock() {
             <div className="relative overflow-hidden rounded-[22px] bg-ink p-6 text-on-ink">
               <motion.div className="absolute -right-16 -top-16 size-64 rounded-full bg-accent blur-3xl" animate={{ opacity: [0.35, 0.6, 0.35] }} transition={{ duration: 5, repeat: Infinity }} />
               <div className="relative">
-                <div className="text-[12px] text-on-ink/60">Next up · 🎸 Guitar · Today 19:00–19:30</div>
+                <div className="flex items-center gap-1.5 text-[12px] text-on-ink/60">Next up · <HobbyIcon value="guitar" size="xs" framed={false} className="size-3.5" /> Guitar · Today 19:00–19:30</div>
                 <div className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.03em]">G–C–D changes at 80 bpm</div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {["Warm up · 5′", "One-minute changes · 10′", "Song 2 slow · 12′", "Record · 3′"].map((s) => (
@@ -198,7 +197,7 @@ function HeroMock() {
                     </span>
                   ))}
                 </div>
-                <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-white">
+                <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-on-accent">
                   <Play className="size-4 fill-current" /> Start lesson
                 </div>
               </div>
@@ -210,7 +209,7 @@ function HeroMock() {
                   {[0, 1].map((r) =>
                     (k + r) % 3 === 0 ? (
                       <motion.div key={r} initial={{ opacity: 0, y: -10 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + k * 0.08 + r * 0.1 }} viewport={{ once: true }} className="h-10 rounded-lg border-l-[3px] px-1.5 py-1 text-[10px] font-medium text-ink" style={{ borderColor: r ? "#16A34A" : "#EE6A35", background: r ? "rgb(22 163 74 / 10%)" : "rgb(238 106 53 / 12%)" }}>
-                        {r ? "🏃 Run" : "🎸 Lesson"}
+                        <span className="flex items-center gap-1"><HobbyIcon value={r ? "running" : "guitar"} size="xs" framed={false} className="size-3" />{r ? "Run" : "Lesson"}</span>
                       </motion.div>
                     ) : (
                       <div key={r} className="h-10 rounded-lg bg-surface-2" />
@@ -249,7 +248,7 @@ function HeroMock() {
                     <span className="inline-flex items-center gap-1 rounded-full bg-accent-wash px-2 py-0.5 text-[11px] font-medium text-accent-deep">
                       <Check className="size-3" /> Moved to Fri 19:00
                     </span>
-                    <p className="text-[12.5px] text-body">Done, and I bumped the drill to 90 bpm. Google Calendar is updated too. 🎸</p>
+                    <p className="text-[12.5px] text-body">Done, and I bumped the drill to 90 bpm. Google Calendar is updated too.</p>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -259,12 +258,12 @@ function HeroMock() {
       </div>
       {/* Floating chips */}
       {[
-        { t: "+70 XP", c: "left-[-12px] top-[30%]", d: 0 },
-        { t: "🏁 Milestone: Song 1", c: "right-[-18px] top-[12%]", d: 1 },
-        { t: "✓ Synced to Google", c: "right-[6%] bottom-[-14px]", d: 2 },
+        { t: "+70 XP", c: "left-[-12px] top-[30%]", d: 0, icon: Sparkles },
+        { t: "Milestone: Song 1", c: "right-[-18px] top-[12%]", d: 1, icon: Flag },
+        { t: "Synced to Google", c: "right-[6%] bottom-[-14px]", d: 2, icon: Check },
       ].map((f) => (
         <motion.div key={f.t} className={cn("absolute hidden rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-medium text-ink shadow-[var(--shadow-float)] md:block", f.c)} animate={{ y: [0, -8, 0] }} transition={{ duration: 3.5, repeat: Infinity, delay: f.d * 0.6 }}>
-          {f.t}
+          <span className="flex items-center gap-1.5"><f.icon className="size-3.5 text-muted" aria-hidden />{f.t}</span>
         </motion.div>
       ))}
     </motion.div>
@@ -280,7 +279,7 @@ function Marquee() {
       <motion.div className="flex w-max gap-3" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 30, repeat: Infinity, ease: "linear" }}>
         {items.map((h, k) => (
           <span key={k} className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-[14px] text-ink">
-            <span className="text-[18px]">{h.emoji}</span> {h.name}
+            <HobbyIcon value={h.icon} size="sm" framed={false} className="text-muted" /> {h.name}
           </span>
         ))}
       </motion.div>
@@ -291,38 +290,97 @@ function Marquee() {
 /* ---------------------------------------------------------------- Story */
 
 const STORY = [
-  { icon: Mic, kicker: "01 · Say it", title: "Tell it what you want to learn.", body: "Type or just talk: “Play five songs around a campfire by March.” Pick your level and when you are free. That is all it needs.", visual: "say" },
-  { icon: Sparkles, kicker: "02 · Plan", title: "A real curriculum, written live.", body: "Your AI coach writes weekly milestones and a lesson for every session: drills, tempos, songs, tutorials. You watch it appear week by week.", visual: "plan" },
-  { icon: CalendarCheck2, kicker: "03 · Calendar", title: "Every lesson lands in your week.", body: "Sessions go into your free time and into Google Calendar. Move one in Google and the plan follows: true two-way sync.", visual: "calendar" },
-  { icon: Timer, kicker: "04 · Lesson", title: "Then it coaches you, live.", body: "Open a session and it becomes a timed lesson: each step has a timer, a coaching tip and a tutorial. Talk your notes in.", visual: "lesson" },
-  { icon: Flame, kicker: "05 · Keep going", title: "Streaks, XP and tiny habits.", body: "Finishing feels good: confetti, XP, levels, a streak flame. Five-minute habits keep the hobby alive between sessions.", visual: "streak" },
+  { kicker: "01", title: "Pick a hobby.", body: "Guitar, running, drawing, or one of your own. One tap.", visual: "hobby" },
+  { kicker: "02", title: "Tell us your free time.", body: "Tap the evenings and mornings that usually work. Sessions only ever go there.", visual: "free" },
+  { kicker: "03", title: "Get your weekly plan.", body: "A lesson for every session, placed in your free time and your calendar. Missed one? It moves itself.", visual: "calendar" },
+  { kicker: "04", title: "Practise with your AI coach.", body: "Warm-up, practice, check, reflect, with a timer. Ask by voice; it points at the right button.", visual: "lesson" },
+  { kicker: "05", title: "Track progress.", body: "Streaks, minutes and milestones. Ten minutes still counts.", visual: "streak" },
 ] as const;
 
+/**
+ * How it works, told while you scroll: the stage stays put, one sentence per step, a segmented bar shows
+ * where you are. With reduced motion it is a plain list. Screen readers get every step as a list.
+ */
 function Story() {
-  return (
-    <section id="how" className="mx-auto max-w-[1240px] px-5 py-28">
-      <div className="mx-auto max-w-2xl text-center">
-        <div className="eyebrow">How it works</div>
-        <h2 className="title mt-3">From “I want to learn” to doing it every week.</h2>
-      </div>
-      <div className="mt-20 space-y-28">
-        {STORY.map((s, k) => (
-          <div key={s.kicker} className={cn("grid items-center gap-10 md:grid-cols-2", k % 2 && "md:[&>*:first-child]:order-2")}>
-            <motion.div initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: "-120px" }} transition={{ duration: 0.6, ease }}>
-              <div className="flex items-center gap-2 text-[13px] font-semibold text-accent-deep">
-                <span className="grid size-8 place-items-center rounded-xl bg-accent-wash">
-                  <s.icon className="size-4" />
-                </span>
-                {s.kicker}
+  const ref = React.useRef<HTMLElement>(null);
+  const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ["start start", "end end"] });
+  const [step, setStep] = React.useState(0);
+  useMotionValueEvent(scrollYProgress, "change", (v) => setStep(Math.min(STORY.length - 1, Math.max(0, Math.floor(v * STORY.length * 0.999)))));
+  const go = (i: number) => {
+    const el = ref.current;
+    if (!el) return;
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const span = el.offsetHeight - window.innerHeight;
+    window.scrollTo({ top: top + (span * (i + 0.5)) / STORY.length, behavior: "smooth" });
+  };
+  const s = STORY[step]!;
+
+  const heading = (
+    <div className="mx-auto max-w-2xl text-center">
+      <div className="eyebrow">How it works</div>
+      <h2 id="how-title" className="title mt-3">From “I want to learn” to doing it every week.</h2>
+    </div>
+  );
+  const list = (
+    <ol className="sr-only">
+      {STORY.map((x) => (
+        <li key={x.kicker}>
+          {x.title} {x.body}
+        </li>
+      ))}
+    </ol>
+  );
+
+  if (reduce)
+    return (
+      <section id="how" aria-labelledby="how-title" className="mx-auto max-w-[1240px] px-5 py-28">
+        {heading}
+        <div className="mt-16 space-y-16">
+          {STORY.map((x) => (
+            <div key={x.kicker} className="grid items-center gap-8 md:grid-cols-2">
+              <div>
+                <div className="font-mono text-[13px] text-accent">{x.kicker}</div>
+                <h3 className="mt-2 text-[34px] font-semibold leading-none tracking-[-0.045em] text-ink sm:text-[44px]">{x.title}</h3>
+                <p className="mt-4 max-w-md text-[18px] leading-relaxed text-muted">{x.body}</p>
               </div>
-              <h3 className="mt-4 text-[34px] font-bold leading-[1.05] tracking-[-0.035em] text-ink sm:text-[42px]">{s.title}</h3>
-              <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted">{s.body}</p>
+              <StoryVisual kind={x.visual} />
+            </div>
+          ))}
+        </div>
+      </section>
+    );
+
+  return (
+    <section id="how" ref={ref} aria-labelledby="how-title" className="relative" style={{ height: `${STORY.length * 85 + 30}vh` }}>
+      {list}
+      <div className="sticky top-0 flex h-dvh flex-col overflow-hidden pt-20 sm:pt-24">
+        {heading}
+        <div aria-hidden className="mx-auto grid min-h-0 w-full max-w-[1240px] flex-1 items-center gap-6 px-5 py-6 md:grid-cols-2 md:gap-12">
+          <AnimatePresence mode="wait">
+            <motion.div key={s.kicker} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.35, ease }}>
+              <div className="font-mono text-[13px] text-accent">{s.kicker} / 05</div>
+              <h3 className="mt-2 text-[30px] font-semibold leading-none tracking-[-0.045em] text-ink sm:text-[52px]">{s.title}</h3>
+              <p className="mt-3 max-w-md text-[16px] leading-relaxed text-muted sm:mt-5 sm:text-[19px]">{s.body}</p>
             </motion.div>
-            <motion.div initial={{ opacity: 0, scale: 0.94, y: 30 }} whileInView={{ opacity: 1, scale: 1, y: 0 }} viewport={{ once: true, margin: "-120px" }} transition={{ duration: 0.7, ease }}>
-              <StoryVisual kind={s.visual} />
-            </motion.div>
+          </AnimatePresence>
+          <div className="relative min-h-0">
+            <AnimatePresence mode="wait">
+              <motion.div key={s.visual} initial={{ opacity: 0, scale: 0.96, y: 16 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.98 }} transition={{ duration: 0.4, ease }} className="origin-top max-sm:scale-[0.82]">
+                <StoryVisual kind={s.visual} />
+              </motion.div>
+            </AnimatePresence>
           </div>
-        ))}
+        </div>
+        <div className="mx-auto mb-6 flex w-full max-w-[1240px] gap-1.5 px-5 sm:mb-10">
+          {STORY.map((x, i) => (
+            <button key={x.kicker} onClick={() => go(i)} className="group flex-1 py-3" aria-label={`Step ${i + 1}: ${x.title}`} aria-current={i === step ? "step" : undefined}>
+              <span className="block h-[3px] overflow-hidden rounded-full bg-line-strong">
+                <motion.span className="block h-full bg-ink" initial={false} animate={{ width: i <= step ? "100%" : "0%" }} transition={{ duration: 0.35, ease }} />
+              </span>
+            </button>
+          ))}
+        </div>
       </div>
     </section>
   );
@@ -330,37 +388,52 @@ function Story() {
 
 function StoryVisual({ kind }: { kind: string }) {
   const frame = "relative overflow-hidden rounded-[28px] border border-line bg-surface p-6 shadow-[0_30px_80px_-40px_rgb(0_0_0/35%)] min-h-[300px]";
-  if (kind === "say")
+  if (kind === "hobby")
     return (
       <div className={frame}>
-        <div className="flex h-full flex-col items-center justify-center gap-6 py-6">
-          <motion.div className="relative grid size-24 place-items-center rounded-full bg-accent text-white" animate={{ scale: [1, 1.06, 1] }} transition={{ duration: 1.6, repeat: Infinity }}>
-            {[0, 1, 2].map((r) => (
-              <motion.span key={r} className="absolute inset-0 rounded-full border-2 border-accent" animate={{ scale: [1, 1.9], opacity: [0.6, 0] }} transition={{ duration: 2.2, repeat: Infinity, delay: r * 0.7 }} />
-            ))}
-            <Mic className="size-9" />
-          </motion.div>
-          <div className="flex h-8 items-center gap-1">
-            {Array.from({ length: 22 }).map((_, k) => (
-              <motion.span key={k} className="w-1 rounded-full bg-ink" animate={{ height: [6, 10 + ((k * 7) % 22), 6] }} transition={{ duration: 0.9, repeat: Infinity, delay: k * 0.05 }} />
-            ))}
-          </div>
-          <p className="max-w-xs text-center text-[17px] font-medium text-ink">“Play five songs around a campfire by March.”</p>
-        </div>
-      </div>
-    );
-  if (kind === "plan")
-    return (
-      <div className={frame}>
-        <div className="space-y-2.5">
-          {["Open chords ring clearly", "Song 1 with four changes", "Strumming D-D-U-U-D-U", "Songs 3–4 at full tempo", "Play the full set"].map((m, k) => (
-            <motion.div key={m} initial={{ opacity: 0, x: 20 }} whileInView={{ opacity: 1, x: 0 }} viewport={{ once: true }} transition={{ delay: 0.15 + k * 0.18, ease }} className="flex items-center gap-3 rounded-2xl border border-line p-3">
-              <span className="grid size-9 place-items-center rounded-xl bg-accent-wash text-[12px] font-bold text-accent-deep">W{k + 1}</span>
-              <span className="flex-1 text-[14px] font-medium text-ink">{m}</span>
-              <span className="text-[12px] text-faint">3 lessons</span>
+        <div className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+          {HOBBIES.slice(0, 8).map((h, k) => (
+            <motion.div
+              key={h.name}
+              initial={{ opacity: 0, y: 10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: k * 0.05 }}
+              className={cn("flex flex-col items-center gap-2 rounded-2xl border p-3 text-[13px] font-medium", k === 0 ? "border-ink bg-ink text-on-ink" : "border-line text-ink")}
+            >
+              <HobbyIcon value={h.icon} size="md" className={k === 0 ? "border-on-ink/20 bg-on-ink/10 text-on-ink" : undefined} />
+              {h.name}
             </motion.div>
           ))}
         </div>
+      </div>
+    );
+  if (kind === "free")
+    return (
+      <div className={frame}>
+        <div className="grid grid-cols-[auto_repeat(7,1fr)] items-center gap-1.5 text-[11px] text-faint">
+          <span />
+          {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+            <span key={i} className="text-center">{d}</span>
+          ))}
+          {["Morning", "Midday", "Evening"].map((part, r) => (
+            <React.Fragment key={part}>
+              <span className="pr-2">{part}</span>
+              {Array.from({ length: 7 }).map((_, d) => {
+                const on = (r === 2 && (d === 0 || d === 2 || d === 4)) || (r === 0 && d === 5);
+                return (
+                  <motion.span
+                    key={d}
+                    initial={false}
+                    animate={on ? { scale: [0.8, 1.06, 1] } : {}}
+                    transition={{ delay: 0.2 + (d + r) * 0.08, duration: 0.35 }}
+                    className={cn("h-10 rounded-xl border", on ? "border-accent bg-accent" : "border-line bg-surface-2")}
+                  />
+                );
+              })}
+            </React.Fragment>
+          ))}
+        </div>
+        <p className="mt-5 text-[14px] text-muted">4 free blocks a week. Sessions only go there, never on top of each other.</p>
       </div>
     );
   if (kind === "calendar")
@@ -373,7 +446,7 @@ function StoryVisual({ kind }: { kind: string }) {
               <div className="relative h-56 rounded-2xl bg-surface-2">
                 {k % 2 === 0 && (
                   <motion.div initial={{ y: -40, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 200, damping: 14, delay: 0.2 + k * 0.12 }} className="absolute inset-x-1.5 top-24 rounded-xl border-l-[3px] border-accent bg-accent-wash p-2 text-[11px] font-semibold text-ink">
-                    🎸 19:00
+                    <span className="flex items-center gap-1"><HobbyIcon value="guitar" size="xs" framed={false} className="size-3" /> 19:00</span>
                   </motion.div>
                 )}
               </div>
@@ -381,7 +454,7 @@ function StoryVisual({ kind }: { kind: string }) {
           ))}
         </div>
         <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 1 }} className="mt-4 flex items-center gap-2 rounded-full bg-green-bg px-3 py-1.5 text-[13px] font-medium text-green">
-          <Check className="size-4" /> Synced with Google Calendar · both ways
+          <Check className="size-4" /> In your free time · Google Calendar too
         </motion.div>
       </div>
     );
@@ -495,7 +568,7 @@ function Compare() {
           <div className="eyebrow">Compare</div>
           <h2 className="title mt-3">TickTick organises tasks. Voiset finds time.<br />Hobby Lifestyle teaches you the hobby.</h2>
         </div>
-        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease }} className="card mt-14 overflow-x-auto p-0">
+        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease }} tabIndex={0} role="region" aria-label="Comparison table" className="card mt-14 overflow-x-auto p-0">
           <table className="w-full min-w-[620px] text-[14px]">
             <thead>
               <tr className="border-b border-line">

@@ -3,8 +3,9 @@ name: Deploy
 # Runs after CI passes on main: starts a deploy through a deploy hook (if one is set),
 # then checks that the live app answers.
 #
-# Render (render.yaml) already deploys main by itself once CI passes, so for Render leave
-# RENDER_DEPLOY_HOOK_URL unset. A host without that can deploy through a hook instead:
+# The VPS deploys main by itself once CI passes (a timer on the server pulls, builds
+# apps/web/Dockerfile and rolls back if the new version does not answer), so leave
+# RENDER_DEPLOY_HOOK_URL unset. A host that needs a push can use a deploy hook instead:
 # put the hook URL in the repository secret RENDER_DEPLOY_HOOK_URL.
 # Set the repository variable APP_URL to the live address to get the "app answers" check.
 on:
@@ -34,7 +35,7 @@ jobs:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
         run: |
           if [ -z "$HOOK" ]; then
-            echo "No deploy hook set; the host deploys by itself (Render: render.yaml)."
+            echo "No deploy hook set; the host deploys by itself (the VPS timer)."
             exit 0
           fi
           curl -fsS -X POST "$HOOK" -o /dev/null

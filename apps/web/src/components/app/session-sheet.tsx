@@ -18,7 +18,8 @@ import {
 import { Button } from "@/components/ui/button";
 import { Badge, Input, Label, Sheet, Textarea } from "@/components/ui/primitives";
 import { burst, rewardToast } from "@/lib/celebrate";
-import { minutesLabel, minutesToTime, parseIso, timeToMinutes } from "@/lib/utils";
+import { minutesLabel, minutesToTime, parseIso, resourceMeta, timeToMinutes } from "@/lib/utils";
+import { overlapsAny } from "@/lib/slots";
 import { VoiceButton } from "@/components/voice/voice-button";
 
 export function formatDay(date: string, locale?: string) {
@@ -29,10 +30,13 @@ export function SessionSheet({
   row,
   open,
   onOpenChange,
+  others = [],
 }: {
   row: SessionWithGoal | null;
   open: boolean;
   onOpenChange: (v: boolean) => void;
+  /** Other sessions nearby, so moving this one warns about an overlap before saving. */
+  others?: SessionWithGoal[];
 }) {
   const t = useT();
   const locale = useLocale();
@@ -59,6 +63,10 @@ export function SessionSheet({
   if (!row) return null;
   const s = row.s;
   const end = minutesToTime(timeToMinutes(s.start) + s.minutes);
+  const validTime = /^\d{2}:\d{2}$/.test(start) && /^\d{4}-\d{2}-\d{2}$/.test(date);
+  const clash = validTime
+    ? others.find((o) => o.s.id !== s.id && o.s.status !== "skipped" && overlapsAny(date, start, s.minutes, [{ date: o.s.date, start: o.s.start, minutes: o.s.minutes }]))
+    : undefined;
   const act = async (key: string, fn: () => Promise<unknown>, after?: () => void) => {
     setBusy(key);
     try {
@@ -73,7 +81,7 @@ export function SessionSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={s.title} description={`${row.g.emoji} ${t(row.g.hobby)} · ${t("week {n}", { n: s.week })}`}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={s.title} description={`${t(row.g.hobby)} · ${t("week {n}", { n: s.week })}`}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
@@ -85,7 +93,7 @@ export function SessionSheet({
           {s.gcalEventId && <Badge tone="accent">{t("In Google Calendar")}</Badge>}
         </div>
 
-        {s.detail && <p className="text-[15px] text-body">{s.detail}</p>}
+        {s.detail && <p className="break-words text-[15px] text-body">{s.detail}</p>}
 
         {s.steps.length > 0 && (
           <div>
@@ -104,7 +112,7 @@ export function SessionSheet({
                   </span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium text-ink">{st.title}</span>
+                      <span className="min-w-0 break-words font-medium text-ink">{st.title}</span>
                       <span className="tabular shrink-0 text-[13px] text-faint">{st.minutes} {t("min")}</span>
                     </div>
                     {st.tip && <p className="mt-0.5 text-[13px] text-muted">{st.tip}</p>}
@@ -118,20 +126,19 @@ export function SessionSheet({
         {s.resources.length > 0 && (
           <div>
             <div className="eyebrow mb-3">{t("Tutorials")}</div>
-            <div className="grid gap-2">
+            {/* grid-cols-1 (minmax(0,1fr)) + min-w-0: a long title truncates instead of widening the whole sheet. */}
+            <div className="grid grid-cols-1 gap-2">
               {s.resources.map((r, i) => (
                 <a
                   key={i}
                   href={r.url}
                   target="_blank"
                   rel="noreferrer"
-                  className="group flex items-center justify-between gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong hover:bg-surface-2"
+                  className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong hover:bg-surface-2"
                 >
-                  <span className="min-w-0">
-                    <span className="block truncate font-medium text-ink">{r.title}</span>
-                    <span className="text-[13px] text-muted">
-                      {r.kind} · {r.source}
-                    </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 font-medium leading-snug text-ink wrap-anywhere" title={r.title}>{r.title}</span>
+                    <span className="mt-0.5 block truncate text-[13px] text-muted">{resourceMeta(r, t)}</span>
                   </span>
                   <ExternalLink className="size-4 shrink-0 text-faint transition group-hover:text-ink" />
                 </a>
@@ -157,13 +164,28 @@ export function SessionSheet({
                     const r = await completeSessionAction(s.id);
                     const rect = el.getBoundingClientRect();
                     burst({ x: (rect.left + rect.width / 2) / innerWidth, y: rect.top / innerHeight });
-                    rewardToast(r?.reward, r?.milestone ? `Milestone reached: ${r.milestone}` : s.title);
+                    rewardToast(r?.reward, r?.milestone ? t("Milestone: {name}", { name: r.milestone }) : s.title, {
+                      label: t("Undo"),
+                      run: () => void reopenSessionAction(s.id).then(() => router.refresh()),
+                    });
                   }, () => onOpenChange(false));
                 }}
               >
                 <Check /> {t("Mark done")}</Button>
               {s.status !== "skipped" && (
-                <Button variant="ghost" size="lg" loading={busy === "skip"} onClick={() => act("skip", () => skipSessionAction(s.id), () => (onOpenChange(false), toast(t("Session skipped. The rest of your plan stays the same."))))}>
+                <Button
+                  variant="ghost"
+                  size="lg"
+                  loading={busy === "skip"}
+                  onClick={() =>
+                    act("skip", () => skipSessionAction(s.id), () => {
+                      onOpenChange(false);
+                      toast(t("Session skipped. The rest of your plan stays the same."), {
+                        action: { label: t("Undo"), onClick: () => void reopenSessionAction(s.id).then(() => router.refresh()) },
+                      });
+                    })
+                  }
+                >
                   <SkipForward /> {t("Skip")}</Button>
               )}
             </>
@@ -178,7 +200,12 @@ export function SessionSheet({
           onSubmit={(e) => {
             e.preventDefault();
             if (date === s.date && start === s.start) return;
-            act("move", () => rescheduleSessionAction(s.id, { date, start }), () => toast(t("Moved. Google Calendar follows in a moment.")));
+            const before = { date: s.date, start: s.start };
+            act("move", () => rescheduleSessionAction(s.id, { date, start }), () =>
+              toast(t("Moved. Google Calendar follows in a moment."), {
+                action: { label: t("Undo"), onClick: () => void rescheduleSessionAction(s.id, before).then(() => router.refresh()) },
+              }),
+            );
           }}
         >
           <div className="eyebrow mb-3">{t("Move it")}</div>
@@ -192,8 +219,14 @@ export function SessionSheet({
               <Input id="s-time" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
             </div>
           </div>
-          <Button type="submit" className="mt-3" variant="soft" size="sm" disabled={date === s.date && start === s.start} loading={busy === "move"}>
-            {t("Save new time")}</Button>
+          {clash && (
+            <p role="status" className="mt-2 text-[13px] text-amber">
+              {t("Overlaps {title} at {time}.", { title: clash.s.title, time: clash.s.start })}
+            </p>
+          )}
+          {!validTime && (date || start) && <p role="status" className="mt-2 text-[13px] text-red">{t("Pick a day and a start time.")}</p>}
+          <Button type="submit" className="mt-3" variant="soft" size="sm" disabled={!validTime || (date === s.date && start === s.start)} loading={busy === "move"}>
+            {clash ? t("Save anyway") : t("Save new time")}</Button>
         </form>
 
         <div>

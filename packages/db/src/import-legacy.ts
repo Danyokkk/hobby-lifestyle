@@ -157,7 +157,7 @@ async function main() {
             id: goalId,
             userId,
             hobby: hobbyName,
-            emoji: style?.emoji ?? "✨",
+            emoji: style?.icon ?? "sparkle",
             color: style?.color ?? "#EE6A35",
             target: str(g.target, `Learn ${hobbyName}`),
             level: str(g.level, "Beginner"),
@@ -210,7 +210,7 @@ async function main() {
           });
         }
       });
-      console.log(`✓ ${summary}`);
+      console.log(`Done: ${summary}`);
       moved++;
     }
     console.log(`${dry ? "Would import" : "Imported"} ${moved} account(s).`);

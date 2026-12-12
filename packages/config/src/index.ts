@@ -9,18 +9,18 @@ export const BRAND = {
   accentDeep: "#D9541E",
 } as const;
 
-/** Built-in hobbies with their emoji and colour; anyone can also name their own. */
+/** Built-in hobbies with their icon key (see the web app's HobbyIcon) and colour; anyone can also name their own. */
 export const HOBBIES = [
-  { name: "Guitar", emoji: "🎸", color: "#EE6A35" },
-  { name: "Running", emoji: "🏃", color: "#16A34A" },
-  { name: "Drawing", emoji: "✏️", color: "#7C3AED" },
-  { name: "Cooking", emoji: "🍳", color: "#EAB308" },
-  { name: "Piano", emoji: "🎹", color: "#2563EB" },
-  { name: "Photography", emoji: "📷", color: "#0EA5E9" },
-  { name: "Yoga", emoji: "🧘", color: "#DB2777" },
-  { name: "Languages", emoji: "🗣️", color: "#14B8A6" },
-  { name: "Chess", emoji: "♟️", color: "#525252" },
-  { name: "Pottery", emoji: "🏺", color: "#B45309" },
+  { name: "Guitar", icon: "guitar", color: "#EE6A35" },
+  { name: "Running", icon: "running", color: "#16A34A" },
+  { name: "Drawing", icon: "drawing", color: "#7C3AED" },
+  { name: "Cooking", icon: "cooking", color: "#EAB308" },
+  { name: "Piano", icon: "piano", color: "#2563EB" },
+  { name: "Photography", icon: "photography", color: "#0EA5E9" },
+  { name: "Yoga", icon: "yoga", color: "#DB2777" },
+  { name: "Languages", icon: "languages", color: "#14B8A6" },
+  { name: "Chess", icon: "chess", color: "#525252" },
+  { name: "Pottery", icon: "pottery", color: "#B45309" },
 ] as const;
 
 export const LEVELS = ["Beginner", "Some experience", "Intermediate", "Advanced"] as const;
@@ -41,5 +41,5 @@ export function hobbyStyle(name: string) {
   const palette = ["#EE6A35", "#16A34A", "#7C3AED", "#2563EB", "#DB2777", "#0EA5E9", "#B45309", "#14B8A6"];
   let hash = 0;
   for (const ch of name) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return { name, emoji: "✨", color: palette[hash % palette.length] ?? "#EE6A35" };
+  return { name, icon: "sparkle", color: palette[hash % palette.length] ?? "#EE6A35" };
 }

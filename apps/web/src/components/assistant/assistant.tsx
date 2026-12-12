@@ -3,12 +3,14 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, Mic, Plus, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, Zap, Loader2 } from "lucide-react";
+import { ArrowUp, Check, Clock, Mic, Plus, Settings2, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, Zap, Loader2 } from "lucide-react";
 import { updateProfileAction } from "@/app/actions";
-import { useDictation } from "@/components/voice/voice-button";
-import { startTour } from "@/components/tour/bus";
-import { queueWizardFill, startGuide, type GuideStep, type WizardFill } from "@/components/guide/bus";
-import { cn } from "@/lib/utils";
+import { useDictation, voiceSupport, type SttProvider } from "@/components/voice/voice-button";
+import { useLang } from "@/lib/i18n-client";
+import { isShownLink, type CoachEffect } from "@/lib/coach";
+import { cn, stripEmoji } from "@/lib/utils";
+import { runEffect } from "./effects";
+import { collectScreen } from "./screen";
 import { ease } from "@/lib/motion";
 
 type Msg = {
@@ -33,12 +35,13 @@ const SUGGESTIONS: Record<string, string[]> = {
 
 /** Minimal Markdown: **bold**, `code`, links and "- " lists. */
 function Rich({ text }: { text: string }) {
-  const lines = text.split("\n");
+  const lines = stripEmoji(text).split("\n");
   const inline = (s: string, k: number) =>
     s.split(/(\*\*[^*]+\*\*|`[^`]+`|https?:\/\/\S+)/g).map((part, i) => {
       if (part.startsWith("**") && part.endsWith("**")) return <strong key={`${k}-${i}`} className="font-semibold text-ink">{part.slice(2, -2)}</strong>;
       if (part.startsWith("`") && part.endsWith("`")) return <code key={`${k}-${i}`} className="rounded bg-wash px-1 font-mono text-[12.5px]">{part.slice(1, -1)}</code>;
-      if (/^https?:\/\//.test(part)) return <a key={`${k}-${i}`} href={part} target="_blank" rel="noreferrer" className="text-accent-deep underline underline-offset-2">{part.replace(/^https?:\/\//, "").slice(0, 40)}</a>;
+      // Only known video sites and this app become links; anything else stays plain text.
+      if (/^https?:\/\//.test(part)) return isShownLink(part) ? <a key={`${k}-${i}`} href={part} target="_blank" rel="noreferrer" className="text-accent-deep underline underline-offset-2">{part.replace(/^https?:\/\//, "").slice(0, 40)}</a> : part;
       return part;
     });
   return (
@@ -57,15 +60,29 @@ function Rich({ text }: { text: string }) {
   );
 }
 
-function speak(text: string, lang?: string) {
-  if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
-  const clean = text.replace(/\*\*|`|#+/g, "").replace(/https?:\/\/\S+/g, "").slice(0, 600);
+/** Text to speech: the browser's own voices (a server voice could plug in here later). */
+function speak(text: string, lang?: string, onEnd?: () => void) {
+  if (typeof window === "undefined" || !("speechSynthesis" in window)) return onEnd?.();
+  const clean = stripEmoji(text).replace(/\*\*|`|#+/g, "").replace(/https?:\/\/\S+/g, "").slice(0, 600);
   const u = new SpeechSynthesisUtterance(clean);
   if (lang) u.lang = lang;
   u.rate = 1.05;
+  u.onend = () => onEnd?.();
+  u.onerror = () => onEnd?.();
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
+
+type VoicePrefs = { replies: boolean; handsFree: boolean; hold: boolean; lang: "auto" | "en" | "ru"; input: SttProvider };
+const DEFAULT_VOICE: VoicePrefs = { replies: true, handsFree: false, hold: false, lang: "auto", input: "auto" };
+function loadVoice(): VoicePrefs {
+  try {
+    return { ...DEFAULT_VOICE, ...(JSON.parse(localStorage.getItem("hl.voice") ?? "{}") as Partial<VoicePrefs>) };
+  } catch {
+    return DEFAULT_VOICE;
+  }
+}
+type Notice = { kind: "busy" | "limit" | "offline"; until: number };
 
 export function Assistant({ firstName, learning, noticeSeen }: { firstName: string; learning: boolean; noticeSeen: boolean }) {
   const t = useT();
@@ -77,25 +94,57 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   const [busy, setBusy] = React.useState(false);
   const [threadId, setThreadId] = React.useState<string | undefined>();
   const [notice, setNotice] = React.useState(!noticeSeen);
-  const [voiceReplies, setVoiceReplies] = React.useState(true);
+  const appLang = useLang();
+  // Read on the client only: the panel (the only place these show) never renders on the server.
+  const [voice, setVoiceState] = React.useState<VoicePrefs>(() => (typeof window === "undefined" ? DEFAULT_VOICE : loadVoice()));
+  const [settings, setSettings] = React.useState(false);
+  const [busyNotice, setBusyNotice] = React.useState<Notice | null>(null);
+  const [, tickNotice] = React.useReducer((n: number) => n + 1, 0);
+  const [canTalk] = React.useState(() => typeof window === "undefined" || voiceSupport().any);
+  const setVoice = (patch: Partial<VoicePrefs>) =>
+    setVoiceState((v) => {
+      const next = { ...v, ...patch };
+      localStorage.setItem("hl.voice", JSON.stringify(next));
+      return next;
+    });
+  const voiceLang = voice.lang === "auto" ? appLang : voice.lang;
+  const openRef = React.useRef(false);
+  React.useEffect(() => {
+    openRef.current = open;
+  }, [open]);
+  // The busy notice counts down, then goes away by itself.
+  React.useEffect(() => {
+    if (!busyNotice) return;
+    const id = setInterval(() => (Date.now() >= busyNotice.until ? setBusyNotice(null) : tickNotice()), 1000);
+    return () => clearInterval(id);
+  }, [busyNotice]);
   const scrollRef = React.useRef<HTMLDivElement>(null);
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const abortRef = React.useRef<AbortController | null>(null);
   const viaVoice = React.useRef(false);
 
-  const dictation = useDictation((t, final) => {
-    setText(t);
-    if (final && t.trim()) {
-      viaVoice.current = true;
-      void send(t.trim(), true);
-    }
-  });
+  const dictation = useDictation(
+    (t, final) => {
+      setText(t);
+      if (final && t.trim()) {
+        viaVoice.current = true;
+        void send(t.trim(), true);
+      }
+    },
+    { lang: voiceLang, provider: voice.input },
+  );
+  const holding = React.useRef(false);
 
+  // The listener below is set up once per thread; it calls the latest send (current page, busy flag, voice setting).
+  const sendRef = React.useRef(send);
+  React.useEffect(() => {
+    sendRef.current = send;
+  });
   React.useEffect(() => {
     const onOpen = (e: Event) => {
       const d = (e as CustomEvent<{ prompt?: string; voice?: boolean }>).detail ?? {};
       setOpen(true);
-      if (d.prompt) void send(d.prompt, Boolean(d.voice));
+      if (d.prompt) void sendRef.current(d.prompt, Boolean(d.voice));
       else setTimeout(() => inputRef.current?.focus(), 250);
     };
     const onKey = (e: KeyboardEvent) => {
@@ -111,7 +160,6 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
       window.removeEventListener("hobby:assistant", onOpen);
       window.removeEventListener("keydown", onKey);
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [threadId]);
 
   React.useEffect(() => {
@@ -133,7 +181,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message, threadId, page: pathname, voice }),
+        body: JSON.stringify({ message: message.slice(0, 1500), threadId, page: pathname, voice, screen: collectScreen() }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) throw new Error("The assistant is not available.");
@@ -149,7 +197,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
           const line = buf.slice(0, i);
           buf = buf.slice(i + 1);
           if (!line.trim()) continue;
-          const ev = JSON.parse(line) as { type: string; id?: string; text?: string; label?: string; effect?: { kind: string; href?: string; name?: string; steps?: GuideStep[]; fill?: WizardFill }; messageId?: string; latencyMs?: number; message?: string };
+          const ev = JSON.parse(line) as { type: string; id?: string; text?: string; label?: string; effect?: CoachEffect; kind?: Notice["kind"]; retryAfter?: number; messageId?: string; latencyMs?: number; message?: string };
           if (ev.type === "thread" && ev.id) setThreadId(ev.id);
           if (ev.type === "delta" && ev.text) {
             full += ev.text;
@@ -157,38 +205,22 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
           }
           if (ev.type === "tool" && ev.label) setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, tools: [...x.tools, ev.label!] } : x)));
           if (ev.type === "effect" && ev.effect) {
-            if (ev.effect.kind === "refresh") refresh = true;
-            if (ev.effect.kind === "navigate" && ev.effect.href) router.push(ev.effect.href);
-            if (ev.effect.kind === "guide" && ev.effect.steps?.length) {
-              const steps = ev.effect.steps;
-              // Tuck the panel away so it never covers what the person has to click.
-              setTimeout(() => {
-                setOpen(false);
-                startGuide(steps);
-              }, 700);
-            }
-            if (ev.effect.kind === "wizard" && ev.effect.fill) {
-              const fill = ev.effect.fill;
-              setTimeout(() => {
-                setOpen(false);
-                queueWizardFill(fill);
-                if (window.location.pathname !== "/new") router.push("/new");
-              }, 700);
-            }
-            if (ev.effect.kind === "tour" && ev.effect.name) {
-              const name = ev.effect.name;
-              setTimeout(() => {
-                setOpen(false);
-                startTour(name);
-              }, 900);
-            }
+            // The coach acts on the real screen; on a phone the panel steps aside so the person sees it.
+            if (runEffect(ev.effect, { push: router.push, close: () => setOpen(false), narrow: window.innerWidth < 640 })) refresh = true;
           }
+          if (ev.type === "notice" && ev.kind) setBusyNotice({ kind: ev.kind, until: Date.now() + Math.min(3600, ev.retryAfter ?? 30) * 1000 });
           if (ev.type === "error") setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, error: true, content: x.content || (ev.message ?? "Something went wrong.") } : x)));
           if (ev.type === "done" && ev.messageId) setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, id: ev.messageId!, pending: false, ms: ev.latencyMs } : x)));
         }
       }
       if (refresh) router.refresh();
-      if ((voice || viaVoice.current) && voiceReplies && full) speak(full);
+      const spoken = voice || viaVoice.current;
+      // Hands-free: after the reply (read aloud or not) it listens again, as long as the panel is open.
+      const listenAgain = () => {
+        if (spoken && voice && openRef.current && loadVoice().handsFree) setTimeout(() => void dictation.start(), 300);
+      };
+      if (spoken && loadVoice().replies && full) speak(full, voiceLang === "ru" ? "ru-RU" : "en-US", listenAgain);
+      else listenAgain();
     } catch (e) {
       if ((e as Error).name !== "AbortError") setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, pending: false, error: true, content: "I could not reach the server. Try again." } : x)));
     } finally {
@@ -219,7 +251,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             whileTap={{ scale: 0.94 }}
             onClick={() => setOpen(true)}
             className="fixed bottom-6 right-6 z-50 hidden lg:block"
-            aria-label={t("Open the Hobby Lifestyle Assistant")}
+            aria-label={t("Open the Hobby Lifestyle Coach")}
           >
             <motion.span className="absolute inset-0 rounded-full bg-accent/40" animate={{ scale: [1, 1.5], opacity: [0.5, 0] }} transition={{ duration: 2.4, repeat: Infinity }} />
             <motion.span className="orb relative grid size-14 place-items-center rounded-full" animate={{ rotate: [0, 6, -6, 0] }} transition={{ duration: 5, repeat: Infinity }}>
@@ -240,20 +272,33 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             style={{ originX: 1, originY: 1 }}
             className="fixed inset-x-2 bottom-2 top-16 z-[55] flex flex-col overflow-hidden rounded-[26px] border border-line bg-surface shadow-[var(--shadow-float)] sm:inset-x-auto sm:right-5 sm:top-auto sm:h-[min(680px,calc(100dvh-40px))] sm:w-[420px] lg:bottom-5"
             role="dialog"
-            aria-label={t("Hobby Lifestyle Assistant")}
+            aria-label={t("Hobby Lifestyle Coach")}
+            data-coach-panel
           >
             <div className="flex items-center gap-3 border-b border-line px-4 py-3">
               <motion.span className="orb grid size-9 place-items-center rounded-full" animate={busy ? { rotate: 360 } : { rotate: 0 }} transition={busy ? { duration: 2, repeat: Infinity, ease: "linear" } : {}}>
                 <Sparkles className="size-4 text-white" />
               </motion.span>
               <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-semibold text-ink">{t("Hobby Lifestyle Assistant")}</div>
+                <div className="text-[15px] font-semibold text-ink">{t("Your coach")}</div>
                 <div className="flex items-center gap-1 text-[12px] text-muted">
-                  <span className="size-1.5 rounded-full bg-green" /> {busy ? t("Thinking…") : t("Coach and guide · ⌘J")}
+                  <span className={cn("size-1.5 rounded-full", busyNotice ? "bg-accent" : "bg-green")} /> {busy ? t("Thinking…") : voice.handsFree ? t("Hands-free is on") : (
+                    <>
+                      {t("Chat or talk")}
+                      {/* The shortcut only where there is a keyboard, in that keyboard's words. */}
+                      <span className="hidden [@media(pointer:fine)]:inline" suppressHydrationWarning>
+                        {" · "}
+                        {typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘J" : "Ctrl+J"}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
-              <button onClick={() => setVoiceReplies((v) => !v)} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={voiceReplies ? "Mute spoken replies" : "Speak replies"} title={voiceReplies ? "Replies to voice questions are read aloud" : "Spoken replies off"}>
-                {voiceReplies ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+              <button onClick={() => setVoice({ replies: !voice.replies })} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={voice.replies ? t("Mute spoken replies") : t("Speak replies")} aria-pressed={voice.replies}>
+                {voice.replies ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+              </button>
+              <button onClick={() => setSettings((v) => !v)} className={cn("grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink", settings && "bg-wash text-ink")} aria-label={t("Voice settings")} aria-expanded={settings}>
+                <Settings2 className="size-4" />
               </button>
               <button onClick={() => { setMsgs([]); setThreadId(undefined); }} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("New chat")}>
                 <Plus className="size-4" />
@@ -262,6 +307,29 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                 <X className="size-4" />
               </button>
             </div>
+
+            {settings && (
+              <div className="space-y-2.5 border-b border-line bg-surface-2 px-4 py-3 text-[13px]">
+                <Toggle label={t("Hands-free: listen again after each reply")} on={voice.handsFree} set={(v) => setVoice({ handsFree: v })} />
+                <Toggle label={t("Hold the mic to talk")} on={voice.hold} set={(v) => setVoice({ hold: v })} />
+                <Choice label={t("Voice language")} value={voice.lang} set={(v) => setVoice({ lang: v as VoicePrefs["lang"] })} options={[["auto", t("Same as the app")], ["en", "English"], ["ru", "Русский"]]} />
+                <Choice label={t("Speech to text")} value={voice.input} set={(v) => setVoice({ input: v as SttProvider })} options={[["auto", t("Automatic")], ["browser", t("In the browser")], ["server", t("On our server")]]} />
+                {!canTalk && <p className="text-muted">{t("Voice is not supported in this browser. Type instead.")}</p>}
+              </div>
+            )}
+
+            {busyNotice && (
+              <div role="status" className="flex items-start gap-2 border-b border-line bg-wash px-4 py-2.5 text-[13px] text-body">
+                <Clock className="mt-0.5 size-3.5 shrink-0 text-muted" />
+                <span>
+                  {busyNotice.kind === "offline"
+                    ? t("The AI coach is not set up here yet, so quick actions answered.")
+                    : busyNotice.kind === "limit"
+                      ? t("You have sent a lot of messages, so quick actions answered. Full answers are back in {time}.", { time: waitLabel(busyNotice.until) })
+                      : t("The free AI is busy, so quick actions answered. Full answers are back in {time}.", { time: waitLabel(busyNotice.until) })}
+                </span>
+              </div>
+            )}
 
             {notice && (
               <div className="border-b border-line bg-accent-wash/60 px-4 py-3 text-[13px] text-body">
@@ -276,7 +344,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
               {!msgs.length && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="pt-4">
-                  <div className="text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">{t("Hi")}{" "}{firstName}! 👋</div>
+                  <div className="text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">{t("Hi")}{" "}{firstName}!</div>
                   <p className="mt-1 text-[14px] text-muted">{t("Ask me anything about your hobby, or tell me what to change. I can move sessions, add habits, start lessons and show you around. Press the mic and just talk.")}</p>
                   <div className="mt-5 space-y-2">
                     {suggestions.map((s, i) => (
@@ -343,9 +411,30 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                     }
                   }}
                   placeholder={dictation.listening ? t("Listening…") : dictation.busy ? t("Writing it down…") : t("Ask or tell me what to do…")}
+                  maxLength={1500}
+                  aria-label={t("Message to your coach")}
                   className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink outline-none placeholder:text-faint"
                 />
-                <motion.button type="button" whileTap={{ scale: 0.9 }} onClick={dictation.toggle} className={cn("relative grid size-9 shrink-0 place-items-center rounded-full transition", dictation.listening ? "bg-accent text-white" : "text-muted hover:bg-wash hover:text-ink")} aria-label={dictation.listening ? t("Stop") : t("Talk")} aria-busy={dictation.busy}>
+                <motion.button
+                  type="button"
+                  whileTap={{ scale: 0.9 }}
+                  disabled={!canTalk}
+                  title={canTalk ? (voice.hold ? t("Hold to talk") : t("Talk")) : t("Voice is not supported in this browser. Type instead.")}
+                  onClick={() => !voice.hold && dictation.toggle()}
+                  onPointerDown={() => {
+                    if (!voice.hold || dictation.listening) return;
+                    holding.current = true;
+                    void dictation.start();
+                  }}
+                  onPointerUp={() => {
+                    if (holding.current) dictation.stop();
+                    holding.current = false;
+                  }}
+                  onPointerLeave={() => {
+                    if (holding.current) dictation.stop();
+                    holding.current = false;
+                  }}
+                  className={cn("relative grid size-9 shrink-0 place-items-center rounded-full transition", dictation.listening ? "bg-accent text-on-accent" : "text-muted hover:bg-wash hover:text-ink")} aria-label={dictation.listening ? t("Stop") : t("Talk")} aria-busy={dictation.busy}>
                   {dictation.listening && <motion.span className="absolute inset-0 rounded-full bg-accent/40" animate={{ scale: [1, 1.4 + dictation.level], opacity: [0.6, 0] }} transition={{ duration: 0.9, repeat: Infinity }} />}
                   {dictation.listening ? <Square className="relative size-3.5 fill-current" /> : dictation.busy ? <Loader2 className="relative size-[18px] animate-spin" /> : <Mic className="relative size-[18px]" />}
                 </motion.button>
@@ -359,11 +448,43 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                   </button>
                 )}
               </div>
+              {text.length > 1200 && <p className="mt-1 px-3 text-right text-[11px] text-muted">{text.length} / 1500</p>}
             </form>
           </motion.div>
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+function waitLabel(until: number) {
+  const s = Math.max(1, Math.round((until - Date.now()) / 1000));
+  return s < 90 ? `${s} s` : `${Math.round(s / 60)} min`;
+}
+
+function Toggle({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) {
+  return (
+    <label className="flex cursor-pointer items-center justify-between gap-3">
+      <span className="text-body">{label}</span>
+      <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className={cn("relative h-6 w-10 shrink-0 rounded-full transition-colors", on ? "bg-ink" : "bg-line-strong")}>
+        <span className={cn("absolute top-0.5 size-5 rounded-full bg-surface shadow transition-all", on ? "left-[18px]" : "left-0.5")} />
+      </button>
+    </label>
+  );
+}
+
+function Choice({ label, value, set, options }: { label: string; value: string; set: (v: string) => void; options: [string, string][] }) {
+  return (
+    <label className="flex items-center justify-between gap-3">
+      <span className="text-body">{label}</span>
+      <select value={value} onChange={(e) => set(e.target.value)} className="rounded-lg border border-line-strong bg-surface px-2 py-1 text-[13px] text-ink">
+        {options.map(([v, l]) => (
+          <option key={v} value={v}>
+            {l}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

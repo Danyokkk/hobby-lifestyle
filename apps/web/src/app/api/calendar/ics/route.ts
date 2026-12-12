@@ -7,6 +7,15 @@ import { isoDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
 
+function safeZone(tz: string | undefined): string {
+  try {
+    if (tz) new Intl.DateTimeFormat("en", { timeZone: tz });
+    return tz || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
 /** Download the plan (one goal with ?goal=, or every active goal) for Apple Calendar, Outlook and others. */
 export async function GET(req: Request) {
   const u = await currentUser();
@@ -23,10 +32,10 @@ export async function GET(req: Request) {
     const [g] = await db().select({ id: goal.id }).from(goal).where(and(eq(goal.id, goalId), eq(goal.userId, u.id)));
     if (!g) return new Response("Not found.", { status: 404 });
   }
-  const name = goalId && rows[0] ? `${rows[0].g.emoji} ${rows[0].g.target}` : BRAND.name;
+  const name = goalId && rows[0] ? `${rows[0].g.hobby}: ${rows[0].g.target}` : BRAND.name;
   const ics = buildIcs(
     rows.map(({ s, g }) => ({ id: s.id, date: s.date, start: s.start, minutes: s.minutes, title: s.title, detail: s.detail, hobby: g.hobby, emoji: g.emoji, steps: s.steps })),
-    p?.tz || "UTC",
+    safeZone(p?.tz),
     name,
   );
   const file = (goalId && rows[0] ? rows[0].g.hobby : "hobby-lifestyle").toLowerCase().replace(/[^a-z0-9]+/g, "-") || "plan";

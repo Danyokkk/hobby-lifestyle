@@ -73,3 +73,52 @@ export function useNow(ms = 30_000): number {
   }, [ms]);
   return now;
 }
+
+/**
+ * Which session's drawer is open. Keeps the id, and hands back the newest copy of that row from
+ * the lists on screen, so the drawer shows fresh data after router.refresh() (done → undo, move…).
+ * Falls back to the row as it was when opened if it has left every list.
+ */
+export function useOpenRow<T extends { s: { id: string } }>(...lists: (readonly (T | null | undefined)[])[]) {
+  const [open, setOpen] = React.useState<T | null>(null);
+  let live: T | null = open;
+  if (open) {
+    for (const list of lists) {
+      const hit = list.find((r) => r?.s.id === open.s.id);
+      if (hit) {
+        live = hit;
+        break;
+      }
+    }
+  }
+  return [live, setOpen] as const;
+}
+
+/** A short list of strings saved in localStorage (for example notices already seen), kept for this device. */
+export function useStoredList(key: string): [string[], (v: string[]) => void] {
+  const subscribe = React.useCallback(
+    (cb: () => void) => {
+      const onLocal = (e: Event) => (e as CustomEvent<string>).detail === key && cb();
+      window.addEventListener("hobby:stored", onLocal);
+      return () => window.removeEventListener("hobby:stored", onLocal);
+    },
+    [key],
+  );
+  const raw = React.useSyncExternalStore(subscribe, () => localStorage.getItem(key) ?? "[]", () => "[]");
+  const value = React.useMemo(() => {
+    try {
+      const v = JSON.parse(raw) as unknown;
+      return Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [];
+    } catch {
+      return [];
+    }
+  }, [raw]);
+  const set = React.useCallback(
+    (v: string[]) => {
+      localStorage.setItem(key, JSON.stringify(v.slice(-50)));
+      window.dispatchEvent(new CustomEvent("hobby:stored", { detail: key }));
+    },
+    [key],
+  );
+  return [value, set];
+}

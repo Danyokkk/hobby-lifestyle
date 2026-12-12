@@ -1,0 +1,63 @@
+# Changelog
+
+## Unreleased: premium upgrade
+
+### 1. Tutorials never overflow the screen
+- Root cause: tutorial cards sat in a grid with an implicit `auto` column and a nowrap title, so a long AI-written title widened the column past the drawer. Empty `kind`/`source` fields also left a lone "·".
+- Every tutorial list (session details, lesson Tutorials tab, goal library, live-coach video) now uses `min-w-0` children, two-line titles that break long words (`wrap-anywhere`), and a meta line that falls back to the site's name.
+- Video embeds are `aspect-video w-full max-w-full`; the drawer respects iPhone safe areas when the app is installed.
+- Also fixed on the way: Today's header buttons and the goal library filters now wrap at 320px; the phone tab bar flexes instead of using five fixed 64px items; a malformed link can no longer crash the goal library or the OAuth consent page.
+- New Playwright test `e2e/overflow.spec.ts` asserts no horizontal overflow at 320, 390, 768 and 1440px (session details, lesson tutorials, goal page). The demo's lesson for today now carries a long real tutorial title, so the worst case is always tested.
+
+### 2. One monochrome icon system instead of emoji
+- 71 emoji in 20 files are gone: hobby badges, habit icons, celebrations, medals, greetings, the streak flame, the skill board, the wizard's parts of the day, the landing page and tour texts.
+- `lib/icons.ts` + `components/ui/hobby-icon.tsx` are the single registry: 38 icon keys (Lucide line icons, plus a hand-drawn runner and lotus in the same style), keyword detection for custom hobby names in English and Russian, and conversion of emoji saved before this change.
+- `<HobbyIcon name value size framed label />` draws the icon in a refined container (hairline border, soft surface, rounded-xl), `aria-hidden` unless labelled. Every Lucide icon in the app now uses one 1.5 stroke.
+- Goals and habits now store an icon key in their existing `emoji` column (no destructive schema change; migration `0003_icon_defaults` only changes the column defaults). Older rows are converted when drawn.
+- Exports no longer carry emoji: Google Calendar events read "Title · Guitar", ICS files and push reminders likewise. The planner and the coach are told never to use emoji, and any that slip through are stripped.
+
+### 4. Smarter from free time to plan
+- **The person's own day.** The server ran on UTC, so at 00:41 in Cyprus Today still said "Next up · Friday". Every date the app shows or acts on now comes from the person's time zone (`server/clock.ts`, `lib/time.ts`, `useToday()` on the client); a brand-new account uses the device's zone from the first page load.
+- **Onboarding in 4 steps** (Hobby, Goal, Free time, Session), every step pre-filled and skippable: a goal idea for the chosen hobby, Beginner, 8 weeks, saved free time (or Mon/Wed/Fri evenings), 25 minutes, and as many sessions as free blocks. Inline checks, "Step n of 4". The Playwright test goes from hobby to a built plan in a few taps.
+- **Today has one primary action:** "Start today's session (25 min)" with the lesson's arc (warm-up, practice, check, reflect), "Only have 10 minutes", then Up next, the week and the streak. With nothing today it offers 10 minutes or the next session now.
+- **Missed sessions move themselves** to the next free slot (inside free time, around other sessions, Google busy times and same-hobby days). Today says so once, calmly, with Change, Skip it (Undo) and Got it. No "missed" labels.
+- **Planner:** free-time blocks are drawn on the week grid; dragging onto another session is refused with "Use it" for the next free slot; moving outside free time is allowed with a note; every move, skip and done has Undo. The session sheet checks overlaps as you type. New "Only have 10 minutes" and "Export .ics" buttons.
+- **Lessons:** every planned session now has 4 steps (warm-up, main practice, check, reflect), shown as a phase rail. `?quick=10` squeezes any lesson into 10 minutes and keeps the arc. Tutorials are grouped: "For this lesson", then the goal library by level. Finishing offline saves on the device and syncs when back online.
+- **Offline today:** the service worker keeps Today and lessons (network first, cached copy offline) and forgets them on sign-out.
+- **Loading skeletons** for Today, Calendar, Goals, Habits and Stats.
+- **Analytics with no personal data:** a new `hl.event` table (name, numbers and short labels, no user id or text) records onboarding completed, sessions planned, completed, skipped and moved, and coach use. Admin shows "Is the goal met? Last 7 days".
+- Database: migration `0004_reschedule_and_events` only adds (the `event` table and two nullable columns on `practice`).
+- Tests: unit tests for free-slot finding, overlaps, phases, the 10-minute version and time zones; Playwright for Today's primary action, the 4-step onboarding, the planner's .ics export and 320px overflow.
+
+### 5. AI Coach that acts on screen
+- **Free model through the server route:** Groq first (`openai/gpt-oss-120b`), then OpenRouter, Gemini (opt-in) and OpenAI if their keys are set; a busy provider hands over to the next before anything is shown. Keys stay on the server. See README "AI Coach providers".
+- **Acts in the app:** highlight, a gliding pointer, open pages, show a lesson (or its 10-minute version), start a floating timer, fill the planner (proposed sessions are drawn as ghost blocks in the week), schedule and reschedule (next free slot by default), create a hobby plan (the New goal form fills itself; you press Build), habits.
+- **Confirm before changes, Undo after:** every data change is a proposal in a Confirm bar; Undo puts it all back. The server checks every change again as the signed-in person.
+- **Knows the screen:** visible elements carry `data-ai-id`; their ids and labels go with each message, so the coach points at real buttons.
+- **Voice:** browser speech recognition or server transcription (switchable), hold-to-talk, hands-free (listens again after each reply), spoken replies, voice language. Without voice support the mic says so and typing works.
+- **Polite when busy:** per-person and per-provider limits; when no model can answer, a calm note says when full answers are back and quick actions still work (10 minutes now, plan my week, move or skip the next session, timers, Google Calendar help, opening pages).
+- **Safety:** 1,500-character messages, fenced and trimmed context, injection attempts flagged, links shown only for video sites and this app, never invented lessons or links.
+- The demo now includes one missed session, which moves itself to the next free slot on the first visit.
+- Tests: providers (streaming, tool calls in pieces, 429 hand-over), limits, guards; Playwright for plan-my-week with Confirm and Undo, Cancel, the phone timer and 10-minute lesson, injection attempts, the missed-session move, planner drag with Undo, and a lesson with its timer.
+
+### 3. Design direction: dark-first, scroll-told "How it works"
+- Studied the Life OS app (signed in) and its explainer page; patterns written up in `docs/design-brief.md` (one family, semibold, tight tracking, calm grey body, black pills, monochrome icons, scroll-telling). No copy, assets or branding taken.
+- The landing page is always dark; the app keeps following the person's theme.
+- "How it works" is now five steps told while you scroll (Pick a hobby, Tell us your free time, Get your weekly plan, Practise with your AI coach, Track progress) on a sticky stage with a clickable segmented progress bar. Screen readers get the steps as a list; with reduced motion it is a plain list.
+- The hero leads with the core promise: a plan in the free time you really have.
+- Type tokens: `--tracking-display`, `--tracking-title`, `--radius-pill`; headings at 600.
+- Fixed a hydration mismatch in the streak flame and motion warnings about animating CSS variables.
+
+### TickTick patterns, adapted (see TICKTICK_ANALYSIS.md)
+- **Quick add respects free time:** with no time typed, the session goes into your free time; a taken time moves to the nearest free start and the toast says so ("19:00 was taken, so 19:30"); Undo in the toast.
+- **Command menu practise actions:** Start my next session, 10 minutes now, Plan my week with the coach. **Ctrl/⌘+/** opens a sheet with every shortcut (modifier keys only, so typing never triggers one).
+- **App-icon shortcuts:** long-press the installed app for "Start my next session" or "10 minutes now", through one link, `/lesson/next`.
+- **Tiny habits:** one-tap ideas for your own hobbies on the Habits page (two minutes, one page, one sketch), with Undo.
+
+### Quality pass: accessibility, keyboard, performance
+- **Contrast (WCAG AA):** light-theme orange is now #c84a12 (4.7:1 with white and as text); dark theme puts dark text on orange fills; faint grey raised in both themes. New `--on-accent` token.
+- **Keyboard:** every stop on Today, Planner, Habits and Goals shows a focus ring (text boxes drawn by a wrapper ring the wrapper); hidden-until-hover Start buttons appear on focus; **Alt+arrows move a focused planner session** (15 minutes or a day), listed in the Ctrl+/ sheet.
+- **Screen readers:** the coach box on Today has a label; the account button is named by its visible text; scrollable code and comparison tables can be focused; "Start" links say what they start.
+- **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
+- New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
+

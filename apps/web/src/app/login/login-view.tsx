@@ -12,6 +12,7 @@ import { Input, Label, Segmented } from "@/components/ui/primitives";
 import { Logo } from "@/components/shell/logo";
 import { ease } from "@/lib/motion";
 import { useClientValue } from "@/lib/hooks";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 export function LoginView({ google, initialMode, error }: { google: boolean; initialMode: "signin" | "signup"; error: string }) {
   const router = useRouter();
@@ -127,10 +128,8 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
         {/* Auto margins centre it, and on short phones it scrolls from the top instead of being clipped. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-5">
           <div className="m-auto w-full max-w-[400px]">
-            <motion.h1 key={mode} className="text-[34px] font-bold leading-[1.05] tracking-[-0.04em] text-ink sm:text-[44px]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
-              {mode === "signup" ? "Start your hobby" : "Welcome back"}
-            </motion.h1>
-            <p className="mt-2 text-muted">{mode === "signup" ? "Free. Your coach plans every session." : "Your sessions are waiting."}</p>
+            <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.04em] text-ink sm:text-[44px]">{mode === "signup" ? "Start your hobby" : "Welcome back"}</h1>
+            <p className="mt-2 text-muted">{mode === "signup" ? "Free. A plan that fits your free time." : "Your sessions are waiting."}</p>
             {oauth && (
               <p className="mt-4 rounded-2xl bg-accent-wash px-4 py-3 text-[14px] text-accent-deep">
                 Sign in to connect <b>{appName || "your AI app"}</b> to Hobby Lifestyle. You will be asked to allow it next.
@@ -232,7 +231,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
             </AnimatePresence>
 
             <button onClick={demo} disabled={busy !== null} hidden={oauth} className="group mx-auto mt-5 flex items-center justify-center gap-2 text-[14px] font-medium text-accent-deep">
-              <span className="grid size-7 place-items-center rounded-full bg-accent-wash transition group-hover:bg-accent group-hover:text-white">
+              <span className="grid size-7 place-items-center rounded-full bg-accent-wash transition group-hover:bg-accent group-hover:text-on-accent">
                 {busy === "demo" ? <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Play className="size-3 fill-current" />}
               </span>
               Just look around: open a demo account
@@ -283,12 +282,12 @@ function AuthArt() {
                 return (
                   <motion.div
                     key={h.name}
-                    className="absolute grid size-14 place-items-center rounded-2xl border border-white/10 bg-white/5 text-[26px] backdrop-blur"
+                    className="absolute grid size-14 place-items-center rounded-2xl border border-white/10 bg-white/5 text-white/85 backdrop-blur"
                     style={{ left: Math.round(Math.cos(a) * r - 28), top: Math.round(Math.sin(a) * r - 28) }}
                     animate={{ rotate: ring ? 360 : -360 }}
                     transition={{ duration: ring ? 40 : 60, repeat: Infinity, ease: "linear" }}
                   >
-                    {h.emoji}
+                    <HobbyIcon value={h.icon} size="md" framed={false} className="size-6" />
                   </motion.div>
                 );
               })}

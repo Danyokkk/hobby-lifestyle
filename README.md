@@ -111,6 +111,37 @@ hobby today
 hobby ask "move tonight's session to tomorrow 19:00"
 ```
 
+## AI Coach providers
+
+The coach (chat, voice, on-screen help) runs through one server route, `/api/assistant`; keys never reach
+the browser. Set any one key in `.env`. Providers are tried in this order, and a busy one hands over to the next:
+
+| Provider | Model (default) | Free allowance (Dec 2026, from the providers' docs) | Notes |
+| --- | --- | --- | --- |
+| **Groq** (`GROQ_API_KEY`) | `openai/gpt-oss-120b` | 30 requests/min, 1,000/day, 8,000 tokens/min, 200,000 tokens/day | Chosen default: fast, OpenAI-compatible tool calling, no card needed. Also does voice (Whisper) for free. |
+| OpenRouter (`OPENROUTER_API_KEY`) | `google/gemma-4-31b-it:free` | 20 requests/min, 50/day (1,000/day after a one-time $10 top-up) | Fallback. |
+| Gemini (`GEMINI_API_KEY` + `AI_ALLOW_GEMINI=1`) | `gemini-3.5-flash-lite` | Generous | Opt-in only: the free tier may use prompts for training and is not offered to users in the EEA, UK or Switzerland. |
+| OpenAI (`OPENAI_API_KEY`) | `MODEL` | Paid | Used when set (also for the plan writer). |
+
+Why Groq: the only free tier that combines reliable tool calling (the coach acts through tools), streaming,
+low latency and a usable daily allowance, with no training on your data by default. Mistral has no free
+tier; Cloudflare Workers AI (10,000 neurons/day) and a local Ollama work through any OpenAI-compatible URL
+but need more setup.
+
+What protects the allowance and the people using it:
+- Per person: `COACH_PER_MINUTE` (8) and `COACH_PER_DAY` (120) messages; per provider, a requests-per-minute
+  guard a little under its free limit, and a rest period after a 429.
+- When no model can answer (busy, limit, no key), the coach says so calmly and quick actions still work
+  ("10 minutes now", "plan my week", "move my next session", a timer, opening pages).
+- Messages are capped at 1,500 characters; history, screen labels and tool results are trimmed and fenced as
+  data; text that tries to rewrite the rules is flagged to the model; every tool argument is checked again on
+  the server (own sessions and goals only, the app's own pages only, videos only from the lesson's tutorials).
+- Anything that changes your plan is a proposal: you press Confirm, and Undo puts it back.
+
+Speech: the browser's own speech recognition when available (nothing is uploaded), otherwise the recording is
+transcribed on the server (OpenAI, or Groq Whisper). Replies are read aloud with the browser's voices.
+Hands-free and hold-to-talk modes and the voice language are in the coach's settings.
+
 ## Hosting
 
 The app runs as one Docker image (`apps/web/Dockerfile`) on a VPS behind Caddy; it applies its

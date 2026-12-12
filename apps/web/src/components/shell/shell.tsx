@@ -16,6 +16,7 @@ import { NotificationBell } from "./notifications";
 import { Avatar, Kbd, Tip } from "@/components/ui/primitives";
 import { NAV } from "./nav";
 import { CommandPalette } from "./command";
+import { ShortcutsSheet } from "./shortcuts";
 import { Logo } from "./logo";
 import { useDark, useStoredFlag } from "@/lib/hooks";
 
@@ -48,12 +49,17 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useStoredFlag("sidebar", "collapsed");
   const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [keysOpen, setKeysOpen] = React.useState(false);
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "/") {
+        e.preventDefault();
+        setKeysOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -165,9 +171,9 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
         </Link>
         <div className="flex items-center gap-2">
           <NotificationBell />
-          <span className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-medium text-ink">
+          <Link href="/stats" className="flex items-center gap-1 rounded-full bg-wash px-2.5 py-1 text-[13px] font-medium text-ink">
             <FlameIcon lit={user.streakToday} size={21} /> {user.streak}
-          </span>
+          </Link>
           <UserMenu user={user} collapsed compact />
         </div>
       </header>
@@ -207,7 +213,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             <Link
               href={item.href}
               data-tour={item.tour}
-              className={cn("relative flex w-16 flex-col items-center gap-0.5 py-1 text-[11px]", active ? "text-ink" : "text-faint")}
+              className={cn("relative flex min-w-0 max-w-16 flex-1 flex-col items-center gap-0.5 py-1 text-[11px]", active ? "text-ink" : "text-faint")}
             >
               {active && (
                 <motion.span layoutId="tab-pill" className="absolute inset-x-2 -top-1 h-1 rounded-full bg-accent" />
@@ -220,7 +226,8 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
         })}
       </nav>
 
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onShortcuts={() => setKeysOpen(true)} />
+      <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} />
     </div>
   );
 }
@@ -277,6 +284,8 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
     <DM.Root>
       <DM.Trigger asChild>
         <button
+          // Named by its visible text (name and email); collapsed, by the name alone.
+          aria-label={collapsed || compact ? user.name : undefined}
           data-guide="user-menu"
           className={cn(
             "flex w-full items-center gap-2.5 rounded-full p-1.5 text-left transition hover:bg-wash",
@@ -299,6 +308,13 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
           sideOffset={8}
           className="z-[70] min-w-56 rounded-2xl border border-line bg-surface p-1.5 shadow-[var(--shadow-float)]"
         >
+          {compact &&
+            NAV.filter((n) => !n.mobile).map((n) => (
+              <MenuItem key={n.href} onSelect={() => router.push(n.href)} icon={n.icon}>
+                {t(n.label)}
+              </MenuItem>
+            ))}
+          {compact && <DM.Separator className="my-1 h-px bg-line" />}
           <MenuItem onSelect={() => router.push("/settings")} icon={Settings}>
             {t("Settings")}</MenuItem>
           <MenuItem onSelect={toggle} icon={dark ? Sun : Moon}>
@@ -312,6 +328,9 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
           <MenuItem
             onSelect={async () => {
               await signOut();
+              // Forget the pages kept for offline use (Today, lessons) and any unsent offline lessons.
+              navigator.serviceWorker?.controller?.postMessage({ type: "clear-pages" });
+              localStorage.removeItem("hl.pending");
               router.push("/");
               router.refresh();
             }}

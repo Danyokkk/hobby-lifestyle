@@ -24,7 +24,7 @@ export function zonedToUtc(date: string, time: string, tz: string): Date {
 }
 
 const stamp = (d: Date) => d.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+const esc = (s: string) => s.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
 /** Lines longer than 75 bytes are folded (RFC 5545). */
 function fold(line: string): string {
   const out: string[] = [];
@@ -56,7 +56,7 @@ export function buildIcs(sessions: IcsSession[], tz: string, name: string): stri
       `DTSTAMP:${now}`,
       `DTSTART:${stamp(start)}`,
       `DTEND:${stamp(end)}`,
-      `SUMMARY:${esc(`${s.emoji} ${s.title}`)}`,
+      `SUMMARY:${esc(`${s.title} · ${s.hobby}`)}`,
       `DESCRIPTION:${esc(`${s.hobby}${s.detail ? `: ${s.detail}` : ""}${steps ? `\n\n${steps}` : ""}\n\nStart the lesson: ${base}/lesson/${s.id}`)}`,
       `URL:${base}/lesson/${s.id}`,
       "BEGIN:VALARM",

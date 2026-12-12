@@ -1,8 +1,10 @@
 import "server-only";
 import { translate } from "@/lib/i18n";
-import { addDays, isoDate } from "@/lib/utils";
+import { addDays } from "@/lib/utils";
 import type { ToolDef } from "../ai/openai";
 import * as data from "../data";
+import { HABIT_ICONS, habitIcon } from "@/lib/icons";
+import type { CoachEffect, Visual } from "@/lib/coach";
 
 /**
  * What the assistant can do in the app. Every tool acts as the signed-in user only.
@@ -76,7 +78,7 @@ export const TOOLS: ToolDef[] = [
     description: "Create a small recurring habit.",
     parameters: {
       type: "object",
-      properties: { title: { type: "string" }, emoji: { type: "string" }, per_week: { type: "integer", minimum: 1, maximum: 7 } },
+      properties: { title: { type: "string" }, icon: { type: "string", enum: [...HABIT_ICONS] }, per_week: { type: "integer", minimum: 1, maximum: 7 } },
       required: ["title"],
       additionalProperties: false,
     },
@@ -188,20 +190,9 @@ export const LESSON_TOOLS: ToolDef[] = [
   },
 ];
 
-export type Visual =
-  | { kind: "metronome"; title: string; bpm: number; beats: number }
-  | { kind: "breathing"; title: string; inhale: number; hold: number; exhale: number; rounds: number }
-  | { kind: "timer"; title: string; work: number; rest: number; rounds: number }
-  | { kind: "checklist"; title: string; items: string[] }
-  | { kind: "video"; title: string; url: string };
-
-export type ClientEffect =
-  | { kind: "visual"; visual: Visual }
-  | { kind: "navigate"; href: string }
-  | { kind: "tour"; name: string }
-  | { kind: "refresh" }
-  | { kind: "guide"; steps: { path: string; target: string; text: string }[] }
-  | { kind: "wizard"; fill: { hobby: string; target: string; level: string; weeks: number; minutes: number; perWeek: number; build: boolean } };
+export type { Visual } from "@/lib/coach";
+/** What a tool asks the browser to do (shared with the coach's proposals, highlights and timer). */
+export type ClientEffect = CoachEffect;
 
 /** Short, human labels for the tool chips in the chat, in the app's language. */
 export function toolLabel(name: string, args: Record<string, unknown>, lang = "en"): string {
@@ -232,12 +223,47 @@ export function toolLabel(name: string, args: Record<string, unknown>, lang = "e
       return tr("Filling in your new goal: {hobby}", { hobby: tr(v("hobby")) });
     case "show_visual":
       return tr("Showing: {title}", { title: v("title") });
+    case "highlight":
+      return tr("Pointing it out");
+    case "move_cursor":
+      return tr("Showing you where");
+    case "navigate":
+      return tr("Opening {path}", { path: v("path") });
+    case "show_lesson":
+      return tr("Opening the lesson");
+    case "start_timer":
+      return tr("Timer started");
+    case "schedule_session":
+      return tr("Proposed a session");
+    case "reschedule_session":
+      return tr("Proposed a new time");
+    case "fill_planner":
+      return tr("Drew sessions into your free time");
+    case "create_hobby_plan":
+      return tr("Filling in your new goal: {hobby}", { hobby: tr(v("hobby")) });
     default:
       return name;
   }
 }
 
-export async function runTool(
+/** A real calendar day (2026-02-31 is not) and a real clock time. */
+const realDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) && new Date(`${d}T00:00:00Z`).toISOString().startsWith(d);
+const realTime = (t: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+
+/**
+ * Runs one tool for the assistant, the MCP server and the REST API. A tool never throws: any failure
+ * comes back as "Error: …" so the AI can tell the person, instead of the whole answer breaking.
+ */
+export async function runTool(userId: string, name: string, args: Record<string, unknown>): Promise<{ result: string; effect?: ClientEffect }> {
+  try {
+    return await runToolUnchecked(userId, name, args ?? {});
+  } catch (err) {
+    console.warn(`[tools] ${name} failed:`, err instanceof Error ? err.message : err);
+    return { result: "Error: that did not work. Check the values and try again." };
+  }
+}
+
+async function runToolUnchecked(
   userId: string,
   name: string,
   args: Record<string, unknown>,
@@ -246,25 +272,26 @@ export async function runTool(
   switch (name) {
     case "get_overview": {
       const d = await data.dashboard(userId);
-      const upcoming = await data.sessionsBetween(userId, isoDate(), addDays(isoDate(), 7));
+      const upcoming = await data.sessionsBetween(userId, d.date, addDays(d.date, 7));
       return {
         result: JSON.stringify({
-          today: isoDate(),
+          today: d.date,
           level: d.level.level,
           xp: d.profile.xp,
           streak: d.streak,
           goals: d.goals.map((g) => ({ id: g.goal.id, hobby: g.goal.hobby, target: g.goal.target, deadline: g.goal.deadline, done: g.done, total: g.total })),
           next7days: upcoming.map((r) => ({ id: r.s.id, hobby: r.g.hobby, date: r.s.date, start: r.s.start, minutes: r.s.minutes, title: r.s.title, status: r.s.status })),
-          habits: d.habits.map((h) => ({ id: h.id, title: h.title, doneToday: h.days.includes(isoDate()) })),
+          habits: d.habits.map((h) => ({ id: h.id, title: h.title, doneToday: h.days.includes(d.date) })),
         }),
       };
     }
     case "list_sessions": {
+      if (!realDay(s("from")) || !realDay(s("to"))) return { result: "Error: from and to must be dates as YYYY-MM-DD." };
       const rows = await data.sessionsBetween(userId, s("from"), s("to"));
       return { result: JSON.stringify(rows.slice(0, 60).map((r) => ({ id: r.s.id, hobby: r.g.hobby, date: r.s.date, start: r.s.start, minutes: r.s.minutes, title: r.s.title, status: r.s.status, steps: r.s.steps.map((x) => x.title) }))) };
     }
     case "move_session": {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(s("date")) || !/^\d{2}:\d{2}$/.test(s("start"))) return { result: "Error: date must be YYYY-MM-DD and start HH:MM." };
+      if (!realDay(s("date")) || !realTime(s("start"))) return { result: "Error: date must be a real day as YYYY-MM-DD and start a time as HH:MM." };
       const r = await data.updateSession(userId, s("session_id"), { date: s("date"), start: s("start") });
       return r ? { result: `Moved "${r.title}" to ${r.date} ${r.start}.`, effect: { kind: "refresh" } } : { result: "Error: no such session." };
     }
@@ -273,15 +300,21 @@ export async function runTool(
       return r ? { result: `Done. +${r.reward.points} XP${r.milestoneDone ? `, milestone reached: ${r.milestoneDone}` : ""}.`, effect: { kind: "refresh" } } : { result: "Error: no such session, or it is already done." };
     }
     case "skip_session": {
-      const r = await data.updateSession(userId, s("session_id"), { status: "skipped" });
-      return r ? { result: `Skipped "${r.title}".`, effect: { kind: "refresh" } } : { result: "Error: no such session." };
+      const r = await data.skipSession(userId, s("session_id"));
+      return r ? { result: `Skipped "${r.title}".`, effect: { kind: "refresh" } } : { result: "Error: no such planned session (finished sessions cannot be skipped)." };
     }
     case "add_session": {
-      const r = await data.addSession(userId, { goalId: s("goal_id"), date: s("date"), start: s("start"), minutes: Number(args.minutes) || 30, title: s("title") });
+      const minutes = Math.round(Number(args.minutes) || 30);
+      const title = s("title").trim().slice(0, 120);
+      if (!realDay(s("date")) || !realTime(s("start"))) return { result: "Error: date must be a real day as YYYY-MM-DD and start a time as HH:MM." };
+      if (minutes < 5 || minutes > 240) return { result: "Error: minutes must be between 5 and 240." };
+      if (!title) return { result: "Error: give the session a title." };
+      const r = await data.addSession(userId, { goalId: s("goal_id"), date: s("date"), start: s("start"), minutes, title }, "coach");
       return r ? { result: `Added "${r.title}" on ${r.date} at ${r.start} (id ${r.id}).`, effect: { kind: "refresh" } } : { result: "Error: no such goal." };
     }
     case "create_habit": {
-      const h = await data.createHabit(userId, { title: s("title"), emoji: s("emoji") || undefined, perWeek: Number(args.per_week) || 7 });
+      if (!s("title").trim()) return { result: "Error: give the habit a title." };
+      const h = await data.createHabit(userId, { title: s("title").trim(), emoji: habitIcon(s("icon") || s("emoji"), s("title")), perWeek: Number(args.per_week) || 7 });
       return { result: `Habit created: ${h.title}.`, effect: { kind: "refresh" } };
     }
     case "open_page": {

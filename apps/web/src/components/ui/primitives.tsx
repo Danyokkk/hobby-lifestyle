@@ -207,7 +207,7 @@ export function Sheet({
                 className={cn(
                   "fixed z-[61] flex flex-col overflow-hidden border border-line bg-surface shadow-[var(--shadow-float)] outline-none",
                   side === "right"
-                    ? "inset-y-2 right-2 w-[min(520px,calc(100vw-16px))] rounded-[24px]"
+                    ? "right-2 top-[max(0.5rem,env(safe-area-inset-top))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] w-[min(520px,calc(100vw-16px))] rounded-[24px]"
                     : "left-1/2 top-1/2 max-h-[88dvh] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 rounded-[24px]",
                   className,
                 )}
@@ -217,19 +217,20 @@ export function Sheet({
                 transition={{ duration: 0.28, ease }}
               >
                 <div className="flex items-start justify-between gap-4 border-b border-line px-6 pb-4 pt-5">
-                  <div>
-                    <D.Title className="text-[19px] font-semibold tracking-[-0.02em] text-ink">{title}</D.Title>
+                  <div className="min-w-0">
+                    <D.Title className="break-words text-[19px] font-semibold tracking-[-0.02em] text-ink">{title}</D.Title>
                     {description ? (
                       <D.Description className="mt-0.5 text-[14px] text-muted">{description}</D.Description>
                     ) : (
                       <D.Description className="sr-only">{title}</D.Description>
                     )}
                   </div>
-                  <D.Close className="grid size-9 place-items-center rounded-full text-muted transition hover:bg-wash hover:text-ink">
+                  <D.Close aria-label="Close" className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-wash hover:text-ink">
                     <X className="size-[18px]" />
                   </D.Close>
                 </div>
-                <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">{children}</div>
+                {/* Never scroll sideways: one wide child must not shift the whole sheet out of view. */}
+                <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-6 py-5">{children}</div>
               </motion.div>
             </D.Content>
           </D.Portal>

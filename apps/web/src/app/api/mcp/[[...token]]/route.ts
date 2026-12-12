@@ -8,6 +8,8 @@ import { bearer, userForToken } from "@/server/tokens";
 import { runTool } from "@/server/assistant/tools";
 import { aiDraft, builtinDraft, weeksBetween, type GoalInput } from "@/server/planner";
 import { saveDraftAsGoal } from "@/server/data";
+import { checkGoal } from "@/server/planner/check";
+import { reasonText } from "@/lib/goal-check";
 import { isoDate } from "@/lib/utils";
 
 export const dynamic = "force-dynamic";
@@ -77,7 +79,13 @@ function handlerFor(userId: string) {
           }),
         },
         async (a) => {
-          const input: GoalInput = { hobby: a.hobby, target: a.target, level: a.level, deadline: a.deadline, minutes: a.minutes, perWeek: a.per_week, freeSlots: [], startDate: isoDate() };
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(a.deadline) || a.deadline <= isoDate()) return text("Error: deadline must be a date after today, as YYYY-MM-DD.");
+          if (!a.hobby.trim() || a.hobby.length > 40 || a.target.trim().length < 3 || a.target.length > 200)
+            return text("Error: give a hobby (up to 40 characters) and a goal (3 to 200 characters).");
+          const check = await checkGoal(a.hobby, a.target);
+          if (check.verdict === "invalid")
+            return text(`Error: ${check.message || reasonText(check.reason)}${check.suggestions.length ? ` Try: ${check.suggestions.join(" / ")}` : ""}`);
+          const input: GoalInput = { hobby: a.hobby.trim(), target: a.target.trim(), level: a.level, deadline: a.deadline, minutes: a.minutes, perWeek: a.per_week, freeSlots: [], startDate: isoDate() };
           const weeks = weeksBetween(isoDate(), a.deadline);
           let draft = builtinDraft(input, weeks);
           if (a.use_ai) {

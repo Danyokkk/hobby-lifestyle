@@ -1,7 +1,8 @@
 import "server-only";
 import { and, asc, desc, eq, gt } from "drizzle-orm";
 import { db, goal, milestone, practice, profile, type LibraryItem, type Resource } from "@hobby/db";
-import { streamResponse } from "@/server/ai/openai";
+import { aiSettings, streamResponse } from "@/server/ai/openai";
+import { essentialsFor, withEssentials } from "./essentials";
 import { youtubeId } from "@/lib/utils";
 
 /**
@@ -30,10 +31,17 @@ export function libraryRunning(goalId: string) {
 async function build(goalId: string, force: boolean): Promise<LibraryItem[]> {
   const [g] = await db().select().from(goal).where(eq(goal.id, goalId));
   if (!g) return [];
-  if (!force && g.libraryAt && g.library.length) return g.library;
   const [p] = await db().select({ lang: profile.lang }).from(profile).where(eq(profile.userId, g.userId));
-  const ms = await db().select({ week: milestone.week, title: milestone.title }).from(milestone).where(eq(milestone.goalId, g.id)).orderBy(asc(milestone.week));
   const lang = p?.lang === "ru" ? "ru" : "en";
+  // The stored library holds what the web search found; the checked essentials (Lichess for chess…) lead it on every read.
+  const full = (items: LibraryItem[]) => withEssentials(g.hobby, items, lang);
+  if (!force && g.libraryAt && g.library.length) return full(g.library);
+  // Without the AI there is no web search: the essentials alone, at once.
+  if (!(await aiSettings()).key) {
+    await db().update(goal).set({ libraryAt: new Date() }).where(eq(goal.id, g.id));
+    return full([]);
+  }
+  const ms = await db().select({ week: milestone.week, title: milestone.title }).from(milestone).where(eq(milestone.goalId, g.id)).orderBy(asc(milestone.week));
 
   // The same goal in the same language was researched recently (demo accounts, popular goals): reuse it.
   if (!force) {
@@ -47,7 +55,7 @@ async function build(goalId: string, force: boolean): Promise<LibraryItem[]> {
     if (twin[0]?.library.length) {
       await db().update(goal).set({ library: twin[0].library, libraryAt: new Date() }).where(eq(goal.id, g.id));
       await attachToLessons(g.id, twin[0].library);
-      return twin[0].library;
+      return full(twin[0].library);
     }
   }
 
@@ -65,14 +73,16 @@ async function build(goalId: string, force: boolean): Promise<LibraryItem[]> {
   await db().update(goal).set({ library: unique, libraryAt: new Date() }).where(eq(goal.id, g.id));
   if (unique.length) await attachToLessons(g.id, unique);
   console.log(`[library] ${g.id}: ${unique.length} of ${items.length} links kept`);
-  return unique;
+  return full(unique);
 }
 
 async function ask(g: typeof goal.$inferSelect, ms: { week: number; title: string }[], lang: "en" | "ru"): Promise<LibraryItem[]> {
   const weeks = ms.map((m) => `Week ${m.week}: ${m.title}`).join("\n");
+  const have = essentialsFor(g.hobby);
   const instructions = `You are a professional ${g.hobby} coach building a free study library for one student.
 Use web search. Return only real pages you found, with exact URLs (YouTube watch URLs for videos, never search pages).
-Prefer the most respected free sources (well-known teachers, official courses, universities, non-profits).
+Prefer the most respected free sources (well-known teachers, official courses, universities, non-profits), and always include the most popular free interactive platform for this hobby when one exists (for example Lichess for chess, Duolingo for languages, JustinGuitar for guitar).
+${have.length ? `The library already starts with: ${have.map((e) => `${e.title} (${e.url})`).join("; ")}. Do not repeat those; add specific lessons and videos that go deeper.` : ""}
 ${lang === "ru" ? "The student speaks Russian: write \"why\" in Russian, polite «вы»; include Russian-language videos when good ones exist." : "Write \"why\" in English."}
 Output JSON lines only, one object per line, no prose:
 {"title":"<exact page or video title>","url":"<https url>","kind":"video|course|channel|article|app|book","source":"<creator or site>","why":"<max 14 words: what it gives this student>","free":true,"week":<plan week it fits best, 0 = whole way>}`;

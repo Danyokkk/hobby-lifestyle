@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, inArray, sql } from "drizzle-orm";
+import { and, desc, eq, inArray, ne, sql } from "drizzle-orm";
 import { assistantKnowledge, db } from "@hobby/db";
 
 /** Words worth searching for (letters and digits, 3+ characters, any language). */
@@ -20,7 +20,7 @@ export async function relevantKnowledge(question: string, limit = 5) {
   const rows = await db()
     .select()
     .from(assistantKnowledge)
-    .where(and(eq(assistantKnowledge.status, "active"), sql`${doc} @@ to_tsquery('simple', ${query})`))
+    .where(and(eq(assistantKnowledge.status, "active"), ne(assistantKnowledge.kind, "insight"), sql`${doc} @@ to_tsquery('simple', ${query})`))
     .orderBy(desc(sql`ts_rank(${doc}, to_tsquery('simple', ${query})) * ${assistantKnowledge.confidence}`))
     .limit(limit);
   if (rows.length)

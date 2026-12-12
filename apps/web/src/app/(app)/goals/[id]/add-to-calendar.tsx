@@ -1,5 +1,6 @@
 "use client";
 import * as React from "react";
+import { toast } from "sonner";
 import { Bell, CalendarCheck2, Check, Download } from "lucide-react";
 import { useT } from "@/lib/i18n-client";
 import { authClient } from "@/lib/auth-client";
@@ -30,7 +31,12 @@ export function AddToCalendar({ open, onOpenChange, goalId, lessons, google }: {
             disabled={busy}
             onClick={async () => {
               setBusy(true);
-              await authClient.linkSocial({ provider: "google", scopes: CALENDAR_SCOPES, callbackURL: `/goals/${goalId}?calendar=1` });
+              try {
+                await authClient.linkSocial({ provider: "google", scopes: CALENDAR_SCOPES, callbackURL: `/goals/${goalId}?calendar=1` });
+              } catch {
+                setBusy(false);
+                toast.error(t("That did not work. Try again."));
+              }
             }}
             className="flex items-center gap-3 rounded-2xl border border-line p-4 text-left transition hover:border-line-strong disabled:opacity-60"
           >

@@ -2,7 +2,8 @@ import "server-only";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { XP } from "@hobby/config";
 import { db, goal, habit, habitLog, milestone, newId, practice, profile, skill, user, xpEvent } from "@hobby/db";
-import { addDays, isoDate, weekStart } from "@/lib/utils";
+import { addDays, weekStart } from "@/lib/utils";
+import { userClock } from "./clock";
 import { builtinDraft, steps, type GoalInput } from "./planner";
 
 /**
@@ -10,7 +11,8 @@ import { builtinDraft, steps, type GoalInput } from "./planner";
  * habit ticks, a streak, XP) plus the weeks ahead, so every screen has something to show.
  */
 export async function seedDemo(userId: string) {
-  const today = isoDate();
+  // The visitor's own day (from their device), not the server's UTC day.
+  const today = (await userClock(userId)).date;
   const start = addDays(weekStart(today), -14);
   const input: GoalInput = {
     hobby: "Guitar",
@@ -53,6 +55,10 @@ export async function seedDemo(userId: string) {
       });
     });
   }
+  // One recent session was missed: on the first visit it moves itself to the next free slot, so the demo
+  // shows how a missed session is handled (calmly, no "missed" pile).
+  const lastDone = [...rows].reverse().find((r) => r.status === "done");
+  if (lastDone) Object.assign(lastDone, { status: "planned", doneAt: null, focusSeconds: 0 });
   // Always a lesson today, so "Next up" and the Today list are never empty in a demo.
   if (!rows.some((r) => r.date === today)) {
     const next = rows.find((r) => r.status === "planned" && r.date > today);
@@ -60,6 +66,15 @@ export async function seedDemo(userId: string) {
       next.date = today;
       next.start = "18:30";
     }
+  }
+  // AI-written plans often carry a long tutorial title with no kind or source; the demo shows one too,
+  // so the layout is always exercised with the real worst case (a checked link, never an invented one).
+  const todays = rows.find((r) => r.date === today && r.goalId === goalId);
+  if (todays) {
+    todays.resources = [
+      ...(todays.resources ?? []),
+      { title: "JustinGuitar Beginner Guitar Course, Grade 1: your first chords, strumming patterns and changing chords without looking", url: "https://www.justinguitar.com/classes/beginner-guitar-course-grade-one", kind: "", source: "" },
+    ];
   }
   // Two hobbies make the stats and calendar livelier.
   const runId = newId("goal");
@@ -88,8 +103,8 @@ export async function seedDemo(userId: string) {
 
   await db().transaction(async (tx) => {
     await tx.insert(goal).values([
-      { id: goalId, userId, hobby: "Guitar", emoji: "🎸", color: "#EE6A35", target: input.target, level: input.level, startDate: start, deadline: input.deadline, weeks: 8, summary: draft.summary, source: "builtin" },
-      { id: runId, userId, hobby: "Running", emoji: "🏃", color: "#16A34A", target: "Run 5 km without stopping", level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
+      { id: goalId, userId, hobby: "Guitar", emoji: "guitar", color: "#EE6A35", target: input.target, level: input.level, startDate: start, deadline: input.deadline, weeks: 8, summary: draft.summary, source: "builtin" },
+      { id: runId, userId, hobby: "Running", emoji: "running", color: "#16A34A", target: "Run 5 km without stopping", level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
     ]);
     await tx.insert(milestone).values([
       ...draft.weeks.map((w) => ({ id: newId("ms"), goalId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
@@ -102,8 +117,8 @@ export async function seedDemo(userId: string) {
     const h1 = newId("hb");
     const h2 = newId("hb");
     await tx.insert(habit).values([
-      { id: h1, userId, goalId, title: "Pick up the guitar for 5 minutes", emoji: "🎸", color: "#EE6A35", perWeek: 7 },
-      { id: h2, userId, title: "Stretch after work", emoji: "🧘", color: "#16A34A", perWeek: 5 },
+      { id: h1, userId, goalId, title: "Pick up the guitar for 5 minutes", emoji: "guitar", color: "#EE6A35", perWeek: 7 },
+      { id: h2, userId, title: "Stretch after work", emoji: "yoga", color: "#16A34A", perWeek: 5 },
     ]);
     const logs: { habitId: string; date: string }[] = [];
     for (let d = 1; d <= 18; d++) {

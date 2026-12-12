@@ -210,12 +210,12 @@ function Video({ url, title }: { url: string; title: string }) {
   const id = youtubeId(url);
   if (!id)
     return (
-      <a href={url} target="_blank" rel="noreferrer" className="block truncate text-[14px] font-medium text-white underline underline-offset-2">
+      <a href={url} target="_blank" rel="noreferrer" className="block min-w-0 truncate text-[14px] font-medium text-white underline underline-offset-2">
         {title}
       </a>
     );
   return (
-    <div className="aspect-video overflow-hidden rounded-xl bg-black">
+    <div className="aspect-video w-full max-w-full overflow-hidden rounded-xl bg-black">
       <iframe
         src={`https://www.youtube-nocookie.com/embed/${id}?rel=0&modestbranding=1`}
         title={title}

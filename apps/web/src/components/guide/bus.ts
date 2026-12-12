@@ -26,8 +26,9 @@ export function takeWizardFill(): WizardFill | null {
   return f;
 }
 
-/** The first visible element named data-guide="x" (or an older data-tour="x"). */
+/** The first visible element named data-ai-id="x" (or the older data-guide="x" and data-tour="x"). */
 export function findGuideTarget(name: string): HTMLElement | null {
-  const all = [...document.querySelectorAll<HTMLElement>(`[data-guide="${CSS.escape(name)}"], [data-tour="${CSS.escape(name)}"]`)];
+  const n = CSS.escape(name);
+  const all = [...document.querySelectorAll<HTMLElement>(`[data-ai-id="${n}"], [data-guide="${n}"], [data-tour="${n}"]`)];
   return all.find((el) => el.getClientRects().length > 0) ?? null;
 }

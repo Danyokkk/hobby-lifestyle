@@ -19,6 +19,25 @@ const schema = z.object({
   /** Plan drafting effort (named differently from version 1, whose PLANNER_REASONING_EFFORT was "high"). */
   PLAN_REASONING_EFFORT: z.string().default("low"),
   TRANSCRIBE_MODEL: z.string().default("gpt-transcribe"),
+  /**
+   * Free AI for the coach (any one is enough; they are tried in this order). Keys stay on the server.
+   * Groq: free tier, OpenAI-compatible, fast tool calling. OpenRouter: free models, a small daily allowance.
+   * Gemini: opt-in only (AI_ALLOW_GEMINI=1), because its free tier may use prompts for training and is not
+   * offered for users in the EEA, UK and Switzerland.
+   */
+  GROQ_API_KEY: z.string().default(""),
+  GROQ_MODEL: z.string().default("openai/gpt-oss-120b"),
+  GROQ_TRANSCRIBE_MODEL: z.string().default("whisper-large-v3-turbo"),
+  OPENROUTER_API_KEY: z.string().default(""),
+  OPENROUTER_MODEL: z.string().default("google/gemma-4-31b-it:free"),
+  GEMINI_API_KEY: z.string().default(""),
+  GEMINI_MODEL: z.string().default("gemini-3.5-flash-lite"),
+  AI_ALLOW_GEMINI: z.enum(["0", "1"]).default("0"),
+  /** Optional order, e.g. "groq,openrouter,openai". Unknown or unconfigured names are ignored. */
+  AI_PROVIDERS: z.string().default(""),
+  /** Coach messages one person may send: per minute and per day. */
+  COACH_PER_MINUTE: z.coerce.number().int().positive().default(8),
+  COACH_PER_DAY: z.coerce.number().int().positive().default(120),
   GOOGLE_CLIENT_ID: z.string().default(""),
   GOOGLE_CLIENT_SECRET: z.string().default(""),
   ADMIN_PASSWORD: z.string().default(""),
@@ -41,5 +60,10 @@ export function env(): Env {
 
 export const features = {
   ai: () => env().OPENAI_API_KEY.length > 0,
+  /** Any model the coach can talk to (free providers included). */
+  coach: () => {
+    const e = env();
+    return Boolean(e.GROQ_API_KEY || e.OPENROUTER_API_KEY || (e.GEMINI_API_KEY && e.AI_ALLOW_GEMINI === "1") || e.OPENAI_API_KEY);
+  },
   google: () => env().GOOGLE_CLIENT_ID.length > 0 && env().GOOGLE_CLIENT_SECRET.length > 0,
 };

@@ -28,13 +28,19 @@ export function bigCelebration() {
   })();
 }
 
-export function rewardToast(reward: { points: number; levelUp?: boolean; level?: number } | null | undefined, label?: string) {
+/** The reward for finishing something, with an Undo when the action can be taken back. */
+export function rewardToast(
+  reward: { points: number; levelUp?: boolean; level?: number } | null | undefined,
+  label?: string,
+  undo?: { label: string; run: () => void },
+) {
   if (!reward) return;
+  const action = undo ? { action: { label: undo.label, onClick: undo.run } } : {};
   if (reward.levelUp) {
     bigCelebration();
-    toast(`Level ${reward.level}! 🎉`, { description: "You levelled up. Keep the streak alive." });
+    toast(`Level ${reward.level}!`, { description: "You levelled up. Keep the streak alive.", ...action });
   } else {
-    toast(`+${reward.points} XP`, { description: label });
+    toast(`+${reward.points} XP`, { description: label, ...action });
   }
 }
 

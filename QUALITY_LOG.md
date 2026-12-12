@@ -1,0 +1,45 @@
+# Quality log
+
+Persona walkthroughs at 390 px and 1440 px (Playwright, local dev server with the demo account, no AI key, so
+the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = polish.
+
+## Personas
+| Persona | What they did | Result |
+| --- | --- | --- |
+| Newcomer | Landing page → "Try the live demo", or the 4-step wizard (hobby, goal, free time, plan) | First plan in **5.4 s** after picking a hobby (built-in plan; the AI plan streams on the live site). Every step has a sensible default, so Continue works straight away. |
+| Busy parent, 20 free minutes a day | Wizard with 20-minute sessions, "Only have 10 minutes" on Today and in the planner, quick add with no time | 10-minute version is one tap from Today. Missed sessions move themselves with a calm note. Quick add with no time typed goes into their free time. |
+| Student | Quick add in plain words, planner drag, Ctrl+K | "Guitar tomorrow 7pm 25 min" plans it; a taken time moves to the next free start; Undo in the toast. |
+| 60+, not technical | Today, start a lesson, habits | One big primary button. Text contrast now meets 4.5:1 in both themes. Tiny-habit ideas are one tap. Plain words, no jargon. |
+| Keyboard only | Tab through Today, Planner, Habits, Goals; start a lesson; move a session | Every stop shows a focus ring. Enter starts today's session. Alt+arrows move a planner session. Ctrl+K, Ctrl+J and Ctrl+/ work everywhere. |
+| Screen reader | axe on 14 screens; labels; live regions | No serious or critical axe findings. "How it works" is read as a list. The Confirm bar is a polite live region. The coach timer has role="timer". |
+
+## Pass 1: issues found and fixed
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P0 | Coach "move my next session" did nothing when the next free slot was its own time | The current slot and same-hobby days are excluded; rules fallback reports what happened |
+| P1 | Quick add booked on top of other sessions and ignored free time (default 18:30) | No time → free time; taken time → next free start, said in the toast; Undo |
+| P1 | "Plan my week" ghost blocks drawn in a week that was not on screen | The planner opens on the week of the first proposed session |
+| P1 | The 10-minute chip was hidden on phones | Short "10′" chip on phones, full label from 640 px |
+| P1 | Hydration error in the streak flame (console error on the landing) | Render like the server until hydrated |
+| P1 | Motion warnings about animating CSS variables (console) | Real colours for the nav; class-based colour for the free-time grid |
+| P1 | Text contrast below 4.5:1 (faint grey, orange text, white on orange) | New tokens: accent #c84a12 in light, dark text on orange in dark, faint #6b6b6b / #8a8a8a |
+| P1 | No visible focus on quick add and the coach box; Start buttons hidden until hover | `.field-ring` wrapper ring; Start appears on focus |
+| P1 | Coach box on Today had no label | aria-label "Message to your coach" |
+| P1 | Demo cap (30/hour) blocked the local test run | 1000/hour in development; 30 in production |
+| P2 | Account button's name did not contain its visible text | Named by its visible text |
+| P2 | Scrollable code and comparison table not reachable by keyboard | Focusable, labelled regions |
+| P2 | "Start" link text said nothing about what it starts | Hidden suffix with the session title |
+| P2 | Landing and sign-in Largest Contentful Paint waited for a fade-in | Headlines visible from first paint; code font not preloaded |
+| P2 | Coach header showed "⌘J" on phones and Windows | Ctrl+J or ⌘J by platform, hidden on touch screens |
+
+## Pass 2: full re-check (all green)
+- Type-check, lint (0 warnings), unit tests 91/91, Playwright 30 passed (2 skipped: screenshot capture runs only on request).
+- axe WCAG 2.1 AA, serious or critical: **0** on 14 screens × 2 widths.
+- Console errors or warnings: **0**. Failed requests: **0**. Sideways scrolling at 320/390/768/1440: **none**.
+- Lighthouse mobile (production build, local): landing 90/100/100/100, sign-in 90/100/100/100, Today 99/100/100/100,
+  Planner 92/100/100/100, Habits 99/100/100/100, Goals 100/100/100/100, Stats 99/100/100/100, Lesson 98/100/100/100
+  (performance / accessibility / best practices / SEO).
+- No P0 or P1 found.
+
+## Pass 3: live site
+See the "Live verification" section of the final report (after deploy).

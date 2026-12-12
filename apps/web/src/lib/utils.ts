@@ -76,3 +76,23 @@ export function youtubeId(url: string): string | null {
   const m = url.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/);
   return m ? m[1]! : null;
 }
+
+/** The site a link points to ("youtube.com"), or "" for a malformed URL. Never throws. */
+export function hostOf(url: string): string {
+  try {
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch {
+    return "";
+  }
+}
+
+/** The small line under a tutorial: "Video · Andy Guitar", or just the site when kind and source are empty. */
+export function resourceMeta(r: { kind?: string; source?: string; url: string }, t: (s: string) => string = (s) => s): string {
+  const parts = [r.kind ? t(r.kind) : "", r.source?.trim() ?? ""].filter(Boolean);
+  return parts.length ? parts.join(" · ") : hostOf(r.url);
+}
+
+/** Removes emoji (pictographs, their variation selectors and joiners): the UI uses line icons only. */
+export function stripEmoji(text: string): string {
+  return text.replace(/\p{Extended_Pictographic}[\u{FE0F}\u{200D}\p{Emoji_Modifier}]*/gu, "").replace(/[\u{FE0F}\u{200D}]/gu, "").replace(/ {2,}/g, " ");
+}

@@ -97,7 +97,7 @@ export function NotificationBell({
                 animate={{ scale: 1 }}
                 exit={{ scale: 0 }}
                 transition={{ type: "spring", stiffness: 520, damping: 22 }}
-                className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[11px] font-semibold leading-none text-white ring-2 ring-surface"
+                className="absolute -right-0.5 -top-0.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-accent px-1 text-[11px] font-semibold leading-none text-on-accent ring-2 ring-surface"
               >
                 {unread > 9 ? "9+" : unread}
               </motion.span>
@@ -164,7 +164,7 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
       icon = <CalendarClock className="size-[18px]" />;
       tone = "bg-accent-wash text-accent-deep";
       title = n.today ? t("{title} at {time}", { title: n.title, time: n.start }) : t("Next: {title}", { title: n.title });
-      body = `${n.emoji} ${t(n.hobby)} · ${n.today ? t("Today") : day(n.date)}, ${n.start}`;
+      body = `${t(n.hobby)} · ${n.today ? t("Today") : day(n.date)}, ${n.start}`;
       break;
     case "streak":
       icon = <Flame className="size-[18px]" />;
@@ -181,7 +181,7 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
       icon = <Target className="size-[18px]" />;
       tone = "bg-amber-bg text-amber";
       title = n.daysLeft === 0 ? t("Deadline today") : `${n.daysLeft} ${plural(n.daysLeft, lang, ["day left", "days left"], ["день остался", "дня осталось", "дней осталось"])}`;
-      body = `${n.emoji} ${n.target}`;
+      body = n.target;
       break;
     case "xp":
       icon = <Sparkles className="size-[18px]" />;
@@ -202,7 +202,7 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
         <span className={cn("grid size-9 shrink-0 place-items-center rounded-xl", tone)}>{icon}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[14px] font-medium text-ink">{title}</span>
-          <span className="block text-[13px] leading-snug text-muted">{body}</span>
+          <span className="block break-words text-[13px] leading-snug text-muted">{body}</span>
         </span>
         {fresh && <span className="mt-2 size-2 shrink-0 rounded-full bg-accent" aria-label={t("New")} />}
       </Link>

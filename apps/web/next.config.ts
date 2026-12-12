@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
 
 // Local development reads the secrets from the repository's .env (the same file the old app used);
@@ -19,7 +20,8 @@ if (process.env.NODE_ENV !== "production") {
 
 const nextConfig: NextConfig = {
   output: "standalone",
-  outputFileTracingRoot: new URL("../../", import.meta.url).pathname,
+  // fileURLToPath, not URL.pathname: the latter gives "/C:/…%20…" on Windows and breaks the dev server there.
+  outputFileTracingRoot: fileURLToPath(new URL("../../", import.meta.url)),
   transpilePackages: ["@hobby/config", "@hobby/db"],
   serverExternalPackages: ["postgres", "web-push"],
   poweredByHeader: false,

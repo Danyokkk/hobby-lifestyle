@@ -3,8 +3,9 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { AnimatePresence, motion, useDragControls } from "motion/react";
-import { ArrowRight, BookOpen, Check, ExternalLink, Footprints, ListChecks, NotebookPen, Pause, Play, SkipForward, Sparkles, X } from "lucide-react";
+import { ArrowRight, BookOpen, Check, ExternalLink, Flag, Footprints, ListChecks, NotebookPen, Pause, Play, SkipForward, Sparkles, Timer, X } from "lucide-react";
 import type { SessionWithGoal } from "@/server/data";
 import { completeSessionAction } from "@/app/actions";
 import { Button } from "@/components/ui/button";
@@ -14,8 +15,12 @@ import { VoiceButton } from "@/components/voice/voice-button";
 import { bigCelebration } from "@/lib/celebrate";
 import { useNow } from "@/lib/hooks";
 import { ease } from "@/lib/motion";
-import { cn, youtubeId } from "@/lib/utils";
+import { cn, resourceMeta, youtubeId } from "@/lib/utils";
+import { PHASES, levelOfWeek, phaseOf, quickSteps } from "@/lib/lesson";
+import { queueCompletion } from "@/components/app/pending-sync";
+import type { LibraryItem } from "@hobby/db";
 import { CoachPanel, type CoachMsg } from "./coach-panel";
+import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 function fmt(sec: number) {
   const s = Math.max(0, Math.round(sec));
@@ -49,11 +54,17 @@ const key = (id: string) => `hl.lesson.${id}`;
 
 type Tab = "coach" | "steps" | "tutorials" | "notes";
 
-export function LessonMode({ row }: { row: SessionWithGoal }) {
+export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: SessionWithGoal; quick?: number; library?: LibraryItem[]; weeks?: number }) {
   const t = useT();
   const router = useRouter();
   const s = row.s;
-  const steps = React.useMemo(() => (s.steps.length ? s.steps : [{ title: s.title, minutes: s.minutes, tip: s.detail }]), [s]);
+  const steps = React.useMemo(() => {
+    const base = s.steps.length ? s.steps : [{ title: s.title, minutes: s.minutes, tip: s.detail }];
+    return quick ? quickSteps(base, quick) : base;
+  }, [s, quick]);
+  const phases = React.useMemo(() => steps.map((st, i) => phaseOf(st.title, i, steps.length)), [steps]);
+  const plannedMinutes = quick ?? s.minutes;
+  const storeKey = quick ? `${key(s.id)}.q${quick}` : key(s.id);
   const [index, setIndex] = React.useState(0);
   const [left, setLeft] = React.useState(steps[0]!.minutes * 60);
   const [running, setRunning] = React.useState(false);
@@ -61,7 +72,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
   const [done, setDone] = React.useState<boolean[]>(() => steps.map(() => false));
   const [note, setNote] = React.useState(s.note);
   const [awayAt, setAwayAt] = React.useState<number | null>(null);
-  const [finished, setFinished] = React.useState<null | { points: number; level: number; levelUp: boolean; milestone: string | null }>(null);
+  const [finished, setFinished] = React.useState<null | { points: number; level: number; levelUp: boolean; milestone: string | null; offline: boolean }>(null);
   const [saving, setSaving] = React.useState(false);
   const [tab, setTab] = React.useState<Tab>("coach");
   const [drawer, setDrawer] = React.useState(false);
@@ -85,7 +96,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
   React.useEffect(() => {
     const id = setTimeout(() => {
       try {
-        const raw = localStorage.getItem(key(s.id));
+        const raw = localStorage.getItem(storeKey);
         if (raw && !alreadyDone) {
           const v = JSON.parse(raw) as Saved;
           if (v.done?.length === steps.length) {
@@ -103,12 +114,12 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
       setRestored(true);
     }, 0);
     return () => clearTimeout(id);
-  }, [s.id, steps.length, alreadyDone]);
+  }, [storeKey, steps.length, alreadyDone]);
   React.useEffect(() => {
     if (!restored || finished) return;
     const v: Saved = { index, left, elapsed, done, note, awayAt };
-    localStorage.setItem(key(s.id), JSON.stringify(v));
-  }, [restored, finished, index, left, elapsed, done, note, awayAt, s.id]);
+    localStorage.setItem(storeKey, JSON.stringify(v));
+  }, [restored, finished, index, left, elapsed, done, note, awayAt, storeKey]);
 
   React.useEffect(() => {
     if (!running) return;
@@ -183,13 +194,24 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
     setSaving(true);
     setRunning(false);
     // Time away from the screen counts, within reason (up to twice the planned length).
-    const focus = Math.min(elapsed + awaySecs, s.minutes * 120);
-    const r = await completeSessionAction(s.id, { focusSeconds: Math.max(focus, 60), note });
-    setSaving(false);
-    localStorage.removeItem(key(s.id));
-    bigCelebration();
-    setFinished({ points: r?.reward.points ?? 0, level: r?.reward.level ?? 1, levelUp: r?.reward.levelUp ?? false, milestone: r?.milestone ?? null });
-    router.refresh();
+    const focus = Math.max(60, Math.min(elapsed + awaySecs, plannedMinutes * 120));
+    try {
+      const r = await completeSessionAction(s.id, { focusSeconds: focus, note });
+      localStorage.removeItem(storeKey);
+      bigCelebration();
+      setFinished({ points: r?.reward.points ?? 0, level: r?.reward.level ?? 1, levelUp: r?.reward.levelUp ?? false, milestone: r?.milestone ?? null, offline: false });
+      router.refresh();
+    } catch {
+      if (!navigator.onLine) {
+        // No connection: the practice still counts. It is kept on this device and sent when the app is online.
+        queueCompletion({ id: s.id, focusSeconds: focus, note });
+        localStorage.removeItem(storeKey);
+        bigCelebration();
+        setFinished({ points: 0, level: 0, levelUp: false, milestone: null, offline: true });
+      } else toast.error(t("Could not save. Try again."));
+    } finally {
+      setSaving(false);
+    }
   };
 
   const goAway = () => {
@@ -201,7 +223,9 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
     setAwayAt(null);
   };
 
-  const suggestions = [t("Check my technique for this step"), t("Show me a metronome"), t("I'm losing focus, help")];
+  // A metronome only makes sense for music; other hobbies get a quick tip instead.
+  const musical = /guitar|piano|drum|ukulele|violin|cello|bass|sing|vocal|music|гитар|пианин|фортепиан|барабан|укулеле|скрипк|пени|вокал|музык/i.test(row.g.hobby);
+  const suggestions = [t("Check my technique for this step"), musical ? t("Show me a metronome") : t("Give me one quick tip"), t("I'm losing focus, help")];
   const panel = (which: Tab) => {
     if (which === "coach")
       return (
@@ -225,7 +249,7 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
             <button key={i} onClick={() => goTo(i)} className={cn("flex w-full items-center gap-3 rounded-2xl p-2.5 text-left transition", i === index ? "bg-white/10" : "hover:bg-white/5")}>
               <CheckBurst checked={done[i] ?? false} color={row.g.color} size={22} />
               <span className="min-w-0 flex-1">
-                <span className={cn("block text-[14px]", done[i] ? "text-white/40 line-through" : "text-white/90")}>{st.title}</span>
+                <span className={cn("block break-words text-[14px]", done[i] ? "text-white/40 line-through" : "text-white/90")}>{st.title}</span>
                 {st.tip && i === index && <span className="mt-0.5 block text-[12px] text-white/50">{st.tip}</span>}
               </span>
               <span className="tabular text-[12px] text-white/40">{st.minutes}′</span>
@@ -233,37 +257,46 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
           ))}
         </div>
       );
-    if (which === "tutorials")
+    if (which === "tutorials") {
+      // This lesson's own tutorials first, then the goal's checked library grouped by level. Nothing invented.
+      const groups = (["Beginner", "Intermediate", "Advanced", "Any level"] as const)
+        .map((lvl) => ({ lvl, items: library.filter((x) => levelOfWeek(x.week, weeks) === lvl) }))
+        .filter((g) => g.items.length);
+      const link = (r: { title: string; url: string; kind?: string; source?: string }, k: string) => {
+        const vid = youtubeId(r.url);
+        return (
+          <a key={k} href={r.url} target="_blank" rel="noreferrer" className="flex min-w-0 items-center gap-3 rounded-2xl p-2 transition hover:bg-white/5">
+            {vid ? (
+              // eslint-disable-next-line @next/next/no-img-element -- YouTube thumbnail
+              <img src={`https://i.ytimg.com/vi/${vid}/mqdefault.jpg`} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
+            ) : (
+              <span className="grid h-12 w-20 shrink-0 place-items-center rounded-lg bg-white/10">
+                <BookOpen className="size-5 text-white/60" />
+              </span>
+            )}
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-[14px] font-medium text-white wrap-anywhere" title={r.title}>{r.title}</span>
+              <span className="block truncate text-[12px] text-white/50">{resourceMeta(r, t)}</span>
+            </span>
+            <ExternalLink className="size-4 shrink-0 text-white/40" />
+          </a>
+        );
+      };
       return (
-        <div className="h-full space-y-1 overflow-y-auto">
-          {s.resources.length ? (
-            s.resources.map((r, i) => {
-              const vid = youtubeId(r.url);
-              return (
-                <a key={i} href={r.url} target="_blank" rel="noreferrer" className="flex items-center gap-3 rounded-2xl p-2 transition hover:bg-white/5">
-                  {vid ? (
-                    // eslint-disable-next-line @next/next/no-img-element -- YouTube thumbnail
-                    <img src={`https://i.ytimg.com/vi/${vid}/mqdefault.jpg`} alt="" className="h-12 w-20 shrink-0 rounded-lg object-cover" />
-                  ) : (
-                    <span className="grid h-12 w-20 shrink-0 place-items-center rounded-lg bg-white/10">
-                      <BookOpen className="size-5 text-white/60" />
-                    </span>
-                  )}
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 text-[14px] font-medium text-white">{r.title}</span>
-                    <span className="text-[12px] text-white/50">
-                      {r.kind} · {r.source}
-                    </span>
-                  </span>
-                  <ExternalLink className="size-4 shrink-0 text-white/40" />
-                </a>
-              );
-            })
-          ) : (
-            <p className="p-2 text-[14px] text-white/50">{t("Ask your coach for a video of this step.")}</p>
-          )}
+        <div className="h-full space-y-4 overflow-y-auto overflow-x-hidden" data-ai-id="lesson-tutorials">
+          <section>
+            <h3 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">{t("For this lesson")}</h3>
+            {s.resources.length ? s.resources.map((r, i) => link(r, `r${i}`)) : <p className="p-2 text-[14px] text-white/50">{t("Ask your coach for a video of this step.")}</p>}
+          </section>
+          {groups.map((g) => (
+            <section key={g.lvl}>
+              <h3 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">{t(g.lvl)}</h3>
+              {g.items.map((x, i) => link({ ...x, kind: x.kind }, `${g.lvl}${i}`))}
+            </section>
+          ))}
         </div>
       );
+    }
     return (
       <div className="flex h-full flex-col">
         <div className="mb-2 flex items-center justify-between">
@@ -294,13 +327,20 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
 
       <header className="relative z-10 flex shrink-0 items-center justify-between px-4 pb-3 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-8">
         <div className="flex min-w-0 items-center gap-3">
-          <span className="grid size-10 shrink-0 place-items-center rounded-2xl bg-white/10 text-[20px]">{row.g.emoji}</span>
+          <HobbyIcon name={row.g.hobby} value={row.g.emoji} size="md" className="border-white/10 bg-white/5 text-white" />
           <div className="min-w-0">
             <div className="truncate text-[13px] text-white/55">
               {t(row.g.hobby)} {t("· week")} {s.week} {t("· lesson")}
             </div>
             <div className="truncate text-[15px] font-semibold">{s.title}</div>
           </div>
+          {quick && (
+            <span aria-label={t("{n}-minute version", { n: quick })} className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-medium text-white/85">
+              <Timer className="size-3.5" aria-hidden />
+              <span className="sm:hidden" aria-hidden>{quick}′</span>
+              <span className="hidden sm:inline" aria-hidden>{t("{n}-minute version", { n: quick })}</span>
+            </span>
+          )}
         </div>
         <Button asChild variant="ghost" size="icon" className="text-white/70 hover:bg-white/10 hover:text-white">
           <Link href="/today" aria-label={t("Close lesson")}>
@@ -312,6 +352,20 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
       <div className="relative z-10 mx-4 h-1 shrink-0 overflow-hidden rounded-full bg-white/10 sm:mx-8">
         <motion.div className="h-full rounded-full" style={{ background: row.g.color }} animate={{ width: `${(finished ? 1 : overall) * 100}%` }} transition={{ duration: 0.5 }} />
       </div>
+      {!finished && !alreadyDone && (
+        <ol className="relative z-10 mx-4 mt-2 flex shrink-0 gap-1 text-[11px] font-medium uppercase tracking-[0.1em] sm:mx-8" aria-label={t("Lesson steps")}>
+          {PHASES.map((p) => {
+            const here = phases[index] === p.key;
+            const past = phases.some((ph, i) => ph === p.key && (done[i] ?? false)) && !here;
+            return (
+              <li key={p.key} aria-current={here ? "step" : undefined} className={cn("flex-1 truncate text-center transition-colors", here ? "text-white" : past ? "text-white/55" : "text-white/30")}>
+                {past && <Check className="mr-1 inline size-3 -translate-y-px" aria-hidden />}
+                {t(p.label)}
+              </li>
+            );
+          })}
+        </ol>
+      )}
 
       <AnimatePresence mode="wait">
         {finished || alreadyDone ? (
@@ -323,17 +377,18 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
             <p className="mt-3 text-[17px] text-white/70">
               {finished ? `${Math.max(1, Math.round((elapsed + awaySecs) / 60))} ${t("focused minutes. That is how skills are built.")}` : t("This lesson is already marked done.")}
             </p>
-            {finished && (
+            {finished?.offline && <p className="mt-2 text-[14px] text-white/60">{t("You are offline. It is saved on this device and syncs when you are back online.")}</p>}
+            {finished && !finished.offline && (
               <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.4 }} className="mt-7 flex flex-wrap justify-center gap-3">
                 <span className="rounded-full bg-white/10 px-4 py-2 text-[15px] font-semibold">+{finished.points} XP</span>
                 {finished.levelUp && (
-                  <span className="rounded-full bg-accent px-4 py-2 text-[15px] font-semibold">
+                  <span className="rounded-full bg-accent px-4 py-2 text-[15px] font-semibold text-on-accent">
                     {t("Level")} {finished.level}!
                   </span>
                 )}
                 {finished.milestone && (
-                  <span className="rounded-full bg-white/10 px-4 py-2 text-[15px]">
-                    {t("🏁 Milestone:")} {finished.milestone}
+                  <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-4 py-2 text-[15px]">
+                    <Flag className="size-4" aria-hidden /> {t("Milestone:")} {finished.milestone}
                   </span>
                 )}
               </motion.div>
@@ -351,8 +406,8 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
           </motion.div>
         ) : awayAt ? (
           <motion.div key="away" initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="relative z-10 flex min-h-0 flex-1 flex-col items-center justify-center px-6 text-center">
-            <motion.span className="text-[64px]" animate={{ y: [0, -8, 0] }} transition={{ duration: 2.4, repeat: Infinity }}>
-              {row.g.emoji}
+            <motion.span animate={{ y: [0, -8, 0] }} transition={{ duration: 2.4, repeat: Infinity }}>
+              <HobbyIcon name={row.g.hobby} value={row.g.emoji} size="xl" className="border-white/10 bg-white/5 text-white" />
             </motion.span>
             <h1 className="mt-4 text-[32px] font-bold leading-tight tracking-[-0.03em] sm:text-[40px]">{t("Go practise. Your place is saved.")}</h1>
             <p className="mx-auto mt-3 max-w-md text-[16px] text-white/65">
@@ -376,8 +431,10 @@ export function LessonMode({ row }: { row: SessionWithGoal }) {
             <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center">
               <AnimatePresence mode="wait">
                 <motion.div key={index} initial={{ opacity: 0, y: 14, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10, filter: "blur(8px)" }} transition={{ duration: 0.4, ease }} className="shrink-0 text-center">
-                  <div className="text-[12px] font-medium uppercase tracking-[0.12em] text-white/45">{t("Step {n} of {total}", { n: index + 1, total: steps.length })}</div>
-                  <h1 className="mx-auto mt-2 max-w-2xl text-[clamp(24px,4.2dvh,46px)] font-bold leading-[1.05] tracking-[-0.035em]">{step.title}</h1>
+                  <div className="text-[12px] font-medium uppercase tracking-[0.12em] text-white/45">
+                    <span className="text-white/80">{t(PHASES.find((p) => p.key === phases[index])!.label)}</span> · {t("Step {n} of {total}", { n: index + 1, total: steps.length })}
+                  </div>
+                  <h1 className="mx-auto mt-2 max-w-2xl text-[clamp(24px,4.2dvh,46px)] font-bold leading-[1.05] tracking-[-0.035em] break-words">{step.title}</h1>
                   {step.tip && <p className="mx-auto mt-2 line-clamp-2 max-w-xl text-[clamp(14px,2dvh,17px)] leading-relaxed text-white/65">{step.tip}</p>}
                 </motion.div>
               </AnimatePresence>

@@ -16,10 +16,14 @@ import {
   type FreeSlot,
   googleLink,
 } from "@hobby/db";
-import { addDays, daysBetween, isoDate, parseIso, weekStart } from "@/lib/utils";
+import { addDays, daysBetween, isoDate, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import type { GoalInput, PlanDraft, ScheduledSession } from "./planner";
 import { schedule, steps, weeksBetween } from "./planner";
 import { queueCalendarSync } from "./google/queue";
+import { goalIcon, habitIcon } from "@/lib/icons";
+import { userClock } from "./clock";
+import { track } from "./analytics";
+import { rescheduleMissed } from "./reschedule";
 
 export type Goal = typeof goal.$inferSelect;
 export type Practice = typeof practice.$inferSelect;
@@ -43,8 +47,8 @@ export async function awardXp(userId: string, kind: string, points: number, labe
 }
 
 /** Days (ISO) with any practice done or habit ticked, newest first, for the last `days` days. */
-export async function activeDays(userId: string, days = 120): Promise<Set<string>> {
-  const from = addDays(isoDate(), -days);
+export async function activeDays(userId: string, days = 120, today = isoDate()): Promise<Set<string>> {
+  const from = addDays(today, -days);
   const [done, ticks] = await Promise.all([
     db()
       .select({ date: practice.date })
@@ -97,12 +101,13 @@ export async function goalDetail(userId: string, goalId: string) {
 }
 
 export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: PlanDraft, source: "ai" | "builtin") {
-  const start = input.startDate ?? isoDate();
+  const clock = await userClock(userId);
+  const start = input.startDate ?? clock.date;
   const weeks = weeksBetween(start, input.deadline);
   const style = hobbyStyle(input.hobby);
   const goalId = newId("goal");
   // Times other goals already use, so the new plan never lands on top of them.
-  const from = start < isoDate() ? isoDate() : start;
+  const from = start < clock.date ? clock.date : start;
   const [planned, [prof]] = await Promise.all([
     db()
       .select({ date: practice.date, start: practice.start, minutes: practice.minutes })
@@ -118,13 +123,13 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
       return [];
     });
   const busy = [...planned, ...google];
-  const scheduled: ScheduledSession[] = schedule(draft, input, start, busy);
+  const scheduled: ScheduledSession[] = schedule(draft, input, start, busy, clock.date);
   await db().transaction(async (tx) => {
     await tx.insert(goal).values({
       id: goalId,
       userId,
       hobby: style.name === input.hobby ? style.name : input.hobby,
-      emoji: style.emoji,
+      emoji: goalIcon(input.hobby, style.icon),
       color: style.color,
       target: input.target,
       level: input.level,
@@ -171,7 +176,7 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
           userId,
           goalId,
           title: h.title,
-          emoji: h.emoji,
+          emoji: habitIcon(h.emoji, h.title),
           perWeek: h.perWeek,
           color: style.color,
         })),
@@ -234,14 +239,25 @@ export async function getSession(userId: string, id: string) {
   return row ?? null;
 }
 
+/** The goal's library of free tutorials (checked links only) and its length, for the lesson's Tutorials panel. */
+export async function goalLibrary(userId: string, goalId: string) {
+  const [g] = await db()
+    .select({ library: goal.library, weeks: goal.weeks })
+    .from(goal)
+    .where(and(eq(goal.id, goalId), eq(goal.userId, userId)));
+  return { library: (g?.library ?? []).filter((x) => x.url), weeks: g?.weeks ?? 1 };
+}
+
 export async function updateSession(
   userId: string,
   id: string,
   patch: Partial<Pick<Practice, "date" | "start" | "minutes" | "title" | "detail" | "note" | "status">>,
 ) {
+  // A moved lesson gets its 15-minute reminder again at the new time.
+  const moved = patch.date !== undefined || patch.start !== undefined;
   const [row] = await db()
     .update(practice)
-    .set(patch)
+    .set({ ...patch, ...(moved ? { remindedAt: null } : {}) })
     .where(and(eq(practice.id, id), eq(practice.userId, userId)))
     .returning();
   queueCalendarSync(userId);
@@ -265,13 +281,13 @@ export async function completeSession(
     .where(and(eq(practice.id, id), eq(practice.userId, userId), sql`${practice.status} <> 'done'`))
     .returning();
   if (!row) return null;
-  const minutes = Math.max(row.minutes, Math.round((opts.focusSeconds ?? 0) / 60));
-  const reward = await awardXp(userId, "session", XP.session + minutes * XP.perMinute, row.title);
-  // A milestone is reached when every session of its week is done.
+  track("session_completed", { minutes: row.minutes, focus: Math.round((row.focusSeconds ?? 0) / 60), moved: Boolean(row.movedFrom) });
+  const reward = await awardXp(userId, "session", sessionXp(row), row.title);
+  // A milestone is reached when every session of its week is done (a skipped one does not hold it back).
   const weekLeft = await db()
     .select({ n: sql<number>`count(*)::int` })
     .from(practice)
-    .where(and(eq(practice.goalId, row.goalId), eq(practice.week, row.week), sql`${practice.status} <> 'done'`));
+    .where(and(eq(practice.goalId, row.goalId), eq(practice.week, row.week), eq(practice.status, "planned")));
   let milestoneDone: string | null = null;
   if ((weekLeft[0]?.n ?? 1) === 0) {
     const [m] = await db()
@@ -285,6 +301,44 @@ export async function completeSession(
   return { session: row, reward, milestoneDone };
 }
 
+/** XP for a finished session: a base plus a point a minute, at most 4 hours' worth. */
+function sessionXp(row: Pick<Practice, "minutes" | "focusSeconds">) {
+  const minutes = Math.min(240, Math.max(row.minutes, Math.round((row.focusSeconds ?? 0) / 60)));
+  return XP.session + minutes * XP.perMinute;
+}
+
+/** Skip a session that is still planned (a finished one stays finished). */
+export async function skipSession(userId: string, id: string) {
+  const [row] = await db()
+    .update(practice)
+    .set({ status: "skipped" })
+    .where(and(eq(practice.id, id), eq(practice.userId, userId), eq(practice.status, "planned")))
+    .returning();
+  if (row) {
+    queueCalendarSync(userId);
+    track("session_skipped", { moved: Boolean(row.movedFrom) });
+  }
+  return row ?? null;
+}
+
+/** Back to planned. Undoing a finished session also takes back its XP and its week's milestone. */
+export async function reopenSession(userId: string, id: string) {
+  const [before] = await db().select().from(practice).where(and(eq(practice.id, id), eq(practice.userId, userId)));
+  if (!before || before.status === "planned") return before ?? null;
+  const [row] = await db()
+    .update(practice)
+    .set({ status: "planned", doneAt: null })
+    .where(and(eq(practice.id, id), eq(practice.userId, userId), eq(practice.status, before.status)))
+    .returning();
+  if (!row) return null;
+  if (before.status === "done") {
+    await awardXp(userId, "session-undo", -sessionXp(before), before.title);
+    await db().update(milestone).set({ done: false }).where(and(eq(milestone.goalId, row.goalId), eq(milestone.week, row.week)));
+  }
+  queueCalendarSync(userId);
+  return row;
+}
+
 export async function deleteSession(userId: string, id: string) {
   await db().delete(practice).where(and(eq(practice.id, id), eq(practice.userId, userId)));
   await calendarNeedsFullRead(userId);
@@ -293,7 +347,8 @@ export async function deleteSession(userId: string, id: string) {
 
 export async function addSession(
   userId: string,
-  input: { goalId: string; date: string; start: string; minutes: number; title: string; detail?: string },
+  input: { goalId: string; date: string; start: string; minutes: number; title: string; detail?: string; steps?: { title: string; minutes: number; tip?: string }[] },
+  via: "quick" | "coach" | "ten" | "manual" = "manual",
 ) {
   const [g] = await db().select().from(goal).where(and(eq(goal.id, input.goalId), eq(goal.userId, userId)));
   if (!g) return null;
@@ -310,17 +365,18 @@ export async function addSession(
       minutes: input.minutes,
       title: input.title,
       detail: input.detail ?? "",
-      steps: [{ title: input.title, minutes: input.minutes }],
+      steps: input.steps?.length ? input.steps : [{ title: input.title, minutes: input.minutes }],
     })
     .returning();
   queueCalendarSync(userId);
+  track("session_planned", { count: 1, via });
   return row ?? null;
 }
 
 /* ------------------------------------------------------------------ Habits */
 
-export async function habitsWithLogs(userId: string, days = 84) {
-  const from = addDays(isoDate(), -days);
+export async function habitsWithLogs(userId: string, days = 84, today = isoDate()) {
+  const from = addDays(today, -days);
   const [hs, logs] = await Promise.all([
     db()
       .select()
@@ -338,7 +394,8 @@ export async function habitsWithLogs(userId: string, days = 84) {
 
 export type HabitWithDays = Awaited<ReturnType<typeof habitsWithLogs>>[number];
 
-export async function toggleHabit(userId: string, habitId: string, date = isoDate()) {
+export async function toggleHabit(userId: string, habitId: string, day?: string) {
+  const date = day ?? (await userClock(userId)).date;
   const [h] = await db().select().from(habit).where(and(eq(habit.id, habitId), eq(habit.userId, userId)));
   if (!h) return null;
   const deleted = await db()
@@ -364,7 +421,7 @@ export async function createHabit(
       id: newId("hb"),
       userId,
       title: input.title.slice(0, 80),
-      emoji: input.emoji || "✅",
+      emoji: habitIcon(input.emoji, input.title),
       perWeek: Math.min(7, Math.max(1, input.perWeek ?? 7)),
       goalId: input.goalId ?? null,
       color: input.color ?? "#EE6A35",
@@ -408,7 +465,10 @@ export type CoachNote = {
 export type AskIdea = { text: string; hobby?: string };
 
 export async function dashboard(userId: string) {
-  const today = isoDate();
+  // "Today" is the person's own day, and anything they missed has already found a new slot.
+  const clock = await userClock(userId);
+  const today = clock.date;
+  await rescheduleMissed(userId).catch((err: unknown) => console.warn("[reschedule]", err instanceof Error ? err.message : err));
   const weekFrom = weekStart(today);
   // One round of parallel queries: the database is a network hop away.
   const [[p], goals, counts, upcoming, thisWeek, habits, days, missedRows, doneDates, calendar] = await Promise.all([
@@ -425,8 +485,8 @@ export async function dashboard(userId: string) {
       .groupBy(practice.goalId),
     sessionsBetween(userId, addDays(today, -1), addDays(today, 14)),
     sessionsBetween(userId, weekFrom, addDays(weekFrom, 6)),
-    habitsWithLogs(userId, 42),
-    activeDays(userId),
+    habitsWithLogs(userId, 42, today),
+    activeDays(userId, 120, today),
     db()
       .select({ goalId: practice.goalId, n: sql<number>`count(*)::int` })
       .from(practice)
@@ -456,7 +516,10 @@ export async function dashboard(userId: string) {
       next: upcoming.find((r) => r.s.goalId === g.id && r.s.status === "planned" && r.s.date >= today)?.s ?? null,
     };
   });
-  const streak = streakFrom(days);
+  const streak = streakFrom(days, today);
+  // Sessions that moved themselves to a new slot in the last day and a half: Today says where they went.
+  const moved = upcoming.filter((r) => r.s.status === "planned" && r.s.movedFrom && r.s.movedAt && Date.now() - r.s.movedAt.getTime() < 36 * 3600_000);
+  const upNext = upcoming.filter((r) => r.s.status === "planned" && (r.s.date > today || (r.s.date === today && timeToMinutes(r.s.start) >= clock.minutes - r.s.minutes)));
 
   // The coach's notes: what matters most right now, most urgent first.
   const notes: CoachNote[] = [];
@@ -470,7 +533,7 @@ export async function dashboard(userId: string) {
   }
   const worst = [...goalProgress].sort((a, b) => b.missed - a.missed)[0];
   if (worst && worst.missed > 0) {
-    notes.push({ id: `missed-${worst.goal.id}`, kind: "missed", text: "{n} missed {hobby} sessions in the last two weeks", vars: { n: worst.missed, hobby: worst.goal.hobby }, hobbyVar: "hobby", action: { label: "Catch up", ask: "Fit my missed {hobby} sessions into the next few days" } });
+    notes.push({ id: `missed-${worst.goal.id}`, kind: "missed", text: worst.missed === 1 ? "1 missed {hobby} session in the last two weeks" : "{n} missed {hobby} sessions in the last two weeks", vars: { n: worst.missed, hobby: worst.goal.hobby }, hobbyVar: "hobby", action: { label: "Catch up", ask: "Fit my missed {hobby} sessions into the next few days" } });
   }
   for (const gp of goalProgress) {
     if (!gp.total || gp.timeFrac < 0.1) continue;
@@ -497,6 +560,10 @@ export async function dashboard(userId: string) {
   ].filter((x): x is AskIdea => x !== null).slice(0, 3);
 
   return {
+    date: today,
+    nowMinutes: clock.minutes,
+    moved,
+    upNext: upNext.slice(0, 5),
     profile: p!,
     level: levelFor(p?.xp ?? 0),
     streak,
@@ -517,7 +584,7 @@ export async function dashboard(userId: string) {
 }
 
 export async function stats(userId: string) {
-  const today = isoDate();
+  const today = (await userClock(userId)).date;
   const from = addDays(weekStart(today), -7 * 11);
   const [rows, daysSet, [p], recentXp] = await Promise.all([
     db()
@@ -525,7 +592,7 @@ export async function stats(userId: string) {
       .from(practice)
       .innerJoin(goal, eq(goal.id, practice.goalId))
       .where(and(eq(practice.userId, userId), gte(practice.date, addDays(today, -140)))),
-    activeDays(userId, 140),
+    activeDays(userId, 140, today),
     db().select({ xp: profile.xp }).from(profile).where(eq(profile.userId, userId)),
     db().select().from(xpEvent).where(eq(xpEvent.userId, userId)).orderBy(desc(xpEvent.at)).limit(12),
   ]);
@@ -551,7 +618,7 @@ export async function stats(userId: string) {
     sessionsDone: done.length,
     byHobby: [...byHobby.values()].sort((a, b) => b.minutes - a.minutes),
     days: [...daysSet],
-    streak: streakFrom(daysSet),
+    streak: streakFrom(daysSet, today),
     level: levelFor(p?.xp ?? 0),
     xp: p?.xp ?? 0,
     recentXp,

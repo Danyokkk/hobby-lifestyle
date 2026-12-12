@@ -1,7 +1,8 @@
 import "server-only";
 import { and, desc, eq, gt } from "drizzle-orm";
 import { db, googleLink, xpEvent } from "@hobby/db";
-import { daysBetween, isoDate } from "@/lib/utils";
+import { daysBetween } from "@/lib/utils";
+import { userClock } from "./clock";
 import { dashboard } from "./data";
 
 /** One line in the bell. The text is written on the client, in the app's language. */
@@ -15,7 +16,7 @@ export type Notice =
 
 /** What deserves your attention now, newest first: today's lesson, a streak at risk, habits, deadlines, rewards. */
 export async function notifications(userId: string): Promise<Notice[]> {
-  const today = isoDate();
+  const today = (await userClock(userId)).date;
   const morning = `${today}T00:00:00.000Z`;
   const weekAgo = new Date(Date.now() - 7 * 864e5);
   const [d, xp, [link]] = await Promise.all([

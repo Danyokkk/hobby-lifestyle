@@ -8,7 +8,7 @@ const TTL = 15_000;
 /** Admin-controlled setting with an environment fallback (cached for 15 s). */
 export async function getSetting<T>(key: string, fallback: T): Promise<T> {
   const hit = cache.get(key);
-  if (hit && Date.now() - hit.at < TTL) return (hit.value ?? fallback) as T;
+  if (hit && Date.now() - hit.at < TTL) return (hit.value === undefined || hit.value === "" ? fallback : hit.value) as T;
   try {
     const [row] = await db().select().from(appSetting).where(eq(appSetting.key, key)).limit(1);
     const value = row?.value as T | undefined;

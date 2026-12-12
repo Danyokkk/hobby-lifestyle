@@ -7,6 +7,7 @@ import { translate } from "@/lib/i18n";
 import { timeToMinutes } from "@/lib/utils";
 import { getSetting, setSetting } from "./settings";
 import { activeDays, streakFrom } from "./data";
+import { localNow } from "@/lib/time";
 
 type Vapid = { publicKey: string; privateKey: string };
 
@@ -59,15 +60,6 @@ export async function sendToUser(userId: string, msg: PushMessage): Promise<numb
   return sent;
 }
 
-/** Date and minutes past midnight in a time zone. */
-function localNow(tz: string): { date: string; minutes: number } {
-  const parts = Object.fromEntries(
-    new Intl.DateTimeFormat("en-CA", { timeZone: tz, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-      .formatToParts(new Date())
-      .map((p) => [p.type, p.value]),
-  );
-  return { date: `${parts.year}-${parts.month}-${parts.day}`, minutes: Number(parts.hour) * 60 + Number(parts.minute) };
-}
 
 /**
  * Every few minutes: "starts in 15 minutes" for each lesson, and one evening nudge when a streak is
@@ -95,7 +87,7 @@ export async function runReminders(): Promise<{ lessons: number; nudges: number 
       const inMin = timeToMinutes(s.start) - now.minutes;
       if (s.remindedAt || inMin < 0 || inMin > 15) continue;
       await sendToUser(userId, {
-        title: tr("{emoji} {title} at {time}", { emoji: s.emoji, title: s.title, time: s.start }),
+        title: tr("{title} at {time}", { title: s.title, time: s.start }),
         body: tr("{minutes} minutes of {hobby}. Tap to start the lesson.", { minutes: s.minutes, hobby: tr(s.hobby) }),
         url: `/lesson/${s.id}`,
         tag: `lesson-${s.id}`,

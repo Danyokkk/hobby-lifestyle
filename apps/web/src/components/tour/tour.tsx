@@ -13,7 +13,7 @@ type Step = { target?: string; route?: string; title: string; body: string };
 /** Live tutorials: each step spotlights a real part of the screen (data-tour="…"). */
 const TOURS: Record<string, Step[]> = {
   app: [
-    { route: "/today", title: "Welcome to Hobby Lifestyle 👋", body: "A 60-second tour of how your AI coach turns a hobby into a plan you actually follow. Use the arrows or press → ." },
+    { route: "/today", title: "Welcome to Hobby Lifestyle", body: "A 60-second tour of how your AI coach turns a hobby into a plan you actually follow. Use the arrows or press → ." },
     { route: "/today", target: "next-up", title: "Your next lesson", body: "Every session has a time, steps and tutorials. Press Start lesson for a live, timed lesson with a focus timer." },
     { route: "/today", target: "streak", title: "Streak and level", body: "Practise or tick a habit each day to keep the flame alive. Every finished session earns XP and levels you up." },
     { route: "/today", target: "habits", title: "Tiny daily habits", body: "Five minutes a day keeps a hobby alive between sessions. One tap, a little confetti, +10 XP." },
@@ -31,7 +31,7 @@ const TOURS: Record<string, Step[]> = {
     { route: "/today", target: "start-lesson", title: "Live lessons", body: "Start lesson opens a full-screen lesson: each step has a timer, a coaching tip and tutorials. Space pauses. Finish for XP and confetti." },
   ],
   habits: [
-    { route: "/habits", target: "habit-form", title: "Add a tiny habit", body: "Pick an emoji, name it, choose how often. The smaller the habit, the longer the streak." },
+    { route: "/habits", target: "habit-form", title: "Add a tiny habit", body: "Pick an icon, name it, choose how often. The smaller the habit, the longer the streak." },
     { route: "/habits", target: "habit-list", title: "Tick it off", body: "Tap a day to tick it. The heatmap shows your last 20 weeks; the flame counts your streak." },
   ],
   connections: [
@@ -43,7 +43,7 @@ const TOURS: Record<string, Step[]> = {
 /** The first visible element marked data-tour="name" (some exist once for phones and once for desktop). */
 function findTarget(name: string): HTMLElement | null {
   const all = [...document.querySelectorAll<HTMLElement>(`[data-tour="${name}"]`)];
-  return all.find((el) => el.getClientRects().length > 0) ?? all[0] ?? null;
+  return all.find((el) => el.getClientRects().length > 0) ?? null;
 }
 
 export function TourHost({ seen }: { seen: string[] }) {
@@ -80,6 +80,9 @@ export function TourHost({ seen }: { seen: string[] }) {
   // Go to the step's page, then find its element (it may render a moment later).
   React.useEffect(() => {
     if (!step) return;
+    // Drop the previous step's highlight right away so it cannot linger while the next target is found.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setRect(null);
     if (step.route && pathname !== step.route) {
       router.push(step.route);
       return;

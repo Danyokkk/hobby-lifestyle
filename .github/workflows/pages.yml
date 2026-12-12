@@ -1,8 +1,8 @@
 name: Website
 
 # Publishes the site/ folder to GitHub Pages. Pages can only serve static files, so
-# the app itself runs on Render (render.yaml) with the Supabase database, and this
-# address forwards to it.
+# the app itself runs on the VPS (apps/web/Dockerfile) with the Supabase database, and
+# this address forwards to it.
 #
 # Settings -> Secrets and variables -> Actions -> Variables:
 #   APP_URL   the address of the live app (e.g. https://hobby-lifestyle.onrender.com).
@@ -15,8 +15,8 @@ on:
     paths:
       - "site/**"
       - "docs/screenshots/**"
-      - "assets/*.png"
-      - "assets/favicon.ico"
+      - "apps/web/public/*.png"
+      - "apps/web/src/app/favicon.ico"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -43,7 +43,7 @@ jobs:
           BASE: /${{ github.event.repository.name }}
         run: |
           mkdir -p _pages/img
-          cp docs/screenshots/*.jpg assets/icon-192.png assets/icon-512.png assets/apple-touch-icon.png assets/favicon.ico _pages/img/
+          cp docs/screenshots/*.jpg apps/web/public/icon-192.png apps/web/public/icon-512.png apps/web/public/apple-touch-icon.png apps/web/src/app/favicon.ico _pages/img/
           if [ -n "$APP_URL" ]; then
             # The address opens the live app (keeping the path); the project page moves to about.html.
             url="${APP_URL%/}"

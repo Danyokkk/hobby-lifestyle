@@ -23,7 +23,7 @@ const PARTS = [
 
 function Section({ title, hint, children, guide }: { title: string; hint?: string; children: React.ReactNode; guide?: string }) {
   return (
-    <motion.section data-guide={guide} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-line py-8 first:border-t-0 first:pt-0 lg:grid-cols-[280px_minmax(0,1fr)]">
+    <motion.section data-guide={guide} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-[minmax(0,1fr)] gap-4 border-t border-line py-8 first:border-t-0 first:pt-0 xl:grid-cols-[280px_minmax(0,1fr)]">
       <div>
         <h2 className="text-[16px] font-semibold">{title}</h2>
         {hint && <p className="mt-1 text-[14px] text-muted">{hint}</p>}
@@ -50,8 +50,11 @@ export function SettingsView({
   const [free, setFree] = React.useState<Set<string>>(() => {
     const s = new Set<string>();
     for (const slot of profile.freeSlots) {
-      const p = PARTS.find((x) => x.start === slot.start);
-      if (p) s.add(`${slot.day}:${p.key}`);
+      // Map any saved slot to the nearest part of the day by its start time.
+      const [hh, mm] = slot.start.split(":").map(Number);
+      const mins = (hh ?? 0) * 60 + (mm ?? 0);
+      const part = mins < 11 * 60 ? "morning" : mins < 17 * 60 ? "midday" : "evening";
+      s.add(`${slot.day}:${part}`);
     }
     return s;
   });
@@ -84,7 +87,7 @@ export function SettingsView({
 
       <Section guide="settings-free-time" title={t("Free time")} hint={t("New plans and the assistant use these times. Your time zone: detected automatically.")}>
         <div className="overflow-x-auto">
-          <div className="grid min-w-[520px] grid-cols-[84px_repeat(7,1fr)] gap-1.5">
+          <div className="grid min-w-[440px] grid-cols-[72px_repeat(7,minmax(0,1fr))] gap-1.5">
             <div />
             {DAY_NAMES.map((d) => (
               <div key={d} className="text-center text-[12px] text-muted">

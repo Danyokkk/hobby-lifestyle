@@ -1,0 +1,25 @@
+# Decisions
+
+Choices made without asking, with the reason for each (the final pass was autonomous by request).
+
+| # | Decision | Why |
+| --- | --- | --- |
+| 1 | Groq (`openai/gpt-oss-120b`) is the coach's default model, OpenRouter's free Gemma next, Gemini only when `AI_ALLOW_GEMINI=1`, OpenAI when its key exists. | Groq's free tier has the best mix of tool calling, streaming, speed and daily allowance with no card. Gemini's free tier may train on prompts and is unavailable in the EEA/UK/CH, so it is opt-in. |
+| 2 | Without any AI key the coach answers through rules (quick actions) and says it is in a lighter mode. | The app must work for everyone even when every free tier is spent; no paid services. |
+| 3 | Every coach action that changes data is a proposal with Confirm, then Undo for 10 seconds. MCP/REST keep acting immediately. | People should never be surprised by a change; external AI clients already confirm on their side. |
+| 4 | "Move my next session" without a time picks the next free slot that is not its current one and not on a day with the same hobby. | "Move" means somewhere else; two sessions of one hobby on a day is worse than a later day. |
+| 5 | Plan-my-week proposals open the planner on the week of the first proposed session. | Ghost blocks are only useful where you can see them. |
+| 6 | The 10-minute chip in lessons shows "10′" on phones, the full label from 640px. | Visible on every screen without crowding the lesson header. |
+| 7 | One in-memory limiter (`server/ai/limits.ts`) for the coach and the public doors; the demo cap is 30/hour in production, 1000 in development. | One process serves the app; tests open many demo accounts. |
+| 8 | Claude in Chrome was not connected (two retries), so the built-in browser pane was used for the design references and TickTick. | The user signed in to the reference app in the pane and asked for verification there. |
+| 9 | The landing page is always dark; the app follows the person's theme. | The brief asks for dark-first; forcing dark inside the app would ignore people who chose light. |
+| 10 | "How it works" uses a sticky stage driven by scroll, not scroll-jacking; the segmented bar is buttons that scroll to each step. | Native scrolling stays intact (keyboard, trackpads, screen readers); reduced motion gets a plain list. |
+| 11 | TickTick was studied from public pages only; logged-in screens are listed as gaps. | No accounts or credentials, by rule. |
+| 12 | Kept the existing quick-add parser and fixed what it got wrong for us (no time = free time, never on top of another session, Undo) instead of a new parser. | It already had tests and highlighting; a second parser would be clutter. |
+| 13 | Skipped lists, tags, filters, Kanban, matrix, timeline, constant reminders and 40+ themes. | We are a hobby planner; each would add clutter for the people we serve. |
+| 14 | Shortcuts use Ctrl/⌘ only (K, J, /), no single-letter keys. | Single-key shortcuts fire while screen-reader and voice users type (WCAG 2.1.4). |
+| 15 | Home-screen "widgets" are app-icon shortcuts to `/lesson/next`. | A PWA has no native widgets; shortcuts give the same one-tap start. |
+| 16 | Light-theme accent darkened from #ee6a35 to #c84a12; dark theme keeps the bright orange with dark text on fills. | #ee6a35 fails 4.5:1 both as text on white and under white text; the brief requires 4.5:1. The logo and celebrations keep the bright orange (decorative). |
+| 17 | Lighthouse for signed-in pages was run through a Chrome profile signed in to a demo account. | Lighthouse ignores injected Cookie headers; a real session is the honest measurement. |
+| 18 | Kept motion's full bundle; landing and sign-in sit at 90 for mobile performance. | Switching every animation to the lazy bundle is a wide refactor; logged in REMAINING.md as the next performance step. |
+
