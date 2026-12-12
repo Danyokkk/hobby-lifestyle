@@ -5,7 +5,7 @@ import { Loader2, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useLang, useT } from "@/lib/i18n-client";
-import { isEcho, talkWords } from "@/lib/talk";
+import { isInterruption, stripEcho } from "@/lib/talk";
 
 type Recognition = {
   lang: string;
@@ -13,6 +13,8 @@ type Recognition = {
   continuous: boolean;
   start: () => void;
   stop: () => void;
+  /** Stops at once, without a last result. */
+  abort?: () => void;
   onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
   onend: (() => void) | null;
   onerror: ((e: { error: string }) => void) | null;
@@ -75,13 +77,8 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
 
   const stop = React.useCallback(() => run.current?.stop(), []);
 
-  /** Start listening. A barge-in hands over its open microphone, so not a word is lost to a new permission prompt. */
-  const start = React.useCallback(async (handed?: unknown) => {
-    const given = typeof MediaStream !== "undefined" && handed instanceof MediaStream ? handed : null;
-    if (run.current) {
-      given?.getTracks().forEach((tr) => tr.stop());
-      return;
-    }
+  const start = React.useCallback(async () => {
+    if (run.current) return;
     const support = voiceSupport();
     if (!support.any) {
       toast.error(t("Voice is not supported in this browser. Type instead."));
@@ -89,7 +86,6 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     }
     // Browser-only recognition: nothing is recorded or uploaded; the browser's words are the final text.
     if ((provider === "browser" && support.browser) || (!support.record && support.browser)) {
-      given?.getTracks().forEach((tr) => tr.stop());
       const rec = getRecognition()!;
       rec.lang = listenLang(lang);
       rec.interimResults = true;
@@ -124,7 +120,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     }
     let stream: MediaStream;
     try {
-      stream = given ?? (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }));
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch {
       toast.error(t("Allow the microphone to talk to Hobby Lifestyle."));
       return;
@@ -163,7 +159,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     ctx.createMediaStreamSource(stream).connect(an);
     const buf = new Uint8Array(an.fftSize);
     const began = Date.now();
-    let spoke = Boolean(given);
+    let spoke = false;
     let quietSince = Date.now();
     let raf = 0;
     const tick = () => {
@@ -235,101 +231,99 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
 
 /**
  * While the coach reads a reply aloud in a voice conversation: listens for the person talking over it, like on
- * a phone call. The microphone runs with echo cancellation; the coach's own voice sets the bar in the first
- * moments, and only a voice clearly above it, held for a moment, counts. Where the browser has live
- * recognition, words that are the reply's own (an echo from the speakers) never count, and real words that
- * are not in the reply confirm it at once. Calls onBargeIn once with the open microphone, then stops.
- * Returns a function that stops listening.
+ * a phone call. Only words count, never volume: the system voice plays outside the browser's echo
+ * cancellation, so loudness can't tell the person from the coach's own voice in the speakers. Words that are
+ * the reply's own are ignored; a cue ("wait", «стоп») or real words of their own stop the coach.
+ * The same recognition then keeps listening and hands over what they said, so nothing is lost to a second
+ * microphone starting up (browsers run one recognition at a time).
+ * Needs the browser's live recognition; without it there is no voice interrupt (tapping still works).
  */
-export function listenForBargeIn(opts: { spoken: string; lang: string; onBargeIn: (stream: MediaStream | null) => void }): () => void {
-  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) return () => {};
-  let stopped = false;
-  let fired = false;
-  let stream: MediaStream | null = null;
-  let ctx: AudioContext | null = null;
-  let timer = 0;
-  let rec: Recognition | null = null;
-  const cleanup = (keepStream: boolean) => {
-    stopped = true;
-    window.clearInterval(timer);
+export type BargeIn = {
+  /** Stop listening without handing anything over; resolves once the microphone is free again. */
+  stop: () => Promise<void>;
+  /** After they cut in: hand over what was heard so far, now. */
+  finish: () => void;
+};
+export function listenForBargeIn(opts: {
+  spoken: string;
+  lang: string;
+  /** They started talking: stop speaking. */
+  onBargeIn: () => void;
+  /** Their words so far. */
+  onHeard: (text: string) => void;
+  /** They finished (empty if nothing usable was heard). */
+  onDone: (text: string) => void;
+}): BargeIn | null {
+  if (typeof window === "undefined") return null;
+  const rec = getRecognition();
+  if (!rec) return null;
+  let state: "watching" | "catching" | "done" = "watching";
+  let from = 0;
+  let last = "";
+  let quiet = 0;
+  let longest = 0;
+  let markEnded: () => void = () => {};
+  const ended = new Promise<void>((resolve) => (markEnded = resolve));
+  const halt = () => {
+    window.clearTimeout(quiet);
+    window.clearTimeout(longest);
     try {
-      rec?.stop();
+      if (rec.abort) rec.abort();
+      else rec.stop();
     } catch {
       /* already stopped */
     }
-    rec = null;
-    void ctx?.close().catch(() => {});
-    if (!keepStream) stream?.getTracks().forEach((tr) => tr.stop());
+    return Promise.race([ended, new Promise<void>((resolve) => window.setTimeout(resolve, 500))]);
   };
-  const fire = () => {
-    if (fired || stopped) return;
-    fired = true;
-    const s = stream;
-    cleanup(true);
-    opts.onBargeIn(s);
+  const deliver = () => {
+    if (state !== "catching") return;
+    state = "done";
+    const text = last.trim();
+    void halt().then(() => opts.onDone(text));
   };
-
-  void (async () => {
-    try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
-    } catch {
-      return; // no microphone: tapping the circle still interrupts
+  rec.lang = listenLang(opts.lang);
+  rec.interimResults = true;
+  rec.continuous = true;
+  rec.onresult = (e) => {
+    if (state === "done") return;
+    if (state === "watching") {
+      let heard = "";
+      for (let i = e.resultIndex; i < e.results.length; i++) heard += e.results[i]![0].transcript;
+      if (!isInterruption(heard, opts.spoken)) return;
+      state = "catching";
+      from = e.resultIndex;
+      opts.onBargeIn();
+      longest = window.setTimeout(deliver, 15_000);
     }
-    if (stopped) return stream.getTracks().forEach((tr) => tr.stop());
-    ctx = new AudioContext();
-    const an = ctx.createAnalyser();
-    an.fftSize = 512;
-    ctx.createMediaStreamSource(stream).connect(an);
-    const buf = new Uint8Array(an.fftSize);
-    const began = Date.now();
-    const calibration: number[] = [];
-    let bar = 0.05;
-    let echoy = false; // the speakers are loud enough to be heard as words: only real words count then
-    const recent: boolean[] = [];
-    timer = window.setInterval(() => {
-      an.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (const v of buf) sum += ((v - 128) / 128) ** 2;
-      const rms = Math.sqrt(sum / buf.length);
-      if (Date.now() - began < 700) {
-        calibration.push(rms);
-        return;
-      }
-      if (calibration.length) {
-        const sorted = [...calibration].sort((a, b) => a - b);
-        const p85 = sorted[Math.floor(sorted.length * 0.85)] ?? 0;
-        bar = Math.min(0.3, Math.max(0.05, p85 * 2.5));
-        calibration.length = 0;
-      }
-      recent.push(rms > bar);
-      if (recent.length > 8) recent.shift();
-      // About 300 ms of voice in the last 400 ms.
-      if (!echoy && recent.filter(Boolean).length >= 6) fire();
-    }, 50);
-
-    rec = getRecognition();
-    if (rec) {
-      rec.lang = listenLang(opts.lang);
-      rec.interimResults = true;
-      rec.continuous = true;
-      rec.onresult = (e) => {
-        let heard = "";
-        for (let i = e.resultIndex; i < e.results.length; i++) heard += e.results[i]![0].transcript;
-        if (!heard.trim()) return;
-        if (isEcho(heard, opts.spoken)) echoy = true;
-        else if (talkWords(heard).length >= 2) fire();
-      };
-      rec.onerror = () => {};
-      rec.onend = null;
-      try {
-        rec.start();
-      } catch {
-        rec = null;
-      }
+    let text = "";
+    let final = true;
+    for (let i = from; i < e.results.length; i++) {
+      text += e.results[i]![0].transcript;
+      final = e.results[i]!.isFinal;
     }
-  })();
-
-  return () => cleanup(false);
+    last = stripEcho(text, opts.spoken);
+    opts.onHeard(last);
+    // A finished phrase and a short pause end it; words still changing get a little longer.
+    window.clearTimeout(quiet);
+    quiet = window.setTimeout(deliver, final ? 900 : 2200);
+  };
+  rec.onerror = () => {};
+  rec.onend = () => {
+    markEnded();
+    if (state === "catching") deliver();
+  };
+  try {
+    rec.start();
+  } catch {
+    return null;
+  }
+  return {
+    stop: () => {
+      state = "done";
+      return halt();
+    },
+    finish: deliver,
+  };
 }
 
 /** A mic button with a live waveform ring. Calls onText with the final words. */

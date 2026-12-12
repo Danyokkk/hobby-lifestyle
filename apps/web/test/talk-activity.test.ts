@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isEcho, isGoodbye, talkWords } from "@/lib/talk";
+import { isEcho, isGoodbye, isInterruption, stripEcho, talkWords } from "@/lib/talk";
 import { deviceOf, methodOf, shortIp } from "@/lib/device";
 import { noticeText } from "@/lib/notices";
 import { wants } from "@/server/notify";
@@ -18,6 +18,27 @@ describe("voice conversation", () => {
     expect(isEcho("", reply)).toBe(true);
     expect(isEcho("подожди, перенеси на пятницу", reply)).toBe(false);
     expect(talkWords("Πόσο συχνά;")).toEqual(["ποσο", "συχνα"]);
+  });
+
+  it("is interrupted by the person's words, never by its own voice coming back from the speakers", () => {
+    const say = "Start with today's 30-minute guitar lesson: chord changes. Go slowly and make each change ring cleanly.";
+    // Its own words, also misheard or in other forms, do not interrupt.
+    for (const echo of ["start with today's 30 minute guitar lesson", "cord changes go slowly", "thirty minute guitar", "make each change ring", "changes", "um", ""])
+      expect(isInterruption(echo, say), echo).toBe(false);
+    // The person does: a cue word, or words of their own.
+    for (const cut of ["wait", "stop", "wait, move it to Friday", "can you move it to Friday instead", "подожди", "стоп", "перенеси на пятницу", "Περίμενε", "άλλαξε το για την Παρασκευή"])
+      expect(isInterruption(cut, say), cut).toBe(true);
+    // A cue the coach is saying itself is its own echo.
+    expect(isInterruption("wait", "Wait a minute between sets.")).toBe(false);
+    // Russian word forms count as the coach's own words.
+    expect(isInterruption("занятия по гитаре", "Сегодня у вас занятие по гитаре.")).toBe(false);
+  });
+
+  it("keeps what they said after cutting in, without the coach's last words before it", () => {
+    const say = "Go slowly and make each change ring cleanly.";
+    expect(stripEcho("ring cleanly wait move it to Friday", say)).toBe("wait move it to Friday");
+    expect(stripEcho("wait move it to Friday", say)).toBe("wait move it to Friday");
+    expect(stripEcho("change ring", say)).toBe("ring");
   });
 
   it("notices a goodbye in English, Russian and Greek, and only a short one", () => {

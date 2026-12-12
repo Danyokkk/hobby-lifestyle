@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, AudioLines, Check, Clock, Keyboard, Mic, Plus, Settings2, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, Zap, Loader2 } from "lucide-react";
 import { updateProfileAction } from "@/app/actions";
-import { listenForBargeIn, useDictation, voiceSupport, type SttProvider } from "@/components/voice/voice-button";
+import { listenForBargeIn, useDictation, voiceSupport, type BargeIn, type SttProvider } from "@/components/voice/voice-button";
 import { isGoodbye } from "@/lib/talk";
 import { useLang } from "@/lib/i18n-client";
 import { detectLang, speechLang } from "@/lib/i18n";
@@ -88,11 +88,20 @@ function speak(text: string, lang?: string, onEnd?: () => void, onProgress?: (sa
 
 type VoicePrefs = { replies: boolean; handsFree: boolean; hold: boolean; interrupt: boolean; lang: "auto" | "en" | "ru" | "el"; input: SttProvider };
 const DEFAULT_VOICE: VoicePrefs = { replies: true, handsFree: false, hold: false, interrupt: true, lang: "auto", input: "auto" };
+/**
+ * iPhone and iPad: listening while speaking switches the phone's audio to call mode (quieter, sometimes the
+ * earpiece), so talking over the coach starts off there and can be switched on in Voice settings.
+ */
+function appleTouch(): boolean {
+  if (typeof navigator === "undefined") return false;
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+}
 function loadVoice(): VoicePrefs {
+  const base = { ...DEFAULT_VOICE, interrupt: !appleTouch() };
   try {
-    return { ...DEFAULT_VOICE, ...(JSON.parse(localStorage.getItem("hl.voice") ?? "{}") as Partial<VoicePrefs>) };
+    return { ...base, ...(JSON.parse(localStorage.getItem("hl.voice") ?? "{}") as Partial<VoicePrefs>) };
   } catch {
-    return DEFAULT_VOICE;
+    return base;
   }
 }
 type Notice = { kind: "busy" | "limit" | "offline"; until: number };
@@ -188,39 +197,66 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   // Talking over the coach stops it and it listens, like on a call. The next message says they cut in
   // (and what they had heard), so the coach answers the new question without repeating itself.
   const interrupted = React.useRef<{ heard: string } | null>(null);
-  const stopBargeIn = React.useRef<(() => void) | null>(null);
-  const cutIn = React.useRef<((stream: MediaStream | null) => void) | null>(null);
+  const bargeIn = React.useRef<BargeIn | null>(null);
+  const cutIn = React.useRef<(() => void) | null>(null);
+  // Listening to what they say after cutting in (the barge-in recognition keeps going, nothing is lost).
+  const [catching, setCatching] = React.useState(false);
   const say = (words: string, lang: string, onEnd: () => void) => {
     setSpeaking(true);
     let heard = "";
     let finished = false;
-    const finish = (cut: boolean, stream: MediaStream | null) => {
-      if (finished) {
-        stream?.getTracks().forEach((tr) => tr.stop());
-        return;
-      }
+    // The reply ended by itself, or they tapped the circle.
+    const ended = async (cut: boolean) => {
+      if (finished) return;
       finished = true;
       cutIn.current = null;
-      stopBargeIn.current?.();
-      stopBargeIn.current = null;
+      const listening = bargeIn.current;
+      bargeIn.current = null;
+      if (cut) {
+        interrupted.current = { heard };
+        speechSynthesis.cancel();
+      }
       setSpeaking(false);
+      // One recognition at a time: the next listen starts only once this one has let go of the microphone.
+      await listening?.stop();
       if (!cut) return onEnd();
-      interrupted.current = { heard };
-      speechSynthesis.cancel();
-      // Straight to listening: they are already talking.
-      if (talkRef.current && openRef.current) void dictation.start(stream ?? undefined);
-      else stream?.getTracks().forEach((tr) => tr.stop());
+      if (talkRef.current && openRef.current) void dictation.start();
     };
-    cutIn.current = (stream) => finish(true, stream);
+    cutIn.current = () => void ended(true);
     speak(
       words,
       lang,
-      () => finish(false, null),
+      () => void ended(false),
       (soFar) => {
         heard = soFar;
       },
     );
-    if (talkRef.current && loadVoice().interrupt) stopBargeIn.current = listenForBargeIn({ spoken: words, lang, onBargeIn: (stream) => finish(true, stream) });
+    if (!talkRef.current || !loadVoice().interrupt) return;
+    bargeIn.current = listenForBargeIn({
+      spoken: words,
+      lang,
+      onBargeIn: () => {
+        if (finished) return;
+        finished = true;
+        cutIn.current = null;
+        interrupted.current = { heard };
+        speechSynthesis.cancel();
+        setSpeaking(false);
+        setCatching(true);
+        setText("");
+      },
+      onHeard: (said) => setText(said),
+      onDone: (said) => {
+        bargeIn.current = null;
+        setCatching(false);
+        if (!talkRef.current || !openRef.current) return;
+        if (said) {
+          setText(said);
+          viaVoice.current = true;
+          void sendRef.current(said, true);
+        } else void dictation.start();
+      },
+    });
   };
   const startTalk = () => {
     // iOS lets a page speak only after a tap: a silent utterance inside this tap unlocks the voice for the replies.
@@ -240,9 +276,10 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
     if (!talkRef.current) return;
     talkRef.current = false;
     setTalk(false);
-    stopBargeIn.current?.();
-    stopBargeIn.current = null;
+    void bargeIn.current?.stop();
+    bargeIn.current = null;
     cutIn.current = null;
+    setCatching(false);
     dictation.stop();
     if (typeof window !== "undefined" && "speechSynthesis" in window) speechSynthesis.cancel();
     setSpeaking(false);
@@ -253,11 +290,12 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   };
   /** The big circle: interrupt the reply, stop listening (and send), or start listening. */
   const tapTalk = () => {
-    if (speaking) return cutIn.current ? cutIn.current(null) : speechSynthesis.cancel(); // then it listens
+    if (catching) return bargeIn.current?.finish(); // they cut in and are done: send what was heard
+    if (speaking) return cutIn.current ? cutIn.current() : speechSynthesis.cancel(); // then it listens
     if (dictation.listening) return dictation.stop();
     if (!busy && !dictation.busy) void dictation.start();
   };
-  const talkPhase: "listening" | "thinking" | "speaking" | "idle" = speaking ? "speaking" : dictation.listening ? "listening" : busy || dictation.busy ? "thinking" : "idle";
+  const talkPhase: "listening" | "thinking" | "speaking" | "idle" = speaking ? "speaking" : dictation.listening || catching ? "listening" : busy || dictation.busy ? "thinking" : "idle";
   const startTalkRef = React.useRef(startTalk);
   const closeRef = React.useRef(closePanel);
   React.useEffect(() => {
