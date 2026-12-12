@@ -31,7 +31,27 @@ export type StreamEvent =
   | { type: "call"; call: FunctionCall }
   | { type: "done"; id: string; usage?: { input_tokens?: number; output_tokens?: number } };
 
-export class AIError extends Error {}
+export class AIError extends Error {
+  /** The provider's error code (invalid_api_key, model_not_found, http_401…), when it sent one. */
+  code = "";
+}
+
+/** A provider error as a short, safe line for logs and the coach's notice: no key fragments. */
+export function aiReason(err: unknown): string {
+  const code = err instanceof AIError ? err.code : "";
+  const msg = String((err as Error)?.message ?? err).replace(/\b(sk|gsk|AIza)[-_\w*.]{4,}/g, "[key]").slice(0, 140);
+  return code ? `${code}: ${msg}` : msg;
+}
+
+/** Responses API stream errors come in a few shapes (top-level, nested error, failed response). */
+function streamFailure(event: Record<string, unknown>): AIError {
+  const r = event.response as { error?: { message?: string; code?: string; type?: string } | null; status?: string } | undefined;
+  const nested = event.error as { message?: string; code?: string; type?: string } | undefined;
+  const e = nested ?? r?.error ?? undefined;
+  const err = new AIError(e?.message || String((event as { message?: string }).message || "") || `The AI could not answer (${String(event.type)}).`);
+  err.code = String(e?.code || e?.type || (event as { code?: string }).code || "");
+  return err;
+}
 
 export async function aiSettings() {
   const e = env();
@@ -81,12 +101,17 @@ export async function* streamResponse(opts: {
   if (!res.ok || !res.body) {
     const text = await res.text().catch(() => "");
     let message = `The AI service answered ${res.status}.`;
+    let code = `http_${res.status}`;
     try {
-      message = (JSON.parse(text) as { error?: { message?: string } }).error?.message ?? message;
+      const j = (JSON.parse(text) as { error?: { message?: string; code?: string; type?: string } }).error;
+      message = j?.message ?? message;
+      code = j?.code || j?.type || code;
     } catch {
       /* not JSON */
     }
-    throw new AIError(res.status === 429 ? "The AI service is busy right now; try again in a moment." : message);
+    const err = new AIError(res.status === 429 ? "The AI service is busy right now; try again in a moment." : message);
+    err.code = code;
+    throw err;
   }
 
   const reader = res.body.getReader();
@@ -131,8 +156,7 @@ export async function* streamResponse(opts: {
         const r = event.response as { id: string; usage?: { input_tokens?: number; output_tokens?: number } };
         yield { type: "done", id: r.id, usage: r.usage };
       } else if (type === "response.failed" || type === "error") {
-        const err = (event.response as { error?: { message?: string } } | undefined)?.error?.message;
-        throw new AIError(err || String((event as { message?: string }).message || "The AI could not answer."));
+        throw streamFailure(event);
       }
     }
   }

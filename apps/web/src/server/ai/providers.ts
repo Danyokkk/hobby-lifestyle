@@ -1,6 +1,6 @@
 import "server-only";
 import { env } from "@hobby/config/env";
-import { aiSettings, streamResponse, AIError, type InputItem, type StreamEvent, type ToolDef } from "./openai";
+import { aiReason, aiSettings, streamResponse, AIError, type InputItem, type StreamEvent, type ToolDef } from "./openai";
 import { ProviderError, streamChat, type ChatProvider } from "./chat-completions";
 import { coolDown, coolingFor, peek, take } from "./limits";
 
@@ -68,6 +68,8 @@ export class CoachBusy extends AIError {
   constructor(
     readonly retryAfter: number,
     readonly configured: boolean,
+    /** Why the last provider failed (safe text), for the server log and the notice. */
+    readonly reason = "",
   ) {
     super(configured ? "The free AI is busy right now." : "The AI coach is not set up on this server.");
   }
@@ -90,6 +92,7 @@ export async function* streamCoach(opts: {
 }): AsyncGenerator<CoachStreamEvent> {
   const providers = await coachProviders();
   let wait = 0;
+  let reason = "";
   for (const p of providers) {
     const resting = coolingFor(p.id);
     if (resting) {
@@ -114,13 +117,16 @@ export async function* streamCoach(opts: {
       }
       return;
     } catch (err) {
-      if (opts.signal?.aborted) throw err;
+      if (opts.signal?.aborted || said) throw err;
+      // Before any words, every failure moves on: the next provider, then the offline coach. A provider that
+      // refuses outright (a bad key or model) rests longer than a busy one, so it is not asked every message.
       const retry = err instanceof ProviderError ? err.retryable : /busy|timed? ?out|5\d\d/i.test(String((err as Error)?.message));
-      const after = err instanceof ProviderError ? err.retryAfter : 30;
-      if (!retry || said) throw err;
+      const after = err instanceof ProviderError && retry ? err.retryAfter : retry ? 30 : 120;
+      reason = `${p.id}: ${aiReason(err)}`;
+      console.error(`[coach] ${reason}`);
       coolDown(p.id, after);
       wait = wait ? Math.min(wait, after) : after;
     }
   }
-  throw new CoachBusy(wait || 30, providers.length > 0);
+  throw new CoachBusy(wait || 30, providers.length > 0, reason);
 }

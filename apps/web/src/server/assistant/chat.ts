@@ -86,7 +86,7 @@ export type ChatEvent =
   | { type: "tool"; name: string; label: string }
   | { type: "effect"; effect: ClientEffect }
   /** The model could not answer (busy, over a limit, not set up): quick actions answered instead. */
-  | { type: "notice"; kind: "busy" | "limit" | "offline"; retryAfter: number }
+  | { type: "notice"; kind: "busy" | "limit" | "offline"; retryAfter: number; reason?: string }
   | { type: "done"; messageId: string; latencyMs: number }
   | { type: "error"; message: string };
 
@@ -137,7 +137,7 @@ export async function* chat(opts: {
     learnable: opts.learnable,
   });
 
-  const ctx = { lang, screen, lessonId: opts.lesson?.sessionId };
+  const ctx = { lang, screen, lessonId: opts.lesson?.sessionId, lessonStep: opts.lesson?.step };
   let answer = "";
   let model = "rules";
   const toolLog: ToolCallLog[] = [];
@@ -146,7 +146,7 @@ export async function* chat(opts: {
   const minuteKey = `coach:${opts.userId}:m`;
   const dayKey = `coach:${opts.userId}:d`;
   const withinLimits = peek(minuteKey, e.COACH_PER_MINUTE, 60_000) && peek(dayKey, e.COACH_PER_DAY, 86_400_000);
-  let fallback: { kind: "busy" | "limit" | "offline"; retryAfter: number } | null = null;
+  let fallback: { kind: "busy" | "limit" | "offline"; retryAfter: number; reason?: string } | null = null;
 
   if (!withinLimits) {
     const m = take(minuteKey, e.COACH_PER_MINUTE, 60_000);
@@ -204,7 +204,7 @@ export async function* chat(opts: {
         }
       }
     } catch (err) {
-      if (err instanceof CoachBusy && !answer) fallback = { kind: err.configured ? "busy" : "offline", retryAfter: err.retryAfter };
+      if (err instanceof CoachBusy && !answer) fallback = { kind: err.configured ? "busy" : "offline", retryAfter: err.retryAfter, reason: err.reason || undefined };
       else {
         const msg = err instanceof AIError ? err.message : "The coach could not answer right now.";
         yield { type: "error", message: msg };
