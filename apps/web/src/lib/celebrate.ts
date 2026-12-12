@@ -4,28 +4,37 @@ import { toast } from "sonner";
 
 const COLORS = ["#EE6A35", "#FFB38F", "#111111", "#ffffff", "#D9541E"];
 
-/** Confetti burst from a point (or the middle of the screen). */
+// Confetti is a reward, so it stays rare and small: one short burst, never two within a few seconds.
+let lastAt = 0;
+function allowed() {
+  if (typeof window === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return false;
+  const now = Date.now();
+  if (now - lastAt < 4000) return false;
+  lastAt = now;
+  return true;
+}
+
+/** A small confetti burst from a point (or the middle of the screen). */
 export function burst(origin?: { x: number; y: number }, power = 1) {
-  if (typeof window === "undefined" || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  if (!allowed()) return;
   confetti({
-    particleCount: Math.round(70 * power),
-    spread: 70,
-    startVelocity: 38,
-    ticks: 200,
+    particleCount: Math.round(36 * power),
+    spread: 60,
+    startVelocity: 30,
+    ticks: 140,
     origin: origin ?? { x: 0.5, y: 0.6 },
     colors: COLORS,
-    scalar: 0.9,
+    scalar: 0.85,
     disableForReducedMotion: true,
   });
 }
 
+/** For the big moments (a plan built, a lesson finished): one burst from each side, about 80 pieces in all. */
 export function bigCelebration() {
-  const end = Date.now() + 900;
-  (function frame() {
-    confetti({ particleCount: 5, angle: 60, spread: 60, origin: { x: 0, y: 0.7 }, colors: COLORS });
-    confetti({ particleCount: 5, angle: 120, spread: 60, origin: { x: 1, y: 0.7 }, colors: COLORS });
-    if (Date.now() < end) requestAnimationFrame(frame);
-  })();
+  if (!allowed()) return;
+  const common = { particleCount: 40, spread: 55, startVelocity: 42, ticks: 160, colors: COLORS, scalar: 0.9, disableForReducedMotion: true };
+  confetti({ ...common, angle: 60, origin: { x: 0, y: 0.75 } });
+  confetti({ ...common, angle: 120, origin: { x: 1, y: 0.75 } });
 }
 
 /** The reward for finishing something, with an Undo when the action can be taken back. */

@@ -113,9 +113,6 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
       <div className="dotgrid pointer-events-none absolute inset-0 [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]" />
       <motion.div className="pointer-events-none absolute left-1/2 top-24 size-[720px] -translate-x-1/2 rounded-full bg-accent/20 blur-[120px]" animate={{ scale: [1, 1.1, 1], opacity: [0.6, 0.9, 0.6] }} transition={{ duration: 8, repeat: Infinity }} />
       <div className="relative mx-auto max-w-[1240px]">
-        <motion.div initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease }} className="flex justify-center">
-          <ChromeCredit />
-        </motion.div>
         {/* Visible from the first paint (it is the largest element): a small rise only, no fade or blur. */}
         <motion.h1 className="display mx-auto mt-7 max-w-[980px] text-center" initial={{ y: 10 }} animate={{ y: 0 }} transition={{ duration: 0.6, ease }}>
           Learn{" "}
@@ -130,10 +127,11 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
           <br />
           in the free time you really have.
         </motion.h1>
-        <motion.p className="mx-auto mt-6 max-w-[620px] text-center text-[18px] leading-relaxed text-muted" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.3, duration: 0.6 }}>
+        <motion.p className="mx-auto mt-6 max-w-[620px] text-center text-[18px] leading-relaxed text-muted" initial={{ y: 8 }} animate={{ y: 0 }} transition={{ delay: 0.15, duration: 0.6, ease }}>
           Tell it when you are free. Hobby Lifestyle builds a weekly plan around that time, coaches you through each session, and keeps you going, even on busy weeks.
         </motion.p>
-        <motion.div className="mt-9 flex flex-wrap justify-center gap-3" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.45, duration: 0.5 }}>
+        {/* Visible from the first paint (a slow phone may run scripts late): a small rise only. */}
+        <motion.div className="mt-9 flex flex-wrap justify-center gap-3" initial={{ y: 8 }} animate={{ y: 0 }} transition={{ delay: 0.25, duration: 0.5, ease }}>
           <Button asChild size="xl" variant="accent">
             <Link href={signedIn ? "/today" : "/login?mode=signup"}>
               {signedIn ? "Open the app" : "Start free"} <ArrowRight />

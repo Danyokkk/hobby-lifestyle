@@ -525,7 +525,8 @@ export function NewGoalWizard({
       </div>
 
       {step < PLAN && (
-        <div className="mt-8 flex items-center justify-between gap-2 border-t border-line pt-6">
+        // On a phone the row floats just above the tab bar and its coach button, so Continue is always in reach.
+        <div className="sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-30 mt-8 flex items-center justify-between gap-2 rounded-[22px] border border-line bg-surface/95 p-2 shadow-[var(--shadow-float)] backdrop-blur-xl lg:static lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-transparent lg:p-0 lg:pt-6 lg:shadow-none lg:backdrop-blur-none">
           <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
             <ArrowLeft /> {t("Back")}</Button>
           <div className="flex items-center gap-2">

@@ -48,3 +48,33 @@ test("plan-ready card keeps its text wide on a phone, button below", async ({ pa
   expect(b.y, "button sits below the text").toBeGreaterThan(t.y + t.height - 1);
   expect(b.width, "button is full width").toBeGreaterThan(300);
 });
+
+test("new goal on a phone: Back, Skip and Continue float above the tab bar and the coach button", async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await startDemo(page);
+  await page.goto("/new");
+  const next = page.locator('[data-ai-id="wizard-next"]');
+  await expect(next).toBeVisible();
+  const nav = page.getByRole("navigation").filter({ has: page.getByRole("link", { name: "Calendar" }) }).last();
+  const n = (await next.boundingBox())!;
+  const bar = (await nav.boundingBox())!;
+  // Reachable without scrolling, and clear of the bar and the coach button that rises above it (about 12 px).
+  expect(n.y + n.height).toBeLessThanOrEqual(bar.y - 12);
+  expect(n.y).toBeGreaterThan(0);
+});
+
+test("coach on a phone: when it opens a page, its reply stays readable, with Open chat", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await startDemo(page);
+  await page.locator('[data-ai-id="ask-coach"]').click();
+  const panel = page.getByRole("dialog", { name: /Coach/ });
+  await panel.getByRole("textbox", { name: "Message to your coach" }).fill("Open my habits");
+  await panel.getByRole("button", { name: "Send" }).click();
+  await page.waitForURL("**/habits");
+  await expect(panel).toBeHidden();
+  const note = page.locator("[data-sonner-toast]", { hasText: "Your coach" });
+  await expect(note).toContainText("Opening it now.");
+  await note.getByRole("button", { name: "Open chat" }).click();
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText("Opening it now.");
+});

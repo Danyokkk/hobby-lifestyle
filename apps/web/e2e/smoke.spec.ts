@@ -4,6 +4,8 @@ test("landing page shows the product and the daan1k credit", async ({ page }) =>
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1 })).toContainText("in the free time you really have");
   await expect(page.getByRole("link", { name: /daan1k/i }).first()).toBeVisible();
+  // The credit lives in the footer, not above the headline.
+  await expect(page.locator("section").first().getByText("Developed by")).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Try the live demo/ })).toBeVisible();
 });
 

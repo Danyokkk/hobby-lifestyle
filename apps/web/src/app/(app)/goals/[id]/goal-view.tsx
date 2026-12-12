@@ -54,7 +54,7 @@ export function GoalView({ detail, fresh, google, calendarJustConnected }: { det
   // Right after the plan is built (or back from connecting Google): offer to put it in a calendar.
   const [calendarOpen, setCalendarOpen] = React.useState(fresh || calendarJustConnected);
   React.useEffect(() => {
-    if (fresh) bigCelebration();
+    // No confetti here: the plan-ready screen just celebrated it.
     if (fresh || calendarJustConnected) router.replace(`/goals/${goal.id}`, { scroll: false });
   }, [fresh, calendarJustConnected, goal.id, router]);
 
