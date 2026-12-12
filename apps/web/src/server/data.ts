@@ -24,6 +24,7 @@ import { goalIcon, habitIcon } from "@/lib/icons";
 import { userClock } from "./clock";
 import { track } from "./analytics";
 import { rescheduleMissed } from "./reschedule";
+import { RU } from "@/lib/i18n";
 
 export type Goal = typeof goal.$inferSelect;
 export type Practice = typeof practice.$inferSelect;
@@ -343,6 +344,41 @@ export async function deleteSession(userId: string, id: string) {
   await db().delete(practice).where(and(eq(practice.id, id), eq(practice.userId, userId)));
   await calendarNeedsFullRead(userId);
   queueCalendarSync(userId);
+}
+
+/**
+ * The person's active goal for a hobby, matched by name in English or Russian ("Fencing" / «фехтование»),
+ * or a simple new goal for it (no lesson plan) so a session or reminder from an AI app always has a home.
+ */
+export async function goalForHobby(userId: string, hobby: string): Promise<{ id: string; hobby: string; created: boolean }> {
+  const name = hobby.trim().replace(/\s+/g, " ").slice(0, 40);
+  const want = name.toLowerCase();
+  const english = Object.keys(RU).find((k) => RU[k]!.toLowerCase() === want);
+  const same = (h: string) => [h, RU[h] ?? ""].some((x) => x.toLowerCase() === want) || (english !== undefined && h.toLowerCase() === english.toLowerCase());
+  const active = await db().select({ id: goal.id, hobby: goal.hobby }).from(goal).where(and(eq(goal.userId, userId), eq(goal.status, "active")));
+  const found = active.find((g) => same(g.hobby));
+  if (found) return { ...found, created: false };
+  const clock = await userClock(userId);
+  const display = name.charAt(0).toUpperCase() + name.slice(1);
+  const style = hobbyStyle(display);
+  const id = newId("goal");
+  await db()
+    .insert(goal)
+    .values({
+      id,
+      userId,
+      hobby: display,
+      emoji: goalIcon(display, style.icon),
+      color: style.color,
+      target: /[а-яё]/i.test(display) ? `Регулярно заниматься: ${display.toLowerCase()}` : `Practise ${display.toLowerCase()} regularly`,
+      level: "Beginner",
+      startDate: clock.date,
+      deadline: addDays(clock.date, 84),
+      weeks: 12,
+      summary: "",
+      source: "imported",
+    });
+  return { id, hobby: display, created: true };
 }
 
 export async function addSession(

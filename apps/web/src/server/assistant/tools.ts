@@ -233,6 +233,8 @@ export function toolLabel(name: string, args: Record<string, unknown>, lang = "e
       return tr("Opening the lesson");
     case "start_timer":
       return tr("Timer started");
+    case "ask_choice":
+      return tr("Asked you to choose");
     case "schedule_session":
       return tr("Proposed a session");
     case "reschedule_session":
@@ -304,13 +306,45 @@ async function runToolUnchecked(
       return r ? { result: `Skipped "${r.title}".`, effect: { kind: "refresh" } } : { result: "Error: no such planned session (finished sessions cannot be skipped)." };
     }
     case "add_session": {
-      const minutes = Math.round(Number(args.minutes) || 30);
-      const title = s("title").trim().slice(0, 120);
-      if (!realDay(s("date")) || !realTime(s("start"))) return { result: "Error: date must be a real day as YYYY-MM-DD and start a time as HH:MM." };
+      // A session (or a reminder) in the person's Hobby Lifestyle calendar. The hobby can be named instead of a
+      // goal id: a hobby without a goal gets a simple one. No time given: their free time that day.
+      const minutes = Math.round(Number(args.minutes) || 60);
       if (minutes < 5 || minutes > 240) return { result: "Error: minutes must be between 5 and 240." };
-      if (!title) return { result: "Error: give the session a title." };
-      const r = await data.addSession(userId, { goalId: s("goal_id"), date: s("date"), start: s("start"), minutes, title }, "coach");
-      return r ? { result: `Added "${r.title}" on ${r.date} at ${r.start} (id ${r.id}).`, effect: { kind: "refresh" } } : { result: "Error: no such goal." };
+      if (s("date") && !realDay(s("date"))) return { result: "Error: date must be a real day as YYYY-MM-DD." };
+      if (s("start") && !realTime(s("start"))) return { result: "Error: start must be a time as HH:MM (24-hour)." };
+      let goalId = s("goal_id");
+      let hobby = "";
+      let note = "";
+      if (!goalId) {
+        if (s("hobby").trim()) {
+          const g = await data.goalForHobby(userId, s("hobby"));
+          goalId = g.id;
+          hobby = g.hobby;
+          if (g.created) note = ` A new goal "${g.hobby}" was created to keep it in (id ${g.id}).`;
+        } else {
+          const d = await data.dashboard(userId);
+          if (d.goals.length !== 1) return { result: "Error: say which hobby it is (hobby), or give a goal_id from get_overview." };
+          goalId = d.goals[0]!.goal.id;
+          hobby = d.goals[0]!.goal.hobby;
+        }
+      }
+      const [{ slotContext }, { nextFreeSlot, slotNear }] = await Promise.all([import("../reschedule"), import("@/lib/slots")]);
+      const ctx = await slotContext(userId);
+      const date = s("date") && s("date") >= ctx.clock.date ? s("date") : ctx.clock.date;
+      if (s("date") && s("date") < ctx.clock.date) return { result: "Error: that day has passed. Pick today or a later day." };
+      const wanted = s("start");
+      const slot = wanted
+        ? slotNear({ date, start: wanted, today: ctx.clock.date, nowMinutes: ctx.clock.minutes, minutes, free: ctx.free, taken: ctx.taken })
+        : nextFreeSlot({ from: date, nowMinutes: date === ctx.clock.date ? ctx.clock.minutes : 0, minutes, free: ctx.free, taken: ctx.taken, preferStart: "18:30" });
+      if (!slot) return { result: "Error: no free time on or after that day. Ask them for a time." };
+      if (wanted && (slot.date !== date || slot.start !== wanted)) note += ` ${wanted} was taken by another session, so it went to the nearest free time.`;
+      const title = (s("title").trim() || hobby || "Practice").slice(0, 120);
+      const r = await data.addSession(userId, { goalId, date: slot.date, start: slot.start, minutes, title }, "coach");
+      if (!r) return { result: "Error: no such goal. Call get_overview for ids, or give the hobby name instead." };
+      return {
+        result: `Added "${r.title}" to their Hobby Lifestyle calendar on ${r.date} at ${r.start} for ${minutes} min (id ${r.id}). It shows in the app (with a push reminder if they turned notifications on) and in their Google Calendar if they connected it.${note}`,
+        effect: { kind: "refresh" },
+      };
     }
     case "create_habit": {
       if (!s("title").trim()) return { result: "Error: give the habit a title." };
