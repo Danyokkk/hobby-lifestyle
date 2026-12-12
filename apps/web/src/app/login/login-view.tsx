@@ -208,7 +208,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
                         {emailForm}
                       </motion.div>
                     ) : (
-                      <button type="button" onClick={() => setEmailOpen(true)} className="w-full text-center text-[13px] text-muted transition hover:text-ink">
+                      <button type="button" onClick={() => setEmailOpen(true)} className="w-full py-2.5 text-center text-[13px] text-muted transition hover:text-ink">
                         Use email and password instead
                       </button>
                     )}

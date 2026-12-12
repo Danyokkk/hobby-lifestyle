@@ -21,7 +21,8 @@ test("Quick add: plain words become a session, never on top of another, with Und
   // The same time again: it moves to the next free start and says so.
   await line.fill("Guitar tomorrow 7pm 25 min arpeggios two");
   await line.press("Enter");
-  await expect(page.getByText(/19:00 was taken, so Tomorrow, (19:[1-5]\d|2\d:\d\d)/)).toBeVisible();
+  // Check this add's own toast: the demo's history can already hold 19:00, which moves the first one too.
+  await expect(page.locator("[data-sonner-toast]", { hasText: "Added: arpeggios two" })).toContainText(/19:00 was taken, so Tomorrow, (19:[1-5]\d|2\d:\d\d)/);
   await page.waitForTimeout(600); // let the toast stack settle
   await page.locator("[data-sonner-toast][data-front=true]").getByRole("button", { name: "Undo" }).click();
 });

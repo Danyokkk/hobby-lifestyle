@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { Command, defaultFilter } from "cmdk";
 import { Dialog as D } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
-import { CalendarRange, GraduationCap, Keyboard, Moon, Play, Plus, Search, Sparkles, Timer } from "lucide-react";
+import { AudioLines, CalendarRange, GraduationCap, Keyboard, Moon, Play, Plus, Search, Sparkles, Timer } from "lucide-react";
 import { NAV } from "./nav";
 import { useTheme } from "./shell";
 import { openAssistant } from "@/components/assistant/bus";
@@ -68,6 +68,8 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
                         {t("10 minutes now")}</Item>
                       <Item icon={<CalendarRange className="size-4" />} onSelect={() => run(() => openAssistant(t("Plan my week")))}>
                         {t("Plan my week with the coach")}</Item>
+                      <Item icon={<AudioLines className="size-4" />} onSelect={() => run(() => openAssistant(undefined, { talk: true }))}>
+                        {t("Talk with your coach")}</Item>
                     </Command.Group>
                     <Command.Group heading={t("Go to")}>
                       {NAV.map((n) => (

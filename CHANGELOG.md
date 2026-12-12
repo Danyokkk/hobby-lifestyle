@@ -61,6 +61,13 @@
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
 
+### iPhone pass, Talk mode, light home page
+- **Fixed from iPhone screenshots:** the "Put your plan in your calendar" sheet opened half off the screen (the Tailwind 4 `translate` property and the animation's transform both applied); the "Your plan is ready" card squeezed its text into one word per line (now icon and text in a row, button full width below). Both covered by `e2e/mobile-fixes.spec.ts`.
+- **Talk mode:** a visible **Talk** button on Today, in the coach (the round button when nothing is typed, and on its first screen) and in Ctrl+K starts a spoken conversation: it listens, answers out loud, and listens again until you end it. One big circle to talk, stop or interrupt; "Type instead" and "End talk". On phones the panel becomes a compact bar so the screen stays visible. The mic beside the text box still only dictates. `e2e/talk.spec.ts` (speech replaced by fakes in headless browsers).
+- **Home page:** light again, like a product site, even on a dark device (a `.light` scope; the app still follows your theme). "How it works" is five plain rows of words and a picture instead of a scroll-pinned stage.
+- **No more sideways jump between tabs:** the scrollbar's space is always kept (`scrollbar-gutter: stable`), and dialogs no longer add their own compensation. `e2e/no-shift.spec.ts` runs with real scrollbars.
+- **iPhone sweep in WebKit** (`e2e/iphone.spec.ts`, iPhone SE, 15 and 15 Pro Max, `IPHONE=1`): text fields are 16 px on touch screens (iOS no longer zooms in on tap); small links have a 32 px tap area; month chips are 24 px tall; the planner's time column is narrower on phones and Export is an icon; the coach header fits at 320 px; toasts sit above the tab bar; page content is visible from the first paint instead of fading in after the JavaScript loads (Today was blank for about a second on an iPhone).
+
 ### Live verification and the demo limit
 - Deployed through CI and the server timer; the persona walkthrough, axe, console, overflow, keyboard and coach checks were repeated on hobby.daan1k.xyz (`e2e/live.spec.ts`; the other specs run against live with `E2E_BASE_URL`).
 - When too many demos come from one network, the demo buttons now say so and offer a free account, instead of "Try again"; a network failure no longer leaves the sign-in page's demo button spinning (`src/lib/demo.ts`).

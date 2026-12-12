@@ -150,8 +150,9 @@ export function CalendarView({
         <div className="flex flex-wrap gap-2">
           <TenMinutes sessionId={todayRow && todayRow.s.minutes > 10 ? todayRow.s.id : undefined} goalId={goals[0]?.id} variant="outline" />
           <Button asChild variant="outline">
-            <a href="/api/calendar/ics" download data-ai-id="export-ics">
-              <Download /> {t("Export .ics")}
+            {/* Phones: icon only, so both buttons share one row and the week shows sooner. */}
+            <a href="/api/calendar/ics" download data-ai-id="export-ics" aria-label={t("Export .ics")} title={t("Export .ics")}>
+              <Download /> <span className="hidden sm:inline">{t("Export .ics")}</span>
             </a>
           </Button>
         </div>
@@ -176,8 +177,8 @@ export function CalendarView({
         <motion.div
           key={view + date}
           data-tour="cal-grid"
-          initial={{ opacity: 0, y: 8 }}
-          animate={{ opacity: 1, y: 0 }}
+          initial={{ y: 8 }}
+          animate={{ y: 0 }}
           exit={{ opacity: 0, y: -6 }}
           transition={{ duration: 0.22 }}
         >
@@ -266,8 +267,9 @@ function TimeGrid({
   const height = (END_H - START_H) * HOUR_PX;
 
   return (
-    <div className="card overflow-hidden p-0">
-      <div className="grid border-b border-line" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0,1fr))` }}>
+    // Phones: a narrower time column, so each day column (and every session in it) is easier to tap.
+    <div className="card overflow-hidden p-0 [--gutter:40px] sm:[--gutter:56px]">
+      <div className="grid border-b border-line" style={{ gridTemplateColumns: `var(--gutter) repeat(${days}, minmax(0,1fr))` }}>
         <div />
         {cols.map((d) => {
           const dd = parseIso(d);
@@ -281,7 +283,7 @@ function TimeGrid({
         })}
       </div>
       <div className="max-h-[68vh] overflow-y-auto">
-        <div ref={gridRef} className="relative grid" style={{ gridTemplateColumns: `56px repeat(${days}, minmax(0,1fr))`, height }}>
+        <div ref={gridRef} className="relative grid" style={{ gridTemplateColumns: `var(--gutter) repeat(${days}, minmax(0,1fr))`, height }}>
           <div className="relative">
             {Array.from({ length: END_H - START_H }, (_, i) => (
               <div key={i} className="absolute right-2 -translate-y-1/2 text-[11px] text-faint tabular" style={{ top: i * HOUR_PX }}>
@@ -382,7 +384,7 @@ function Block({
       data-session-block={r.s.status}
       aria-label={`${r.s.title}, ${r.s.start}`}
       aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight"
-      className="absolute inset-x-1 z-20 cursor-grab overflow-hidden rounded-xl border-l-[3px] border px-2 py-1 text-left"
+      className="absolute inset-x-0.5 z-20 cursor-grab overflow-hidden rounded-xl border-l-[3px] border px-1 py-1 text-left sm:inset-x-1 sm:px-2"
       style={{ top, height: h, ...statusStyle(r) }}
     >
       <div className={cn("flex min-w-0 items-center gap-1 text-[12px] font-semibold text-ink", r.s.status === "done" && "line-through decoration-1")}>
@@ -437,7 +439,7 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
                 </button>
                 <div className="space-y-1">
                   {items.slice(0, 3).map((r) => (
-                    <button key={r.s.id} onClick={() => onOpen(r)} className="flex w-full items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-left text-[11px] text-ink" style={statusStyle(r)}>
+                    <button key={r.s.id} onClick={() => onOpen(r)} className="flex min-h-6 w-full items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-left text-[11px] text-ink" style={statusStyle(r)}>
                       <span className="size-1.5 shrink-0 rounded-full" style={{ background: r.g.color }} />
                       <span className="truncate">{r.s.start} {r.s.title}</span>
                     </button>

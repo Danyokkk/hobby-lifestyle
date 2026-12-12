@@ -173,7 +173,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = 
       <PageHeader eyebrow={t("Connections")} title={t("Plug in your world")} subtitle={t("Your plan lives in Google Calendar, and any AI you use can read and change it.")} />
 
       {/* Google Calendar */}
-      <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="card mb-5 overflow-hidden p-0" data-tour="google">
+      <motion.section initial={{ y: 10 }} animate={{ y: 0 }} className="card mb-5 overflow-hidden p-0" data-tour="google">
         <div className="grid grid-cols-1 gap-6 p-6 lg:grid-cols-[minmax(0,1fr)_360px]">
           <div>
             <div className="flex flex-wrap items-center gap-3">
@@ -255,7 +255,7 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = 
       </motion.section>
 
       {/* AI tools */}
-      <motion.section initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08 }} className="card p-6" data-tour="mcp">
+      <motion.section initial={{ y: 10 }} animate={{ y: 0 }} transition={{ delay: 0.08 }} className="card p-6" data-tour="mcp">
         <div className="flex flex-wrap items-center gap-3">
           <span className="grid size-12 place-items-center rounded-2xl bg-wash">
             <Bot className="size-6 text-ink" />

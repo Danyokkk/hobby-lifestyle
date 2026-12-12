@@ -208,7 +208,7 @@ export function Sheet({
                   "fixed z-[61] flex flex-col overflow-hidden border border-line bg-surface shadow-[var(--shadow-float)] outline-none",
                   side === "right"
                     ? "right-2 top-[max(0.5rem,env(safe-area-inset-top))] bottom-[max(0.5rem,env(safe-area-inset-bottom))] w-[min(520px,calc(100vw-16px))] rounded-[24px]"
-                    : "left-1/2 top-1/2 max-h-[88dvh] w-[min(560px,calc(100vw-24px))] -translate-x-1/2 -translate-y-1/2 rounded-[24px]",
+                    : "left-1/2 top-1/2 max-h-[min(88dvh,calc(100dvh-env(safe-area-inset-top)-env(safe-area-inset-bottom)-24px))] w-[min(560px,calc(100vw-24px))] rounded-[24px]",
                   className,
                 )}
                 initial={side === "right" ? { x: 40, opacity: 0 } : { scale: 0.96, opacity: 0, y: "-48%", x: "-50%" }}
@@ -229,7 +229,8 @@ export function Sheet({
                     <X className="size-[18px]" />
                   </D.Close>
                 </div>
-                {/* Never scroll sideways: one wide child must not shift the whole sheet out of view. */}
+                {/* Never scroll sideways: one wide child must not shift the whole sheet out of view.
+                    The centred sheet is placed by motion's x/y only: no Tailwind translate (it would add up). */}
                 <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-6 py-5">{children}</div>
               </motion.div>
             </D.Content>
