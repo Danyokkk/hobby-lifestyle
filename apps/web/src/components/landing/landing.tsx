@@ -545,7 +545,7 @@ function Cta({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof us
         <motion.div className="absolute left-1/2 top-1/2 size-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/40 blur-[100px]" animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 6, repeat: Infinity }} />
         <div className="relative">
           <Target className="mx-auto size-10 text-accent" />
-          <h2 className="mx-auto mt-6 max-w-2xl text-[40px] font-bold leading-[1.02] tracking-[-0.04em] sm:text-[56px]">Your hobby deserves a plan.</h2>
+          <h2 className="mx-auto mt-6 max-w-2xl text-[40px] font-bold leading-[1.02] tracking-[-0.04em] text-on-ink sm:text-[56px]">Your hobby deserves a plan.</h2>
           <p className="mx-auto mt-4 max-w-md text-[17px] text-on-ink/70">Two minutes to set up. Your first lesson can be tonight.</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild size="xl" variant="accent">

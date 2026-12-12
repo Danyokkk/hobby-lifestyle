@@ -17,6 +17,8 @@ test("How it works: five steps in rows; the page stays light on a dark device", 
   // Light, like a product site, even when the device is dark.
   const bg = await page.locator(".landing-light").evaluate((el) => getComputedStyle(el).backgroundColor);
   expect(bg).toBe("rgb(255, 255, 255)");
+  // The closing call to action is a dark card: its headline must be white, not the light page's black ink.
+  await expect(page.getByRole("heading", { name: "Your hobby deserves a plan." })).toHaveCSS("color", "rgb(255, 255, 255)");
 
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
