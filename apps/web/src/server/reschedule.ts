@@ -68,6 +68,8 @@ export async function rescheduleMissed(userId: string): Promise<number> {
   if (moved) {
     queueCalendarSync(userId);
     track("session_rescheduled", { count: moved });
+    const { notify } = await import("./notify");
+    await notify(userId, { kind: "coach", key: `rescheduled-${clock.date}-${moved}`, href: "/calendar?view=week", data: { type: "rescheduled", count: moved } });
   }
   return moved;
 }

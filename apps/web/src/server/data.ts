@@ -15,6 +15,7 @@ import {
   xpEvent,
   type FreeSlot,
   googleLink,
+  type NotifyPrefs,
 } from "@hobby/db";
 import { addDays, daysBetween, isoDate, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
 import type { GoalInput, PlanDraft, ScheduledSession } from "./planner";
@@ -24,6 +25,7 @@ import { goalIcon, habitIcon } from "@/lib/icons";
 import { userClock } from "./clock";
 import { track } from "./analytics";
 import { rescheduleMissed } from "./reschedule";
+import { notify } from "./notify";
 import { RU } from "@/lib/i18n";
 
 export type Goal = typeof goal.$inferSelect;
@@ -44,6 +46,7 @@ export async function awardXp(userId: string, kind: string, points: number, labe
   await db().insert(xpEvent).values({ id: newId("xp"), userId, kind, points, label });
   const prev = levelFor(before?.xp ?? 0).level;
   const next = levelFor(after?.xp ?? 0);
+  if (next.level > prev) await notify(userId, { kind: "achievement", key: `level-${next.level}`, href: "/stats", data: { type: "level", level: next.level } });
   return { xp: after?.xp ?? 0, level: next.level, levelUp: next.level > prev, points };
 }
 
@@ -297,10 +300,18 @@ export async function completeSession(
       .where(and(eq(milestone.goalId, row.goalId), eq(milestone.week, row.week)))
       .returning();
     milestoneDone = m?.title ?? null;
+    if (m) await notify(userId, { kind: "achievement", key: `milestone-${m.id}`, href: `/goals/${row.goalId}`, data: { type: "milestone", title: m.title } });
   }
+  // A streak worth celebrating (3, 7, 14, 30 days...): once per run.
+  const today = (await userClock(userId)).date;
+  const streak = streakFrom(await activeDays(userId, 400, today), today).current;
+  if (STREAK_MARKS.includes(streak))
+    await notify(userId, { kind: "achievement", key: `streak-${streak}-${addDays(today, -streak + 1)}`, href: "/stats", data: { type: "streak", days: streak } });
   queueCalendarSync(userId);
   return { session: row, reward, milestoneDone };
 }
+
+const STREAK_MARKS = [3, 7, 14, 30, 50, 100, 200, 365];
 
 /** XP for a finished session: a base plus a point a minute, at most 4 hours' worth. */
 function sessionXp(row: Pick<Practice, "minutes" | "focusSeconds">) {
@@ -685,6 +696,7 @@ export async function updateProfile(
     lang: string;
     city: string;
     toursSeen: string[];
+    notifyPrefs: NotifyPrefs;
   }>,
 ) {
   await db().update(profile).set(patch).where(eq(profile.userId, userId));

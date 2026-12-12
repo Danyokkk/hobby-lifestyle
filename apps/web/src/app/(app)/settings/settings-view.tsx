@@ -6,8 +6,10 @@ import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
 import { toast } from "sonner";
 import { Download, Fingerprint, GraduationCap, Moon, Sun } from "lucide-react";
+import type { NotifyKind, NotifyPrefs } from "@hobby/db";
 import { authClient } from "@/lib/auth-client";
-import { updateProfileAction } from "@/app/actions";
+import { updateNotifyPrefsAction, updateProfileAction } from "@/app/actions";
+import { useLocale } from "@/lib/i18n-client";
 import { PageHeader, useTheme } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented, Switch } from "@/components/ui/primitives";
@@ -33,12 +35,16 @@ function Section({ title, hint, children, guide }: { title: string; hint?: strin
   );
 }
 
+type SignIn = { id: string; kind: string; method: string; device: string | null; ip: string | null; at: string };
+
 export function SettingsView({
   user,
   profile,
+  signIns,
 }: {
   user: { name: string; email: string; isDemo: boolean };
-  profile: { freeSlots: Slot[]; sessionMinutes: number; assistantLearning: boolean; showOnLeaderboard: boolean; lang: string; timezone: string };
+  profile: { freeSlots: Slot[]; sessionMinutes: number; assistantLearning: boolean; showOnLeaderboard: boolean; lang: string; timezone: string; notifyPrefs: NotifyPrefs };
+  signIns: SignIn[];
 }) {
   const t = useT();
   const router = useRouter();
@@ -197,6 +203,11 @@ export function SettingsView({
           }}
         >
           <Fingerprint /> {t("Add a passkey")}</Button>
+        <RecentSignIns rows={signIns} />
+      </Section>
+
+      <Section guide="settings-notifications" title={t("Notifications")} hint={t("Choose what reaches you in the app and as push notifications on this device. Sign-ins from a new device are always shown.")}>
+        <NotifyChoices initial={profile.notifyPrefs} />
       </Section>
 
       <Section guide="settings-app" title={t("App and reminders")} hint={t("Install Hobby Lifestyle on your phone or computer, and get a nudge 15 minutes before each lesson.")}>
@@ -264,6 +275,87 @@ function AppAndReminders() {
         </div>
         <Switch guide="settings-reminders" checked={pwa.push === "on"} disabled={pwa.busy || pwa.push === "denied"} onCheckedChange={(v) => void onReminders(v)} label={t("Lesson reminders on this device")} />
       </div>
+    </div>
+  );
+}
+
+const METHOD_NAMES: Record<string, string> = { google: "Google", email: "Email and password", passkey: "Passkey", demo: "Demo" };
+
+/** Their last sign-ins: a way to spot one that was not them. */
+function RecentSignIns({ rows }: { rows: SignIn[] }) {
+  const t = useT();
+  const locale = useLocale();
+  if (!rows.length) return null;
+  return (
+    <div className="mt-5">
+      <h3 className="text-[14px] font-semibold text-ink">{t("Recent sign-ins")}</h3>
+      <ul className="mt-2 divide-y divide-line rounded-2xl border border-line">
+        {rows.map((r) => (
+          <li key={r.id} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-4 py-2.5 text-[14px]">
+            <span className="text-ink">
+              {r.device ?? t("Unknown device")} · {t(METHOD_NAMES[r.method] ?? r.method)}
+              {r.kind === "sign_up" && <span className="text-muted"> · {t("account created")}</span>}
+            </span>
+            <span className="text-[13px] tabular-nums text-muted">
+              {new Date(r.at).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}
+              {r.ip && r.ip !== "local" ? ` · ${r.ip}` : ""}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+const KINDS: { kind: NotifyKind; label: string; hint: string; app: boolean }[] = [
+  { kind: "security", label: "Security", hint: "A sign-in from a new device or network.", app: true },
+  { kind: "achievement", label: "Achievements", hint: "A new level, a finished milestone, a streak.", app: true },
+  { kind: "coach", label: "Coach", hint: "When your coach moves missed sessions for you.", app: true },
+  { kind: "announcement", label: "News from the team", hint: "New features and important changes.", app: true },
+  { kind: "reminder", label: "Lesson reminders", hint: "15 minutes before each lesson, and an evening nudge to keep a streak.", app: false },
+];
+
+function NotifyChoices({ initial }: { initial: NotifyPrefs }) {
+  const t = useT();
+  const [prefs, setPrefs] = React.useState<NotifyPrefs>(initial);
+  const on = (k: NotifyKind, c: "app" | "push") => (k === "security" && c === "app") || prefs[k]?.[c] !== false;
+  const set = async (k: NotifyKind, c: "app" | "push", v: boolean) => {
+    const next = { ...prefs, [k]: { ...prefs[k], [c]: v } };
+    setPrefs(next);
+    try {
+      await updateNotifyPrefsAction(next);
+    } catch {
+      toast.error(t("Could not save. Try again."));
+      setPrefs(prefs);
+    }
+  };
+  return (
+    <div id="notifications" className="scroll-mt-24 overflow-hidden rounded-2xl border border-line">
+      <div className="grid grid-cols-[minmax(0,1fr)_64px_64px] items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-[12px] font-semibold uppercase tracking-wide text-muted">
+        <span>{t("Kind")}</span>
+        <span className="text-center">{t("In app")}</span>
+        <span className="text-center">{t("Push")}</span>
+      </div>
+      {KINDS.map((k) => (
+        <div key={k.kind} className="grid grid-cols-[minmax(0,1fr)_64px_64px] items-center gap-2 border-b border-line px-4 py-3 last:border-b-0">
+          <span className="min-w-0">
+            <span className="block font-medium text-ink">{t(k.label)}</span>
+            <span className="block text-[13px] text-muted">{t(k.hint)}</span>
+          </span>
+          <span className="grid place-items-center">
+            {k.app ? (
+              <Switch checked={on(k.kind, "app")} disabled={k.kind === "security"} label={`${t(k.label)}: ${t("In app")}`} onCheckedChange={(v) => void set(k.kind, "app", v)} />
+            ) : (
+              <span className="text-muted" aria-hidden>
+                –
+              </span>
+            )}
+          </span>
+          <span className="grid place-items-center">
+            <Switch checked={on(k.kind, "push")} label={`${t(k.label)}: ${t("Push")}`} onCheckedChange={(v) => void set(k.kind, "push", v)} />
+          </span>
+        </div>
+      ))}
     </div>
   );
 }

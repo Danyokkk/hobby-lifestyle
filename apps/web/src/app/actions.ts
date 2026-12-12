@@ -270,3 +270,24 @@ export async function applyCoachOpsAction(input: unknown[]): Promise<{ applied: 
   return { applied: ops.length, undo: undo.reverse() };
 }
 
+const channel = z.object({ app: z.boolean().optional(), push: z.boolean().optional() }).strict();
+const notifyPrefs = z
+  .object({ security: channel, achievement: channel, announcement: channel, coach: channel, reminder: channel })
+  .partial()
+  .strict();
+
+/** Which notifications they get, in the app and as push. Security stays on in the app. */
+export async function updateNotifyPrefsAction(input: z.infer<typeof notifyPrefs>) {
+  const u = await requireUser();
+  void logAction(u.id, "update_notify_prefs");
+  const prefs = notifyPrefs.parse(input);
+  prefs.security = { ...prefs.security, app: true };
+  await data.updateProfile(u.id, { notifyPrefs: prefs });
+  return { ok: true };
+}
+
+/** Signing out is logged before the session ends (the activity log keeps sign-ins and sign-outs). */
+export async function logSignOutAction() {
+  const u = await requireUser();
+  logActivity(u.id, "sign_out", u.signInMethod ?? "unknown", {}, await requestMeta());
+}

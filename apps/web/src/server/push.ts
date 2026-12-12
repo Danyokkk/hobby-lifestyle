@@ -70,7 +70,8 @@ export async function runReminders(): Promise<{ lessons: number; nudges: number 
   let lessons = 0;
   let nudges = 0;
   for (const userId of users) {
-    const [p] = await db().select({ tz: profile.timezone, lang: profile.lang }).from(profile).where(eq(profile.userId, userId));
+    const [p] = await db().select({ tz: profile.timezone, lang: profile.lang, prefs: profile.notifyPrefs }).from(profile).where(eq(profile.userId, userId));
+    if (p?.prefs?.reminder?.push === false) continue; // turned off in Settings → Notifications
     let now: { date: string; minutes: number };
     try {
       now = localNow(p?.tz || "UTC");
