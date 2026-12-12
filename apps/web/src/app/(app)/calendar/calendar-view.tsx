@@ -268,8 +268,11 @@ function TimeGrid({
 
   return (
     // Phones: a narrower time column, so each day column (and every session in it) is easier to tap.
+    // The day header scrolls with the grid (sticky), so both share one width and the column lines meet
+    // whether or not the grid shows a scrollbar.
     <div className="card overflow-hidden p-0 [--gutter:40px] sm:[--gutter:56px]">
-      <div className="grid border-b border-line" style={{ gridTemplateColumns: `var(--gutter) repeat(${days}, minmax(0,1fr))` }}>
+      <div className="max-h-[68vh] overflow-y-auto" data-ai-id="planner-scroll">
+      <div className="sticky top-0 z-20 grid border-b border-line bg-surface" style={{ gridTemplateColumns: `var(--gutter) repeat(${days}, minmax(0,1fr))` }}>
         <div />
         {cols.map((d) => {
           const dd = parseIso(d);
@@ -282,7 +285,6 @@ function TimeGrid({
           );
         })}
       </div>
-      <div className="max-h-[68vh] overflow-y-auto">
         <div ref={gridRef} className="relative grid" style={{ gridTemplateColumns: `var(--gutter) repeat(${days}, minmax(0,1fr))`, height }}>
           <div className="relative">
             {Array.from({ length: END_H - START_H }, (_, i) => (
