@@ -50,7 +50,9 @@ for (const phone of PHONES) {
       const devNoise = (m: string) => / due to access control checks\.$/.test(m) || (!process.env.E2E_BASE_URL && /hmr|webpack|Fast Refresh|websocket|__nextjs|^TypeError: Load failed$/i.test(m));
       const at = () => new URL(page.url()).pathname + new URL(page.url()).search;
       page.on("console", (m) => m.type() === "error" && !devNoise(m.text()) && errors.push(`${at()}: ${m.text().slice(0, process.env.IPHONE_VERBOSE ? 3000 : 160)}`));
-      page.on("pageerror", (e) => !devNoise(e.message) && errors.push(`${at()}: pageerror: ${e.message.slice(0, 160)}`));
+      page.on("pageerror", (e) => !devNoise(e.message) && errors.push(`${at()}: pageerror: ${e.message.slice(0, 160)}${process.env.IPHONE_VERBOSE ? `\n${e.stack ?? ""}` : ""}`));
+      // IPHONE_VERBOSE: every failed request, with the page it happened on, to trace "Load failed" errors.
+      if (process.env.IPHONE_VERBOSE) page.on("requestfailed", (r) => console.log(`  request failed on ${at()}: ${r.method()} ${new URL(r.url()).pathname}${new URL(r.url()).search.slice(0, 60)} ${r.failure()?.errorText ?? ""}`));
       const report: string[] = [];
       const check = async (label: string) => {
         await page.waitForTimeout(700);
