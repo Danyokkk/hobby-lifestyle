@@ -49,6 +49,9 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 - Coach on live runs a **real model**: it calls tools, proposes a move that waits for Confirm, answers in Russian
   when asked in Russian, and refuses an outside link. Coach specs 5/5 on live.
 - Lighthouse mobile on live: landing **99/100/100/100** (LCP 1.9 s), sign-in **100/100/100/100** (LCP 1.3 s).
+- Time to first plan on live: **28.1 s** from opening the wizard to "Your plan is ready", with the real model
+  writing the plan (7.2 s locally with the built-in plan). The bar is 2 minutes.
+- After the follow-up deploy (28774c4) the demo-limit message is live.
 
 | Pri | Issue found on live | Fix |
 | --- | --- | --- |
