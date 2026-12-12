@@ -36,6 +36,8 @@ const schema = z.object({
   /** Optional order, e.g. "groq,openrouter,openai". Unknown or unconfigured names are ignored. */
   AI_PROVIDERS: z.string().default(""),
   /** Claude (paid, optional): when its key is set, Claude answers the coach first. */
+  /** Comma-separated addresses that get the admin panel without a password when signed in with Google. */
+  ADMIN_EMAILS: z.string().default(""),
   ANTHROPIC_API_KEY: z.string().default(""),
   ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
   /** Coach messages one person may send: per minute and per day. */

@@ -128,6 +128,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
           {NAV.map((item) => (
             <SideLink key={item.href} item={item} active={pathname.startsWith(item.href)} collapsed={collapsed} />
           ))}
+          {user.isAdmin && <SideLink item={ADMIN_ITEM} active={pathname.startsWith("/admin")} collapsed={collapsed} />}
           <button
             data-guide="search"
             onClick={() => setPaletteOpen(true)}
@@ -251,6 +252,9 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
     </div>
   );
 }
+
+/** Only admins see it: statistics, the activity log, insights, announcements and the coach's controls. */
+const ADMIN_ITEM = { href: "/admin", label: "Admin", icon: Shield, motion: "pulse" };
 
 function SideLink({
   item,
