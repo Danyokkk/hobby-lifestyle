@@ -61,6 +61,32 @@
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
 
+### Talk over the coach, like a phone call
+- **Interrupt by talking.** While the coach speaks in Talk mode, the microphone listens too (with echo cancellation). When you start talking it stops mid-sentence, listens to you and answers the new question. It first measures the room for 0.7 s so its own voice through the speakers does not count as you, and where the browser can recognise speech, words that match what it is saying are ignored as echo. Tapping the circle still interrupts too. Switch it off in Voice settings ("Interrupt the coach by talking over it").
+- **It knows it was cut off.** The coach is told which part of its answer you heard, so it answers what you just said instead of repeating itself. Your message is saved as you said it.
+- **Goodbye ends the call, not the memory.** Saying "bye", "that's all for today", «пока», «до завтра», «τα λέμε» and similar in Talk mode gets one short goodbye back, then Talk mode ends. The conversation is kept. A new chat also gets the last few messages of the previous one (within 30 days) and a summary of your week in the app, so the coach picks up where you left off.
+- Tests: `test/talk-activity.test.ts` (echo detection, goodbyes in three languages, and phrases that only look like one, such as «я пока не знаю»), `e2e/talk-interrupt.spec.ts`.
+
+### Activity log and sign-in history
+- Every sign-up, sign-in and sign-out is logged with the method (Google, email, passkey, demo), the device ("Safari on iPhone") and a shortened network address (last part hidden). Pages are logged in batches with time on page, and the actions that change something (finish, skip or move a session, habits, goals, profile, Google Calendar, the coach) are logged by name. Page addresses only, never what people type. Kept 90 days, then removed by a daily job.
+- **Settings → Sign-in** lists your recent sign-ins. A sign-in from a new device or network sends you a security notification.
+- "Download my data" now includes your activity log and notifications. The privacy page explains the log.
+
+### Admin: automatic for the developer, with statistics, activity and insights
+- The developer's Google account opens Admin automatically. The address is stored only as a SHA-256 hash, because the code is public, and it counts only when that session was opened through Google: an email sign-up does not check that the address is yours. More addresses can be added with `ADMIN_EMAILS` on the server.
+- Admins get an **Admin** entry in the side menu (the account menu already had one).
+- **Statistics:** people, active today, this week and in 30 days, stickiness, coming back after 1 and 7 days, sign-ups and sign-ins per day (30-day bars with a table view), how people sign in, devices, the most used pages (with average time) and actions, plans and habits, the coach (questions, voice, answer time, thumbs, offline answers), and notifications. Demo accounts are counted apart.
+- **Activity:** a live feed of everything people do, filtered by person and kind, with demo accounts hidden by default.
+- **Insights:** what to improve, worked out from the numbers (people who sign up but never plan, pages people leave quickly, features nobody uses, skipped sessions, a slow or failing coach, how often people interrupt it). **Teach the coach** adds a suggested line to the coach's instructions, editable in AI settings.
+- **Notify:** send an announcement to everyone, everyone with demos, or one person.
+
+### Notifications
+- The bell now has two parts: **Now** (what needs you today, as before) and **Updates**, which are kept and read on any device: a sign-in from a new device or network, a new level, a finished milestone, a streak of 3, 7, 14, 30, 50, 100, 200 or 365 days, missed sessions moved by the coach, and announcements. New ones pop up as a toast. The bell checks every minute and when you come back to the tab.
+- New **Notifications** page with filters (Unread, Security, Achievements, Coach, News) and Mark all read.
+- **Settings → Notifications:** choose in-app and push for each kind. Security notifications are always shown in the app. Lesson reminders are push-only and follow the same switch.
+- Database: migration `0005_activity_and_notifications` only adds things (two tables and two nullable or defaulted columns). An undo script is in `packages/db/rollback/`.
+- Tests: `e2e/notifications.spec.ts` (bell, page, settings kept after a reload, the sign-in list, Admin hidden from non-admins), unit tests for notification texts, preferences, devices, addresses, sign-in methods and the developer check.
+
 ### A smarter coach that sounds like a person, in English, Russian and Greek
 - **Claude for the coach.** When the server has an `ANTHROPIC_API_KEY`, the coach answers with Claude (`claude-opus-5-5` by default, `ANTHROPIC_MODEL` to change it) through Anthropic's official SDK, ahead of the free providers. Low effort keeps replies quick; a refused answer is retried on a fallback model inside the same call (server-side fallbacks); the rules and tools are cached between rounds. Without the key nothing changes: the free providers answer, then the offline coach.
 - **Talks like a person:** natural and warm, matches your tone and length, no filler ("Great question!"), uses your name only now and then.

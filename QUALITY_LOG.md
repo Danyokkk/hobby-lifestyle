@@ -61,6 +61,18 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 8: talking over the coach, activity log, admin and notifications
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P1 | Admin "Active today" counted demo accounts while every other figure left them out | Active today, this week and in 30 days count real people; demos shown apart |
+| P1 | The first page tracker logged two rows for each visit | One row per visit with its time; a tab that comes back continues the visit |
+| P2 | Safari can close a tab without a visibility change, losing the last page's time | Pages are also sent on `pagehide` |
+| P2 | A sign-in from this computer showed "0000:0000:0000::x" instead of "local" | The full written-out loopback address is recognised |
+| P2 | The activity filters were updated during render (React rule) | Updated in an effect |
+| P2 | "Admin" was added twice to the Russian dictionary | The existing translation kept |
+
+Checks after the fixes, on the dev server: type check and lint clean; unit tests 118/118; Chrome suite 48 passed and 2 opt-in specs skipped with 3 workers. The 2 that timed out under that load (onboarding, lesson coach) passed when run alone. Admin statistics, activity, insights and notify, the bell, the Notifications page and the Settings sections were checked by hand in Chrome with 0 page errors.
+
 ## Pass 7: final polish checkpoint (coach, speed, calendar, chat history)
 | Pri | Issue | Fix |
 | --- | --- | --- |
