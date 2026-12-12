@@ -401,7 +401,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                 {learning
                   ? t("Chats help the assistant get better for everyone: they are kept and reviewed by the Hobby Lifestyle team. You can switch this off any time in Settings → Privacy.")
                   : t("Your chats are not used for learning (you switched it off in Settings).")}
-                <button className="tap ml-2 inline-block px-1 font-semibold text-accent-deep" onClick={() => { setNotice(false); void updateProfileAction({ learningNoticeSeen: true }); }}>
+                <button className="tap ml-2 inline-block px-1 font-semibold text-accent-deep" onClick={() => { setNotice(false); updateProfileAction({ learningNoticeSeen: true }).catch(() => {}); }}>
                   {t("Got it")}</button>
               </div>
             )}

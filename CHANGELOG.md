@@ -61,6 +61,10 @@
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
 
+### Safari: no unhandled errors when a page change cuts off a save
+- Found by the live iPhone sweep: closing the live tutorial and opening another page at once made Safari report "TypeError: Load failed" (the "tutorial seen" save was cut off and nothing caught it). Background saves (tutorial seen, time zone, the coach's privacy note, the first calendar sync) now fail quietly and try again later; every Undo button says "Could not undo. Try again." if it fails. Test: `e2e/iphone-cutoff.spec.ts`.
+- CI's test container allows more demo accounts per hour (`DEMO_PER_HOUR`); the live site keeps 30.
+
 ### iPhone pass, Talk mode, light home page
 - **Fixed from iPhone screenshots:** the "Put your plan in your calendar" sheet opened half off the screen (the Tailwind 4 `translate` property and the animation's transform both applied); the "Your plan is ready" card squeezed its text into one word per line (now icon and text in a row, button full width below). Both covered by `e2e/mobile-fixes.spec.ts`.
 - **Talk mode:** a visible **Talk** button on Today, in the coach (the round button when nothing is typed, and on its first screen) and in Ctrl+K starts a spoken conversation: it listens, answers out loud, and listens again until you end it. One big circle to talk, stop or interrupt; "Type instead" and "End talk". On phones the panel becomes a compact bar so the screen stays visible. The mic beside the text box still only dictates. `e2e/talk.spec.ts` (speech replaced by fakes in headless browsers).

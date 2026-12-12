@@ -456,6 +456,7 @@ export const RU: Record<string, string> = {
   "With a token": "С токеном",
   "practice": "практика",
   "Could not add it. Try again.": "Не получилось добавить. Попробуйте ещё раз.",
+  "Could not undo. Try again.": "Не получилось отменить. Попробуйте ещё раз.",
   "Added: {title}": "Добавлено: {title}",
   "Add a practice: “{example}”": "Добавьте занятие: «{example}»",
   "Guitar tomorrow 7pm 30 min scales": "Гитара завтра в 19:00 30 мин гаммы",

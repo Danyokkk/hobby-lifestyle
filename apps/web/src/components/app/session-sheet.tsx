@@ -166,7 +166,7 @@ export function SessionSheet({
                     burst({ x: (rect.left + rect.width / 2) / innerWidth, y: rect.top / innerHeight });
                     rewardToast(r?.reward, r?.milestone ? t("Milestone: {name}", { name: r.milestone }) : s.title, {
                       label: t("Undo"),
-                      run: () => void reopenSessionAction(s.id).then(() => router.refresh()),
+                      run: () => void reopenSessionAction(s.id).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))),
                     });
                   }, () => onOpenChange(false));
                 }}
@@ -181,7 +181,7 @@ export function SessionSheet({
                     act("skip", () => skipSessionAction(s.id), () => {
                       onOpenChange(false);
                       toast(t("Session skipped. The rest of your plan stays the same."), {
-                        action: { label: t("Undo"), onClick: () => void reopenSessionAction(s.id).then(() => router.refresh()) },
+                        action: { label: t("Undo"), onClick: () => void reopenSessionAction(s.id).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))) },
                       });
                     })
                   }
@@ -203,7 +203,7 @@ export function SessionSheet({
             const before = { date: s.date, start: s.start };
             act("move", () => rescheduleSessionAction(s.id, { date, start }), () =>
               toast(t("Moved. Google Calendar follows in a moment."), {
-                action: { label: t("Undo"), onClick: () => void rescheduleSessionAction(s.id, before).then(() => router.refresh()) },
+                action: { label: t("Undo"), onClick: () => void rescheduleSessionAction(s.id, before).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))) },
               }),
             );
           }}

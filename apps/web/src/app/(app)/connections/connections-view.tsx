@@ -72,10 +72,11 @@ export function ConnectionsView({ base, googleEnabled, calendar, tokens, apps = 
     if (justConnected && calendar.connected) {
       bigCelebration();
       toast(t("Google Calendar connected"), { description: t("Your sessions are being added now.") });
-      void syncNowAction().then((r) => {
-        setCal(r.status);
-        router.replace("/connections");
-      });
+      // If this first sync fails, the regular background sync adds the sessions later.
+      void syncNowAction()
+        .then((r) => setCal(r.status))
+        .catch(() => {})
+        .finally(() => router.replace("/connections"));
     }
   }, [justConnected, calendar.connected, router, setCal, t]);
 

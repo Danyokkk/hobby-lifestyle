@@ -39,7 +39,7 @@ export function HabitsView({ habits, hobbies = [] }: { habits: HabitWithDays[]; 
     const h = await createHabitAction({ title: idea.title, emoji: idea.icon, perWeek: 7 }).catch(() => null);
     if (!h) return void toast.error(t("That did not work. Try again."));
     router.refresh();
-    toast(t("Added: {title}", { title: idea.title }), { action: { label: t("Undo"), onClick: () => void deleteHabitAction(h.id).then(() => router.refresh()) } });
+    toast(t("Added: {title}", { title: idea.title }), { action: { label: t("Undo"), onClick: () => void deleteHabitAction(h.id).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))) } });
   };
 
   return (
