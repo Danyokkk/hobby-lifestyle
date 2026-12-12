@@ -7,7 +7,7 @@ import { ArrowUp, AudioLines, Check, Clock, Keyboard, Mic, Plus, Settings2, Spar
 import { updateProfileAction } from "@/app/actions";
 import { useDictation, voiceSupport, type SttProvider } from "@/components/voice/voice-button";
 import { useLang } from "@/lib/i18n-client";
-import { detectLang } from "@/lib/i18n";
+import { detectLang, speechLang } from "@/lib/i18n";
 import { isShownLink, type CoachEffect } from "@/lib/coach";
 import { cn, stripEmoji } from "@/lib/utils";
 import { runEffect } from "./effects";
@@ -83,7 +83,7 @@ function speak(text: string, lang?: string, onEnd?: () => void) {
   speechSynthesis.speak(u);
 }
 
-type VoicePrefs = { replies: boolean; handsFree: boolean; hold: boolean; lang: "auto" | "en" | "ru"; input: SttProvider };
+type VoicePrefs = { replies: boolean; handsFree: boolean; hold: boolean; lang: "auto" | "en" | "ru" | "el"; input: SttProvider };
 const DEFAULT_VOICE: VoicePrefs = { replies: true, handsFree: false, hold: false, lang: "auto", input: "auto" };
 function loadVoice(): VoicePrefs {
   try {
@@ -121,7 +121,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
       return next;
     });
   // Auto: listen in the language they last wrote or spoke in (English or Russian), whatever the app's language.
-  const [lastLang, setLastLang] = React.useState<"en" | "ru" | null>(null);
+  const [lastLang, setLastLang] = React.useState<"en" | "ru" | "el" | null>(null);
   const voiceLang = voice.lang === "auto" ? (lastLang ?? appLang) : voice.lang;
   const openRef = React.useRef(false);
   React.useEffect(() => {
@@ -344,7 +344,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
         if (spoken && voice && openRef.current && (loadVoice().handsFree || talkRef.current)) setTimeout(() => void dictation.start(), 300);
       };
       // Spoken in the reply's own language: a Russian answer is read in Russian even in an English app.
-      if (spoken && (loadVoice().replies || talkRef.current) && full) say(full, (detectLang(full) ?? voiceLang) === "ru" ? "ru-RU" : "en-US", listenAgain);
+      if (spoken && (loadVoice().replies || talkRef.current) && full) say(full, speechLang(detectLang(full) ?? voiceLang), listenAgain);
       else listenAgain();
     } catch (e) {
       if ((e as Error).name !== "AbortError") setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, pending: false, error: true, content: "I could not reach the server. Try again." } : x)));
@@ -443,7 +443,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
               <div className="space-y-2.5 border-b border-line bg-surface-2 px-4 py-3 text-[13px]">
                 <Toggle label={t("Hands-free: listen again after each reply")} on={voice.handsFree} set={(v) => setVoice({ handsFree: v })} />
                 <Toggle label={t("Hold the mic to talk")} on={voice.hold} set={(v) => setVoice({ hold: v })} />
-                <Choice label={t("Voice language")} value={voice.lang} set={(v) => setVoice({ lang: v as VoicePrefs["lang"] })} options={[["auto", t("Same as the app")], ["en", "English"], ["ru", "Русский"]]} />
+                <Choice label={t("Voice language")} value={voice.lang} set={(v) => setVoice({ lang: v as VoicePrefs["lang"] })} options={[["auto", t("Same as the app")], ["en", "English"], ["ru", "Русский"], ["el", "Ελληνικά"]]} />
                 <Choice label={t("Speech to text")} value={voice.input} set={(v) => setVoice({ input: v as SttProvider })} options={[["auto", t("Automatic")], ["browser", t("In the browser")], ["server", t("On our server")]]} />
                 {!canTalk && <p className="text-muted">{t("Voice is not supported in this browser. Type instead.")}</p>}
               </div>
@@ -539,7 +539,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                           <button onClick={() => rate(m.id, m.rating === -1 ? 0 : -1)} className={cn("grid size-7 place-items-center rounded-full hover:bg-wash", m.rating === -1 && "text-red")} aria-label={t("Not helpful")}>
                             <ThumbsDown className="size-3.5" />
                           </button>
-                          <button onClick={() => speak(m.content, detectLang(m.content) === "ru" ? "ru-RU" : "en-US")} className="grid size-7 place-items-center rounded-full hover:bg-wash" aria-label={t("Read aloud")}>
+                          <button onClick={() => speak(m.content, speechLang(detectLang(m.content)))} className="grid size-7 place-items-center rounded-full hover:bg-wash" aria-label={t("Read aloud")}>
                             <Volume2 className="size-3.5" />
                           </button>
                           {m.ms !== undefined && <span className="ml-1 text-[11px]">{(m.ms / 1000).toFixed(1)} s</span>}

@@ -10,7 +10,8 @@ import { getSetting } from "../settings";
 
 export type InputItem =
   | { role: "user" | "assistant" | "system" | "developer"; content: string }
-  | { type: "function_call"; call_id: string; name: string; arguments: string }
+  /** raw: the provider's own copy of the turn that made this call (Claude's thinking and tool blocks), sent back unchanged. */
+  | { type: "function_call"; call_id: string; name: string; arguments: string; raw?: unknown }
   | { type: "function_call_output"; call_id: string; output: string };
 
 export type ToolDef =
@@ -24,7 +25,7 @@ export type ToolDef =
   /** OpenAI's hosted web search: the model looks things up and cites real pages. */
   | { type: "web_search" };
 
-export type FunctionCall = { call_id: string; name: string; arguments: string };
+export type FunctionCall = { call_id: string; name: string; arguments: string; raw?: unknown };
 
 export type StreamEvent =
   | { type: "delta"; text: string }
@@ -34,6 +35,14 @@ export type StreamEvent =
 export class AIError extends Error {
   /** The provider's error code (invalid_api_key, model_not_found, http_401…), when it sent one. */
   code = "";
+}
+
+/** The model declined to answer (a safety refusal). Another provider is not asked: the coach says no kindly. */
+export class CoachRefusal extends AIError {
+  constructor() {
+    super("The model declined this request.");
+    this.code = "refusal";
+  }
 }
 
 /** A provider error as a short, safe line for logs and the coach's notice: no key fragments. */
@@ -83,7 +92,8 @@ export async function* streamResponse(opts: {
   const body: Record<string, unknown> = {
     model: s.model,
     instructions: opts.instructions,
-    input: opts.input,
+    // Another provider's private copy of a turn (raw) is not part of the Responses API.
+    input: typeof opts.input === "string" ? opts.input : opts.input.map((i) => ("raw" in i ? { type: i.type, call_id: i.call_id, name: i.name, arguments: i.arguments } : i)),
     stream: true,
     store: false,
   };

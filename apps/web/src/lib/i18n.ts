@@ -14,11 +14,19 @@ export function translate(text: string, lang: Lang | string, vars?: Record<strin
 }
 
 /** The language a message is written in: Russian or English by letter count (mixed text: the larger share). Null with no letters. */
-export function detectLang(text: string): "en" | "ru" | null {
+/** The language of a message: English, Russian or Greek (the coach answers in all three). */
+export function detectLang(text: string): "en" | "ru" | "el" | null {
   const ru = (text.match(/[а-яё]/gi) ?? []).length;
   const en = (text.match(/[a-z]/gi) ?? []).length;
-  if (!ru && !en) return null;
+  const el = (text.match(/[\u0370-\u03ff\u1f00-\u1fff]/g) ?? []).length;
+  if (!ru && !en && !el) return null;
+  if (el > ru && el >= en) return "el";
   return ru >= en ? "ru" : "en";
+}
+
+/** The voice for reading a reply aloud or listening, by language. */
+export function speechLang(lang: string | null | undefined): string {
+  return lang === "ru" ? "ru-RU" : lang === "el" ? "el-GR" : "en-US";
 }
 
 /** Russian plural: 1 день, 2 дня, 5 дней. */

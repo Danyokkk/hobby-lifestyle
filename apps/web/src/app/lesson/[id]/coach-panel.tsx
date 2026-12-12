@@ -6,6 +6,7 @@ import type { Visual } from "@/server/assistant/tools";
 import { useLang, useT } from "@/lib/i18n-client";
 import { VoiceButton } from "@/components/voice/voice-button";
 import { cn } from "@/lib/utils";
+import { detectLang, speechLang } from "@/lib/i18n";
 import { VisualCard } from "./visuals";
 
 export type CoachMsg = { id: string; role: "coach" | "me"; text: string; visual?: Visual; pending?: boolean; local?: boolean };
@@ -14,7 +15,7 @@ export type CoachMsg = { id: string; role: "coach" | "me"; text: string; visual?
 function speak(text: string, lang: string) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return;
   const u = new SpeechSynthesisUtterance(text.replace(/\*\*|`|#+/g, "").replace(/https?:\/\/\S+/g, "").slice(0, 400));
-  u.lang = lang === "ru" ? "ru-RU" : "en-US";
+  u.lang = speechLang(detectLang(text) ?? lang);
   u.rate = 1.04;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);

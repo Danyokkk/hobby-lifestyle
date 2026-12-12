@@ -1,20 +1,26 @@
 import "server-only";
 import { env } from "@hobby/config/env";
-import { aiReason, aiSettings, streamResponse, AIError, type InputItem, type StreamEvent, type ToolDef } from "./openai";
+import { aiReason, aiSettings, streamResponse, AIError, CoachRefusal, type InputItem, type StreamEvent, type ToolDef } from "./openai";
+import { streamClaude } from "./claude";
 import { ProviderError, streamChat, type ChatProvider } from "./chat-completions";
 import { coolDown, coolingFor, peek, take } from "./limits";
 
 /**
- * Who answers the coach, in order. Free providers first; OpenAI only when its key is set.
+ * Who answers the coach, in order. Claude first when its key is set (the owner chose to pay for the smartest
+ * model), then the free providers; OpenAI last, only when its key is set.
  * Each has a requests-per-minute guard a little under its free limit, so we move on before a 429.
  */
-export type CoachProvider = (ChatProvider & { api: "chat"; label: string; rpm: number }) | { id: "openai"; api: "responses"; label: string; model: string; rpm: number };
+export type CoachProvider =
+  | (ChatProvider & { api: "chat"; label: string; rpm: number })
+  | { id: "openai"; api: "responses"; label: string; model: string; rpm: number }
+  | { id: "claude"; api: "claude"; label: string; model: string; rpm: number };
 
-const PER_MINUTE: Record<string, number> = { groq: 25, openrouter: 16, gemini: 10, openai: 60 };
+const PER_MINUTE: Record<string, number> = { claude: 50, groq: 25, openrouter: 16, gemini: 10, openai: 60 };
 
 export async function coachProviders(): Promise<CoachProvider[]> {
   const e = env();
   const all: CoachProvider[] = [];
+  if (e.ANTHROPIC_API_KEY) all.push({ id: "claude", api: "claude", label: "Claude", model: e.ANTHROPIC_MODEL, rpm: PER_MINUTE.claude! });
   if (e.GROQ_API_KEY) {
     const oss = e.GROQ_MODEL.startsWith("openai/gpt-oss");
     all.push({
@@ -110,14 +116,17 @@ export async function* streamCoach(opts: {
       const stream =
         p.api === "chat"
           ? streamChat(p, { instructions: opts.compactInstructions ?? opts.instructions, input: opts.input, tools: opts.tools, signal: opts.signal })
-          : streamResponse({ instructions: opts.instructions, input: opts.input, tools: opts.tools, effort: opts.effort, signal: opts.signal });
+          : p.api === "claude"
+            ? streamClaude({ instructions: opts.instructions, input: opts.input, tools: opts.tools, effort: opts.effort, signal: opts.signal })
+            : streamResponse({ instructions: opts.instructions, input: opts.input, tools: opts.tools, effort: opts.effort, signal: opts.signal });
       for await (const e of stream) {
         if (e.type === "delta" || e.type === "call") said = true;
         yield e;
       }
       return;
     } catch (err) {
-      if (opts.signal?.aborted || said) throw err;
+      // A refusal is an answer: asking another model the same thing would only look for a yes.
+      if (opts.signal?.aborted || said || err instanceof CoachRefusal) throw err;
       // Before any words, every failure moves on: the next provider, then the offline coach. A provider that
       // refuses outright (a bad key or model) rests longer than a busy one, so it is not asked every message.
       const retry = err instanceof ProviderError ? err.retryable : /busy|timed? ?out|5\d\d/i.test(String((err as Error)?.message));

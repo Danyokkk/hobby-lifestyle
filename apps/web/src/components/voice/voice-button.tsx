@@ -17,6 +17,11 @@ type Recognition = {
   onerror: ((e: { error: string }) => void) | null;
 };
 
+/** Listening language: English, Russian or Greek. */
+function listenLang(lang: string): string {
+  return lang === "ru" ? "ru-RU" : lang === "el" ? "el-GR" : "en-US";
+}
+
 function getRecognition(): Recognition | null {
   if (typeof window === "undefined") return null;
   const C = (window as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition })
@@ -79,7 +84,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     // Browser-only recognition: nothing is recorded or uploaded; the browser's words are the final text.
     if ((provider === "browser" && support.browser) || (!support.record && support.browser)) {
       const rec = getRecognition()!;
-      rec.lang = lang === "ru" ? "ru-RU" : "en-US";
+      rec.lang = listenLang(lang);
       rec.interimResults = true;
       rec.continuous = false;
       let text = "";
@@ -126,7 +131,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     let live = "";
     const rec = provider === "server" ? null : getRecognition();
     if (rec) {
-      rec.lang = lang === "ru" ? "ru-RU" : "en-US";
+      rec.lang = listenLang(lang);
       rec.interimResults = true;
       rec.continuous = true;
       rec.onresult = (e) => {
