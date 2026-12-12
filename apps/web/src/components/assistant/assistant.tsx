@@ -3,7 +3,7 @@ import { useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, Check, Clock, Mic, Plus, Settings2, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, Zap, Loader2 } from "lucide-react";
+import { ArrowUp, AudioLines, Check, Clock, Keyboard, Mic, Plus, Settings2, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, Zap, Loader2 } from "lucide-react";
 import { updateProfileAction } from "@/app/actions";
 import { useDictation, voiceSupport, type SttProvider } from "@/components/voice/voice-button";
 import { useLang } from "@/lib/i18n-client";
@@ -67,8 +67,14 @@ function speak(text: string, lang?: string, onEnd?: () => void) {
   const u = new SpeechSynthesisUtterance(clean);
   if (lang) u.lang = lang;
   u.rate = 1.05;
-  u.onend = () => onEnd?.();
-  u.onerror = () => onEnd?.();
+  let ended = false;
+  const end = () => {
+    if (ended) return;
+    ended = true;
+    onEnd?.();
+  };
+  u.onend = end;
+  u.onerror = end;
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
@@ -135,6 +141,57 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   );
   const holding = React.useRef(false);
 
+  // Talk mode: a spoken conversation. It listens, answers out loud, then listens again, until you end it.
+  const [talk, setTalk] = React.useState(false);
+  const talkRef = React.useRef(false);
+  const [speaking, setSpeaking] = React.useState(false);
+  const say = (words: string, lang: string, onEnd: () => void) => {
+    setSpeaking(true);
+    speak(words, lang, () => {
+      setSpeaking(false);
+      onEnd();
+    });
+  };
+  const startTalk = () => {
+    // iOS lets a page speak only after a tap: a silent utterance inside this tap unlocks the voice for the replies.
+    try {
+      const u = new SpeechSynthesisUtterance(" ");
+      u.volume = 0;
+      speechSynthesis.speak(u);
+    } catch {
+      /* no speech synthesis: replies are shown, not spoken */
+    }
+    talkRef.current = true;
+    setTalk(true);
+    setOpen(true);
+    void dictation.start();
+  };
+  const endTalk = () => {
+    if (!talkRef.current) return;
+    talkRef.current = false;
+    setTalk(false);
+    dictation.stop();
+    if (typeof window !== "undefined" && "speechSynthesis" in window) speechSynthesis.cancel();
+    setSpeaking(false);
+  };
+  const closePanel = () => {
+    endTalk();
+    setOpen(false);
+  };
+  /** The big circle: interrupt the reply, stop listening (and send), or start listening. */
+  const tapTalk = () => {
+    if (speaking) return speechSynthesis.cancel(); // the reply's end handler starts listening again
+    if (dictation.listening) return dictation.stop();
+    if (!busy && !dictation.busy) void dictation.start();
+  };
+  const talkPhase: "listening" | "thinking" | "speaking" | "idle" = speaking ? "speaking" : dictation.listening ? "listening" : busy || dictation.busy ? "thinking" : "idle";
+  const startTalkRef = React.useRef(startTalk);
+  const closeRef = React.useRef(closePanel);
+  React.useEffect(() => {
+    startTalkRef.current = startTalk;
+    closeRef.current = closePanel;
+  });
+
   // The listener below is set up once per thread; it calls the latest send (current page, busy flag, voice setting).
   const sendRef = React.useRef(send);
   React.useEffect(() => {
@@ -142,7 +199,8 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   });
   React.useEffect(() => {
     const onOpen = (e: Event) => {
-      const d = (e as CustomEvent<{ prompt?: string; voice?: boolean }>).detail ?? {};
+      const d = (e as CustomEvent<{ prompt?: string; voice?: boolean; talk?: boolean }>).detail ?? {};
+      if (d.talk) return startTalkRef.current();
       setOpen(true);
       if (d.prompt) void sendRef.current(d.prompt, Boolean(d.voice));
       else setTimeout(() => inputRef.current?.focus(), 250);
@@ -150,9 +208,10 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "j") {
         e.preventDefault();
-        setOpen((o) => !o);
+        if (openRef.current) closeRef.current();
+        else setOpen(true);
       }
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closeRef.current();
     };
     window.addEventListener("hobby:assistant", onOpen);
     window.addEventListener("keydown", onKey);
@@ -206,7 +265,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
           if (ev.type === "tool" && ev.label) setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, tools: [...x.tools, ev.label!] } : x)));
           if (ev.type === "effect" && ev.effect) {
             // The coach acts on the real screen; on a phone the panel steps aside so the person sees it.
-            if (runEffect(ev.effect, { push: router.push, close: () => setOpen(false), narrow: window.innerWidth < 640 })) refresh = true;
+            if (runEffect(ev.effect, { push: router.push, close: () => !talkRef.current && setOpen(false), narrow: window.innerWidth < 640 })) refresh = true;
           }
           if (ev.type === "notice" && ev.kind) setBusyNotice({ kind: ev.kind, until: Date.now() + Math.min(3600, ev.retryAfter ?? 30) * 1000 });
           if (ev.type === "error") setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, error: true, content: x.content || (ev.message ?? "Something went wrong.") } : x)));
@@ -215,11 +274,11 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
       }
       if (refresh) router.refresh();
       const spoken = voice || viaVoice.current;
-      // Hands-free: after the reply (read aloud or not) it listens again, as long as the panel is open.
+      // Hands-free and Talk mode: after the reply (read aloud or not) it listens again, while the panel is open.
       const listenAgain = () => {
-        if (spoken && voice && openRef.current && loadVoice().handsFree) setTimeout(() => void dictation.start(), 300);
+        if (spoken && voice && openRef.current && (loadVoice().handsFree || talkRef.current)) setTimeout(() => void dictation.start(), 300);
       };
-      if (spoken && loadVoice().replies && full) speak(full, voiceLang === "ru" ? "ru-RU" : "en-US", listenAgain);
+      if (spoken && (loadVoice().replies || talkRef.current) && full) say(full, voiceLang === "ru" ? "ru-RU" : "en-US", listenAgain);
       else listenAgain();
     } catch (e) {
       if ((e as Error).name !== "AbortError") setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, pending: false, error: true, content: "I could not reach the server. Try again." } : x)));
@@ -270,19 +329,23 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             exit={{ opacity: 0, y: 24, scale: 0.96, filter: "blur(6px)" }}
             transition={{ duration: 0.32, ease }}
             style={{ originX: 1, originY: 1 }}
-            className="fixed inset-x-2 bottom-2 top-16 z-[55] flex flex-col overflow-hidden rounded-[26px] border border-line bg-surface shadow-[var(--shadow-float)] sm:inset-x-auto sm:right-5 sm:top-auto sm:h-[min(680px,calc(100dvh-40px))] sm:w-[420px] lg:bottom-5"
+            className={cn(
+              "fixed inset-x-2 bottom-[max(0.5rem,env(safe-area-inset-bottom))] z-[55] flex flex-col overflow-hidden rounded-[26px] border border-line bg-surface shadow-[var(--shadow-float)] sm:inset-x-auto sm:right-5 sm:w-[420px] lg:bottom-5",
+              // Talking: a compact bar, so what the coach points at on screen stays visible.
+              talk ? (notice ? "h-[min(500px,80dvh)]" : "h-[min(390px,72dvh)]") : "top-16 sm:top-auto sm:h-[min(680px,calc(100dvh-40px))]",
+            )}
             role="dialog"
             aria-label={t("Hobby Lifestyle Coach")}
             data-coach-panel
           >
-            <div className="flex items-center gap-3 border-b border-line px-4 py-3">
+            <div className="flex items-center gap-2.5 border-b border-line px-3.5 py-3 sm:gap-3 sm:px-4">
               <motion.span className="orb grid size-9 place-items-center rounded-full" animate={busy ? { rotate: 360 } : { rotate: 0 }} transition={busy ? { duration: 2, repeat: Infinity, ease: "linear" } : {}}>
                 <Sparkles className="size-4 text-white" />
               </motion.span>
               <div className="min-w-0 flex-1">
-                <div className="text-[15px] font-semibold text-ink">{t("Your coach")}</div>
-                <div className="flex items-center gap-1 text-[12px] text-muted">
-                  <span className={cn("size-1.5 rounded-full", busyNotice ? "bg-accent" : "bg-green")} /> {busy ? t("Thinking…") : voice.handsFree ? t("Hands-free is on") : (
+                <div className="truncate text-[15px] font-semibold text-ink">{t("Your coach")}</div>
+                <div className="flex min-w-0 items-center gap-1 truncate whitespace-nowrap text-[12px] text-muted">
+                  <span className={cn("size-1.5 rounded-full", busyNotice ? "bg-accent" : "bg-green")} /> {talk ? t("Voice conversation") : busy ? t("Thinking…") : voice.handsFree ? t("Hands-free is on") : (
                     <>
                       {t("Chat or talk")}
                       {/* The shortcut only where there is a keyboard, in that keyboard's words. */}
@@ -294,6 +357,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                   )}
                 </div>
               </div>
+              <div className="-mr-1 flex shrink-0 items-center">
               <button onClick={() => setVoice({ replies: !voice.replies })} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={voice.replies ? t("Mute spoken replies") : t("Speak replies")} aria-pressed={voice.replies}>
                 {voice.replies ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
               </button>
@@ -303,9 +367,10 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
               <button onClick={() => { setMsgs([]); setThreadId(undefined); }} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("New chat")}>
                 <Plus className="size-4" />
               </button>
-              <button onClick={() => setOpen(false)} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("Close")}>
+              <button onClick={closePanel} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("Close")}>
                 <X className="size-4" />
               </button>
+              </div>
             </div>
 
             {settings && (
@@ -336,16 +401,36 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                 {learning
                   ? t("Chats help the assistant get better for everyone: they are kept and reviewed by the Hobby Lifestyle team. You can switch this off any time in Settings → Privacy.")
                   : t("Your chats are not used for learning (you switched it off in Settings).")}
-                <button className="ml-2 font-semibold text-accent-deep" onClick={() => { setNotice(false); void updateProfileAction({ learningNoticeSeen: true }); }}>
+                <button className="tap ml-2 inline-block px-1 font-semibold text-accent-deep" onClick={() => { setNotice(false); void updateProfileAction({ learningNoticeSeen: true }); }}>
                   {t("Got it")}</button>
               </div>
             )}
 
+            {talk ? (
+              <TalkStage
+                phase={talkPhase}
+                level={dictation.level}
+                heard={text}
+                reply={[...msgs].reverse().find((m) => m.role === "assistant")}
+                onTap={tapTalk}
+                onType={() => {
+                  endTalk();
+                  setTimeout(() => inputRef.current?.focus(), 50);
+                }}
+                onEnd={closePanel}
+              />
+            ) : (
+            <>
             <div ref={scrollRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-4">
               {!msgs.length && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="pt-4">
                   <div className="text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">{t("Hi")}{" "}{firstName}!</div>
-                  <p className="mt-1 text-[14px] text-muted">{t("Ask me anything about your hobby, or tell me what to change. I can move sessions, add habits, start lessons and show you around. Press the mic and just talk.")}</p>
+                  <p className="mt-1 text-[14px] text-muted">{t("Ask me anything about your hobby, or tell me what to change. I can move sessions, add habits, start lessons and show you around.")}</p>
+                  {canTalk && (
+                    <button onClick={startTalk} data-ai-id="coach-talk" className="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[14px] font-semibold text-on-ink transition hover:opacity-90">
+                      <AudioLines className="size-4" /> {t("Talk with your coach")}
+                    </button>
+                  )}
                   <div className="mt-5 space-y-2">
                     {suggestions.map((s, i) => (
                       <motion.button key={s} initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.1 + i * 0.05 }} onClick={() => send(t(s))} className="flex w-full items-center gap-2 rounded-2xl border border-line px-3.5 py-2.5 text-left text-[14px] text-body transition hover:border-line-strong hover:bg-surface-2 hover:text-ink">
@@ -413,13 +498,13 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                   placeholder={dictation.listening ? t("Listening…") : dictation.busy ? t("Writing it down…") : t("Ask or tell me what to do…")}
                   maxLength={1500}
                   aria-label={t("Message to your coach")}
-                  className="max-h-32 min-h-9 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink outline-none placeholder:text-faint"
+                  className="max-h-32 min-h-9 min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] text-ink outline-none placeholder:truncate placeholder:text-faint"
                 />
                 <motion.button
                   type="button"
                   whileTap={{ scale: 0.9 }}
                   disabled={!canTalk}
-                  title={canTalk ? (voice.hold ? t("Hold to talk") : t("Talk")) : t("Voice is not supported in this browser. Type instead.")}
+                  title={canTalk ? (voice.hold ? t("Hold to dictate") : t("Dictate")) : t("Voice is not supported in this browser. Type instead.")}
                   onClick={() => !voice.hold && dictation.toggle()}
                   onPointerDown={() => {
                     if (!voice.hold || dictation.listening) return;
@@ -434,13 +519,18 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                     if (holding.current) dictation.stop();
                     holding.current = false;
                   }}
-                  className={cn("relative grid size-9 shrink-0 place-items-center rounded-full transition", dictation.listening ? "bg-accent text-on-accent" : "text-muted hover:bg-wash hover:text-ink")} aria-label={dictation.listening ? t("Stop") : t("Talk")} aria-busy={dictation.busy}>
+                  className={cn("relative grid size-9 shrink-0 place-items-center rounded-full transition", dictation.listening ? "bg-accent text-on-accent" : "text-muted hover:bg-wash hover:text-ink")} aria-label={dictation.listening ? t("Stop") : t("Dictate")} aria-busy={dictation.busy}>
                   {dictation.listening && <motion.span className="absolute inset-0 rounded-full bg-accent/40" animate={{ scale: [1, 1.4 + dictation.level], opacity: [0.6, 0] }} transition={{ duration: 0.9, repeat: Infinity }} />}
                   {dictation.listening ? <Square className="relative size-3.5 fill-current" /> : dictation.busy ? <Loader2 className="relative size-[18px] animate-spin" /> : <Mic className="relative size-[18px]" />}
                 </motion.button>
                 {busy ? (
                   <button type="button" onClick={() => abortRef.current?.abort()} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-on-ink" aria-label={t("Stop")}>
                     <Square className="size-3.5 fill-current" />
+                  </button>
+                ) : !text.trim() && canTalk && !dictation.listening ? (
+                  // Nothing typed: the round button starts a voice conversation (the mic beside it only dictates).
+                  <button type="button" onClick={startTalk} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-on-ink transition hover:opacity-90" aria-label={t("Talk with your coach")} title={t("Talk with your coach")}>
+                    <AudioLines className="size-[18px]" />
                   </button>
                 ) : (
                   <button type="submit" disabled={!text.trim()} className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-on-ink transition disabled:opacity-30" aria-label={t("Send")}>
@@ -450,10 +540,60 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
               </div>
               {text.length > 1200 && <p className="mt-1 px-3 text-right text-[11px] text-muted">{text.length} / 1500</p>}
             </form>
+            </>
+            )}
           </motion.div>
         )}
       </AnimatePresence>
     </>
+  );
+}
+
+/** Talk mode's stage: one big circle (tap to talk, stop or interrupt), what you said, and the coach's answer. */
+function TalkStage({ phase, level, heard, reply, onTap, onType, onEnd }: { phase: "listening" | "thinking" | "speaking" | "idle"; level: number; heard: string; reply?: Msg; onTap: () => void; onType: () => void; onEnd: () => void }) {
+  const t = useT();
+  const status = { listening: t("Listening… just talk"), thinking: t("Thinking…"), speaking: t("Speaking. Tap to interrupt."), idle: t("Tap the circle and talk") }[phase];
+  const tapLabel = { listening: t("Stop and send"), thinking: t("Thinking…"), speaking: t("Interrupt"), idle: t("Start talking") }[phase];
+  return (
+    <div className="flex min-h-0 flex-1 flex-col items-center px-5 pb-4 pt-5 text-center">
+      <button onClick={onTap} disabled={phase === "thinking"} aria-label={tapLabel} data-ai-id="talk-orb" className="relative grid size-24 shrink-0 place-items-center rounded-full outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-surface">
+        {phase === "listening" && <motion.span className="absolute inset-0 rounded-full bg-accent/30" animate={{ scale: [1, 1.25 + level * 0.6], opacity: [0.7, 0] }} transition={{ duration: 1, repeat: Infinity }} />}
+        {phase === "speaking" && <motion.span className="absolute inset-0 rounded-full border-2 border-accent/50" animate={{ scale: [1, 1.3], opacity: [0.8, 0] }} transition={{ duration: 1.4, repeat: Infinity }} />}
+        <motion.span
+          className="orb relative grid size-24 place-items-center rounded-full"
+          animate={phase === "thinking" ? { rotate: 360 } : phase === "listening" ? { scale: 1 + level * 0.12 } : { scale: 1, rotate: 0 }}
+          transition={phase === "thinking" ? { duration: 2, repeat: Infinity, ease: "linear" } : { duration: 0.15 }}
+        >
+          {phase === "listening" ? <Mic className="size-8 text-white" /> : phase === "speaking" ? <Volume2 className="size-8 text-white" /> : phase === "thinking" ? <Sparkles className="size-8 text-white" /> : <AudioLines className="size-8 text-white" />}
+        </motion.span>
+      </button>
+      <div role="status" aria-live="polite" className="mt-4 text-[15px] font-semibold text-ink">{status}</div>
+      <div className="mt-3 min-h-0 w-full flex-1 space-y-2 overflow-y-auto text-[14px] leading-relaxed">
+        {heard && phase !== "speaking" && <p className="italic text-muted">“{heard}”</p>}
+        {reply && (phase === "speaking" || phase === "idle" || !heard) && reply.content && (
+          <div className="text-left text-body">
+            {reply.tools.length > 0 && (
+              <div className="mb-1.5 flex flex-wrap justify-center gap-1.5">
+                {reply.tools.map((x, i) => (
+                  <span key={i} className="inline-flex items-center gap-1 rounded-full bg-accent-wash px-2.5 py-1 text-[12px] font-medium text-accent-deep">
+                    <Check className="size-3" /> {x}
+                  </span>
+                ))}
+              </div>
+            )}
+            <Rich text={reply.content} />
+          </div>
+        )}
+      </div>
+      <div className="mt-3 flex w-full gap-2">
+        <button onClick={onType} className="inline-flex flex-1 items-center justify-center gap-2 rounded-full border border-line-strong px-4 py-2.5 text-[14px] font-medium text-ink transition hover:bg-wash">
+          <Keyboard className="size-4" /> {t("Type instead")}
+        </button>
+        <button onClick={onEnd} data-ai-id="talk-end" className="inline-flex flex-1 items-center justify-center gap-2 rounded-full bg-red-bg px-4 py-2.5 text-[14px] font-semibold text-red transition hover:opacity-90">
+          <X className="size-4" /> {t("End talk")}
+        </button>
+      </div>
+    </div>
   );
 }
 

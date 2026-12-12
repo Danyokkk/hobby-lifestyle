@@ -5,7 +5,7 @@ import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "motion/react";
-import { ArrowRight, CalendarClock, CalendarPlus, CalendarX2, Check, ChevronRight, Clock, Flame, Play, Plus, Repeat, Sparkles, Target, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import { ArrowRight, AudioLines, CalendarClock, CalendarPlus, CalendarX2, Check, ChevronRight, Clock, Flame, Play, Plus, Repeat, Sparkles, Target, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
 import { toast } from "sonner";
 import { PHASES, phaseOf } from "@/lib/lesson";
 import { TenMinutes } from "@/components/app/ten-minutes";
@@ -59,6 +59,8 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
         <motion.div variants={fadeUp} className="flex flex-wrap gap-2">
           <Button variant="outline" onClick={() => openAssistant()} data-tour="ask" data-ai-id="ask-coach">
             <Sparkles className="text-accent" /> {t("Ask your coach")}</Button>
+          <Button variant="outline" onClick={() => openAssistant(undefined, { talk: true })} data-ai-id="talk-coach" aria-label={t("Talk with your coach")}>
+            <AudioLines /> {t("Talk")}</Button>
           <Button asChild variant="ghost">
             <Link href="/new" data-ai-id="new-goal">
               <Plus /> {t("New goal")}</Link>
@@ -104,7 +106,7 @@ export function TodayView({ data, firstName }: { data: Data; firstName: string }
           <motion.section variants={fadeUp}>
             <div className="mb-3 flex items-center justify-between">
               <h2 className="text-[17px] font-semibold">{t("Your goals")}</h2>
-              <Link href="/goals" className="text-[13px] text-muted hover:text-ink">
+              <Link href="/goals" className="tap text-[13px] text-muted hover:text-ink">
                 {t("All goals →")}</Link>
             </div>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -329,7 +331,7 @@ function MovedNotices({ rows, onOpen }: { rows: SessionWithGoal[]; onOpen: (r: S
   return (
     <div className="space-y-2" data-ai-id="moved-notice">
       {shown.map((r) => (
-        <motion.div key={r.s.id} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3 sm:flex-nowrap">
+        <motion.div key={r.s.id} layout initial={{ y: 6 }} animate={{ y: 0 }} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3 sm:flex-nowrap">
           <span className="icon-frame grid size-9 shrink-0 place-items-center rounded-xl">
             <CalendarClock className="size-[18px]" aria-hidden />
           </span>
@@ -373,7 +375,7 @@ function UpNext({ rows, onOpen }: { rows: SessionWithGoal[]; onOpen: (r: Session
     <section className="card p-4 sm:p-5" data-ai-id="up-next">
       <div className="mb-2 flex items-center justify-between">
         <h2 className="text-[17px] font-semibold">{t("Up next")}</h2>
-        <Link href="/calendar?view=week" className="text-[13px] text-muted hover:text-ink" data-ai-id="open-planner">
+        <Link href="/calendar?view=week" className="tap text-[13px] text-muted hover:text-ink" data-ai-id="open-planner">
           {t("Open planner →")}
         </Link>
       </div>
@@ -508,7 +510,7 @@ function HabitsCard({ habits }: { habits: Data["habits"] }) {
     <div className="card p-5" data-tour="habits">
       <div className="mb-3 flex items-center justify-between">
         <h2 className="text-[17px] font-semibold">{t("Daily habits")}</h2>
-        <Link href="/habits" className="text-[13px] text-muted hover:text-ink">
+        <Link href="/habits" className="tap text-[13px] text-muted hover:text-ink">
           {t("Manage →")}</Link>
       </div>
       {habits.length ? (
@@ -612,8 +614,8 @@ function CoachNotes({ notes }: { notes: CoachNote[] }) {
         return (
           <motion.div
             key={n.id}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ y: 6 }}
+            animate={{ y: 0 }}
             transition={{ delay: 0.15 + i * 0.06 }}
             className={cn("flex min-w-[86%] snap-start items-center gap-3 rounded-2xl border border-line bg-surface p-3 md:min-w-0", notes.length === 1 && "min-w-full")}
           >
@@ -651,7 +653,7 @@ function WeekCard({ rows, onOpen, goals, minutes }: { rows: SessionWithGoal[]; o
         <h2 className="text-[17px] font-semibold">{t("This week")}</h2>
         <span className="flex items-center gap-3 text-[13px] text-muted">
           <span className="tabular">{t("{done} of {total} done", { done, total: rows.length })}</span>
-          <Link href="/calendar" className="hover:text-ink">
+          <Link href="/calendar" className="tap hover:text-ink">
             {t("Calendar →")}
           </Link>
         </span>
