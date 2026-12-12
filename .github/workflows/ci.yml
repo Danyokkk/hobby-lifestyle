@@ -64,6 +64,7 @@ jobs:
             -e APP_SECRET=ci-placeholder-secret-not-real \
             -e PUBLIC_URL=http://localhost:8080 \
             -e DISABLE_JOBS=1 \
+            -e DEMO_PER_HOUR=500 \
             hobby-lifestyle
           for i in $(seq 1 60); do
             if curl -sf http://localhost:8080/ping >/dev/null && curl -sf http://localhost:8080/ >/dev/null; then
