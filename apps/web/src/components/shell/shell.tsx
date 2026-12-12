@@ -3,6 +3,7 @@ import { useLang, useT } from "@/lib/i18n-client";
 import { plural } from "@/lib/i18n";
 import * as React from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { DropdownMenu as DM } from "radix-ui";
@@ -15,10 +16,15 @@ import { AnimatedIcon, FlameIcon } from "@/components/ui/animated-icon";
 import { NotificationBell } from "./notifications";
 import { Avatar, Kbd, Tip } from "@/components/ui/primitives";
 import { NAV } from "./nav";
-import { CommandPalette } from "./command";
-import { ShortcutsSheet } from "./shortcuts";
+// Opened on demand (⌘K, ⌘/): loaded after the page is ready, not with it.
+const CommandPalette = dynamic(() => import("./command").then((m) => m.CommandPalette), { ssr: false });
+const ShortcutsSheet = dynamic(() => import("./shortcuts").then((m) => m.ShortcutsSheet), { ssr: false });
 import { Logo } from "./logo";
 import { useDark, useStoredFlag } from "@/lib/hooks";
+
+/** The main tabs are fetched whole ahead of time, so switching between them shows the page at once. */
+const PREFETCH = new Set(["/today", "/calendar", "/goals", "/habits", "/stats"]);
+const prefetchFor = (href: string) => (PREFETCH.has(href) ? true : undefined);
 
 export type ShellUser = {
   name: string;
@@ -63,7 +69,19 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    // Warm the palette's code while the browser is idle, so ⌘K still opens instantly.
+    const warm = () => {
+      void import("./command");
+      void import("./shortcuts");
+    };
+    // Safari has no requestIdleCallback: a short timer instead.
+    const idle = typeof window.requestIdleCallback === "function" ? window.requestIdleCallback(warm, { timeout: 5000 }) : null;
+    const timer = idle === null ? setTimeout(warm, 3000) : null;
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      if (idle !== null) window.cancelIdleCallback(idle);
+      if (timer !== null) clearTimeout(timer);
+    };
   }, []);
 
   const toggleCollapsed = () => setCollapsed(!collapsed);
@@ -212,6 +230,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
             )}
             <Link
               href={item.href}
+              prefetch={prefetchFor(item.href)}
               data-tour={item.tour}
               className={cn("relative flex min-w-0 max-w-16 flex-1 flex-col items-center gap-0.5 py-1 text-[11px]", active ? "text-ink" : "text-faint")}
             >
@@ -246,6 +265,7 @@ function SideLink({
     <motion.div initial="rest" whileHover="hover" animate="rest">
       <Link
         href={item.href}
+        prefetch={prefetchFor(item.href)}
         data-tour={item.tour}
         className={cn(
           "relative flex h-10 items-center gap-3 rounded-full px-3.5 text-[14px] font-medium transition-colors",

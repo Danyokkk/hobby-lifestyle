@@ -25,6 +25,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@hobby/config", "@hobby/db"],
   serverExternalPackages: ["postgres", "web-push"],
   poweredByHeader: false,
+  experimental: {
+    // Tabs you just visited come back from the browser's router cache for 30 s, and the main tabs prefetched
+    // in full stay fresh for 2 minutes. Any change calls router.refresh(), which clears this cache.
+    staleTimes: { dynamic: 30, static: 120 },
+  },
   turbopack: {
     rules: {
       "*.css": { loaders: ["@tailwindcss/turbopack"], as: "*.css" },
