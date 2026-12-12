@@ -14,6 +14,9 @@ import { cn } from "@/lib/utils";
 import { useClientValue } from "@/lib/hooks";
 import { knowledgeDeleteAction, knowledgeSaveAction, knowledgeStatusAction, liveAction, runReviewAction, saveAiSettingsAction, unlockAdminAction } from "./actions";
 
+import type { AppStatistics, FeedRow, Insight } from "@/server/admin-stats";
+import { ActivityTab, InsightsTab, NotifyTab, StatsTab } from "./admin-tabs";
+
 type Live = Awaited<ReturnType<typeof liveConversations>>;
 type Knowledge = Awaited<ReturnType<typeof knowledgeList>>;
 
@@ -62,7 +65,13 @@ export function AdminView({
   settings,
   heartbeat,
   metrics,
+  stats,
+  feed,
+  insights,
 }: {
+  stats: AppStatistics;
+  feed: FeedRow[];
+  insights: Insight[];
   metrics?: Awaited<ReturnType<typeof goalMetrics>>;
   overview: Awaited<ReturnType<typeof adminOverview>>;
   live: Live;
@@ -73,7 +82,7 @@ export function AdminView({
   heartbeat: Awaited<ReturnType<typeof reviewerHeartbeat>>;
 }) {
   const router = useRouter();
-  const [tab, setTab] = React.useState<"live" | "knowledge" | "learning" | "settings" | "users">("live");
+  const [tab, setTab] = React.useState<"stats" | "activity" | "insights" | "notify" | "live" | "knowledge" | "learning" | "settings" | "users">("stats");
   const [live, setLive] = React.useState(initialLive);
   const [watching, setWatching] = React.useState(true);
   const [selected, setSelected] = React.useState<string | null>(initialLive[0]?.id ?? null);
@@ -98,8 +107,8 @@ export function AdminView({
     <div>
       <PageHeader
         eyebrow="Admin"
-        title="Assistant control room"
-        subtitle="Every conversation, what the assistant learned from it, and the knobs. The loop runs by itself; you watch and correct."
+        title="Admin"
+        subtitle="The whole app: statistics, everything people do, what to improve, notifications, and the coach's conversations, learning and settings."
         actions={
           <Button
             variant="accent"
@@ -159,19 +168,29 @@ export function AdminView({
         </section>
       )}
 
+      <div className="-mx-1 mb-5 overflow-x-auto px-1 pb-1">
       <Segmented
-        className="mb-5"
         value={tab}
         onChange={setTab}
         layoutId="admin-tab"
         options={[
-          { value: "live", label: "Live" },
+          { value: "stats", label: "Statistics" },
+          { value: "activity", label: "Activity" },
+          { value: "insights", label: `Insights${insights.length ? ` (${insights.length})` : ""}` },
+          { value: "notify", label: "Notify" },
+          { value: "live", label: "Live chats" },
           { value: "knowledge", label: `Knowledge (${knowledge.length})` },
           { value: "learning", label: "Learning runs" },
           { value: "settings", label: "AI settings" },
           { value: "users", label: "Users" },
         ]}
       />
+      </div>
+
+      {tab === "stats" && <StatsTab stats={stats} />}
+      {tab === "activity" && <ActivityTab initial={feed} />}
+      {tab === "insights" && <InsightsTab insights={insights} />}
+      {tab === "notify" && <NotifyTab users={users.map((u) => ({ id: u.id, name: u.name, email: u.email, isDemo: u.isDemo }))} />}
 
       {tab === "live" && (
         <div className="grid gap-4 lg:grid-cols-[340px_minmax(0,1fr)]">
