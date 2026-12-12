@@ -21,7 +21,8 @@ import { PHASES, levelOfWeek, phaseOf, quickSteps } from "@/lib/lesson";
 import { queueCompletion } from "@/components/app/pending-sync";
 import type { LibraryItem } from "@hobby/db";
 import { CoachPanel, type CoachMsg } from "./coach-panel";
-import { LiveCue } from "./live-cue";
+import { LiveComments, type CueEvent } from "./live-cue";
+import type { Insight } from "@/server/lesson-insights";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
 
 /** "1 focused minute." / "12 focused minutes." (and the Russian plural forms). */
@@ -62,7 +63,7 @@ const key = (id: string) => `hl.lesson.${id}`;
 
 type Tab = "coach" | "steps" | "tutorials" | "notes";
 
-export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: SessionWithGoal; quick?: number; library?: LibraryItem[]; weeks?: number }) {
+export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] }: { row: SessionWithGoal; quick?: number; library?: LibraryItem[]; weeks?: number; insights?: Insight[] }) {
   const t = useT();
   const lang = useLang();
   const router = useRouter();
@@ -113,6 +114,27 @@ export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: Sessi
     },
   ]);
   const say = React.useCallback((text: string) => setMsgs((m) => [...m, { id: `l-${Date.now()}-${m.length}`, role: "coach", local: true, text }]), []);
+
+  // The coach's answers and a saved note also float up beside the timer.
+  const [cueEvent, setCueEvent] = React.useState<CueEvent | null>(null);
+  const floated = React.useRef(new Set<string>());
+  React.useEffect(() => {
+    const m = msgs[msgs.length - 1];
+    if (!m || m.role !== "coach" || m.local || m.pending || !m.text || floated.current.has(m.id)) return;
+    floated.current.add(m.id);
+    const line = m.text.replace(/\*\*/g, "").split(/(?<=[.!?])\s/)[0]!.slice(0, 140);
+    const id = setTimeout(() => setCueEvent({ n: Date.now(), text: line, kind: "coach" }), 0);
+    return () => clearTimeout(id);
+  }, [msgs]);
+  const noted = React.useRef(false);
+  React.useEffect(() => {
+    if (noted.current || note.trim().length < 3 || note === s.note) return;
+    const id = setTimeout(() => {
+      noted.current = true;
+      setCueEvent({ n: Date.now(), text: t("Noted. I'll bring this up in your next lesson."), kind: "note" });
+    }, 2500);
+    return () => clearTimeout(id);
+  }, [note, s.note, t]);
 
   // Resume where they left off (after a reload, or coming back from practising away from the screen).
   React.useEffect(() => {
@@ -462,17 +484,19 @@ export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: Sessi
                   {step.tip && <p className="mx-auto mt-2 line-clamp-2 max-w-xl text-[clamp(14px,2dvh,17px)] leading-relaxed text-white/65 [@media(max-height:740px)]:hidden">{step.tip}</p>}
                 </motion.div>
               </AnimatePresence>
-              <LiveCue key={index} hobby={row.g.hobby} phase={phases[index]!} step={index} tip={step.tip} left={left} total={total} running={running} color={row.g.color} lang={lang} onAsk={askAbout} />
-
-              <div className="relative my-[clamp(10px,2.6dvh,36px)] grid aspect-square w-[min(64vw,27dvh,300px)] shrink-0 [@media(max-height:640px)]:w-[min(64vw,22dvh,300px)] place-items-center lg:w-[min(64vw,38dvh,300px)]">
+              {/* The timer, with the coach's live comments appearing around it */}
+              <div data-ai-id="timer-stage" className="relative my-[clamp(2px,1dvh,16px)] w-full max-w-[760px] shrink-0 py-[clamp(22px,4.6dvh,52px)]">
+              <div className="relative mx-auto grid aspect-square w-[min(64vw,27dvh,300px)] shrink-0 [@media(max-height:640px)]:w-[min(64vw,22dvh,300px)] place-items-center lg:w-[min(64vw,38dvh,300px)]">
                 <svg viewBox="0 0 300 300" className="absolute inset-0 size-full -rotate-90">
                   <circle cx="150" cy="150" r="140" stroke="rgb(255 255 255 / 8%)" strokeWidth="10" fill="none" />
                   <motion.circle cx="150" cy="150" r="140" stroke={row.g.color} strokeWidth="10" fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * 140} animate={{ strokeDashoffset: 2 * Math.PI * 140 * (1 - progress) }} transition={{ duration: 0.9, ease: "linear" }} />
                 </svg>
                 <div className="relative text-center">
                   <div className="tabular text-[clamp(40px,7.5dvh,64px)] font-bold leading-none tracking-[-0.04em]">{fmt(left)}</div>
-                  <div className="mt-2 text-[12px] text-white/50">{running ? t("Focus. Space to pause.") : t("Press play when ready")}</div>
+                  <div className="mt-2 text-[12px] text-white/50 [@media(max-height:640px)]:hidden">{running ? t("Focus. Space to pause.") : t("Press play when ready")}</div>
                 </div>
+              </div>
+              <LiveComments insights={insights} hobby={row.g.hobby} phase={phases[index]!} step={index} tip={step.tip} left={left} total={total} running={running} started={elapsed > 0} color={row.g.color} lang={lang} event={cueEvent} onAsk={askAbout} />
               </div>
 
               <div className="flex shrink-0 items-center gap-3">

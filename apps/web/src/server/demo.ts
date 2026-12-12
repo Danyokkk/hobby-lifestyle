@@ -59,6 +59,10 @@ export async function seedDemo(userId: string) {
   // shows how a missed session is handled (calmly, no "missed" pile).
   const lastDone = [...rows].reverse().find((r) => r.status === "done");
   if (lastDone) Object.assign(lastDone, { status: "planned", doneAt: null, focusSeconds: 0 });
+  // What a real person writes after a lesson: the lesson screen's live comments pick these up.
+  const finished = rows.filter((r) => r.status === "done").reverse();
+  if (finished[0]) Object.assign(finished[0], { note: "The change from G to C is still slow, and the B string buzzes.", mood: 3, focusSeconds: 19 * 60 });
+  if (finished[1]) Object.assign(finished[1], { note: "Fun one: strumming felt easier today.", mood: 4 });
   // Always a lesson today, so "Next up" and the Today list are never empty in a demo.
   if (!rows.some((r) => r.date === today)) {
     const next = rows.find((r) => r.status === "planned" && r.date > today);

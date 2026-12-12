@@ -24,6 +24,20 @@ test("the lesson screen fits every iPhone height", async ({ page }) => {
       };
     });
     expect(m.overlap ?? 0).toBeLessThanOrEqual(0);
+    // The coach's comments around the timer never cover the clock or the controls, and stay on screen.
+    await page.waitForTimeout(1800);
+    const clash = await page.evaluate(() => {
+      const r = (e: Element | null) => e?.getBoundingClientRect();
+      const hit = (a?: DOMRect, b?: DOMRect) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const clock = r([...document.querySelectorAll(".tabular")].find((e) => /^\d{2}:\d{2}$/.test(e.textContent ?? "")) ?? null);
+      const play = r(document.querySelector('button[aria-label="Play"], button[aria-label="Pause"]'));
+      const cues = [...document.querySelectorAll('[data-ai-id="live-cue"]')].map((e) => e.getBoundingClientRect());
+      const why = cues.map((c) => `${Math.round(c.left)},${Math.round(c.top)} ${Math.round(c.width)}x${Math.round(c.height)} clock=${hit(c, clock)} play=${hit(c, play)}`);
+      void why;
+      return { why: `${innerWidth}x${innerHeight} clock=${clock && [clock.left, clock.top, clock.right, clock.bottom].map(Math.round)} play=${play && [play.left, play.top, play.right, play.bottom].map(Math.round)} ${why.join(" ; ")}`, n: cues.length, bad: cues.filter((c) => hit(c, clock) || hit(c, play) || c.left < 0 || c.right > innerWidth + 1 || c.bottom > innerHeight).length };
+    });
+    expect(clash.n).toBeGreaterThan(0);
+    expect(clash.bad, clash.why).toBe(0);
     expect(m.tabsBottom ?? 0).toBeLessThanOrEqual(m.vh);
   }
 });
