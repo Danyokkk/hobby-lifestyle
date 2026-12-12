@@ -115,7 +115,8 @@ export function TourHost({ seen }: { seen: string[] }) {
   }, [step, pathname, router]);
 
   const close = React.useCallback(() => {
-    if (tour) void markTourSeenAction(tour.name);
+    // Best effort: if it does not save (say, the next page cut it off), the tour is offered again later.
+    if (tour) markTourSeenAction(tour.name).catch(() => {});
     setTour(null);
     setRect(null);
   }, [tour]);

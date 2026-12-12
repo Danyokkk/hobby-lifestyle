@@ -62,7 +62,7 @@ export function QuickAdd({
       description: r.moved ? t("{time} was taken, so {when}.", { time: start ?? "", when }) : `${t(goal.hobby)} · ${when} · ${minutes} ${t("min")}`,
       action: {
         label: t("Undo"),
-        onClick: () => void applyCoachOpsAction([{ op: "delete", id: r.id, title }]).then(() => router.refresh()),
+        onClick: () => void applyCoachOpsAction([{ op: "delete", id: r.id, title }]).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))),
       },
     });
     setText("");

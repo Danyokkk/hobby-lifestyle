@@ -349,7 +349,7 @@ function MovedNotices({ rows, onOpen }: { rows: SessionWithGoal[]; onOpen: (r: S
                 setHidden([...hidden, `${r.s.id}:${r.s.date}`]);
                 await skipSessionAction(r.s.id);
                 toast(t("Skipped. The rest of your plan stays the same."), {
-                  action: { label: t("Undo"), onClick: () => void reopenSessionAction(r.s.id).then(() => router.refresh()) },
+                  action: { label: t("Undo"), onClick: () => void reopenSessionAction(r.s.id).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))) },
                 });
                 router.refresh();
               }}
@@ -416,7 +416,7 @@ export function SessionRow({ row, onOpen }: { row: SessionWithGoal; onOpen: () =
           const r = await completeSessionAction(row.s.id);
           rewardToast(r?.reward, r?.milestone ? t("Milestone: {name}", { name: r.milestone }) : row.s.title, {
             label: t("Undo"),
-            run: () => void reopenSessionAction(row.s.id).then(() => router.refresh()),
+            run: () => void reopenSessionAction(row.s.id).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))),
           });
           router.refresh();
         }}

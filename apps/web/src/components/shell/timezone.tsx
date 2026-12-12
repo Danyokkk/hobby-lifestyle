@@ -6,7 +6,8 @@ import { updateProfileAction } from "@/app/actions";
 export function TimezoneSync({ current }: { current: string }) {
   React.useEffect(() => {
     const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
-    if (tz && tz !== current) void updateProfileAction({ timezone: tz });
+    // Best effort: if a page change cuts it off, the next page load tries again.
+    if (tz && tz !== current) updateProfileAction({ timezone: tz }).catch(() => {});
   }, [current]);
   return null;
 }
