@@ -61,6 +61,15 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 9: "the coach doesn't answer, or takes very long" (reported after pass 8)
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P0 | In Talk mode the coach's own voice from the speakers counted as the person talking over it: it cut itself off and waited | Only recognised words interrupt; the coach's own words (also misheard) are ignored |
+| P1 | After cutting in, a second microphone and recognition started while the first was still stopping: words lost, sometimes nothing heard | The same recognition takes down what they say; each listen waits for the last to let go |
+| P1 | A false cut-in sent near-silence to be written down, giving no answer or a wrong one | The handed-over microphone is gone; the normal listen works as before pass 8 |
+
+Measured on the live site before the fix: the server answered text and voice in 0.9 to 3 s with no errors, the panel opened in 32 ms with no long tasks. Checks after the fix: type check and lint clean; unit tests 120/120; talk, interruption and coach Playwright tests 9/9.
+
 ## Pass 8: talking over the coach, activity log, admin and notifications
 | Pri | Issue | Fix |
 | --- | --- | --- |

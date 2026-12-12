@@ -61,6 +61,13 @@
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
 
+### Fix: the coach stopped answering in Talk mode
+- Talking over the coach listened for loudness. On real speakers the coach's own voice counted as the person (system voices play outside the browser's echo cancellation), so it cut itself off and waited, looking like no answer. A second microphone and a second recognition, started on top of each other, made it slower and could fail.
+- Now only words interrupt: a cue ("wait", «стоп», «περίμενε») or at least two words of their own that are not in the reply. The coach's words coming back from the speakers, even misheard, are ignored. The same recognition keeps listening after they cut in and sends what they said, so nothing is lost and no second microphone starts. Each listen waits until the last one has let go of the microphone.
+- Without the browser's live recognition there is no voice interrupt; tapping the circle still interrupts. On iPhone and iPad it starts switched off (listening while speaking puts the phone's audio in call mode) and can be switched on in Voice settings.
+- Measured on the live site: text and voice answers take 0.9 to 3 seconds from the server; nothing on the server had slowed down.
+- Tests: `test/talk-activity.test.ts` (echo, misheard echo and word forms never interrupt; cues and their own words do, in three languages), `e2e/talk-interrupt.spec.ts` now plays the coach's echo before the person cuts in.
+
 ### Talk over the coach, like a phone call
 - **Interrupt by talking.** While the coach speaks in Talk mode, the microphone listens too (with echo cancellation). When you start talking it stops mid-sentence, listens to you and answers the new question. It first measures the room for 0.7 s so its own voice through the speakers does not count as you, and where the browser can recognise speech, words that match what it is saying are ignored as echo. Tapping the circle still interrupts too. Switch it off in Voice settings ("Interrupt the coach by talking over it").
 - **It knows it was cut off.** The coach is told which part of its answer you heard, so it answers what you just said instead of repeating itself. Your message is saved as you said it.
