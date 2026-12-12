@@ -36,6 +36,13 @@
       "when": 1797030272612,
       "tag": "0004_reschedule_and_events",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797098593325,
+      "tag": "0005_activity_and_notifications",
+      "breakpoints": true
     }
   ]
 }

@@ -51,6 +51,8 @@ export const session = hl.table(
     token: text("token").notNull().unique(),
     ipAddress: text("ip_address"),
     userAgent: text("user_agent"),
+    /** How this session was opened: google, email, passkey, demo (developer admin access needs google). */
+    signInMethod: text("sign_in_method"),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "cascade" }),
@@ -128,9 +130,14 @@ export const profile = hl.table("profile", {
   onboarded: boolean("onboarded").notNull().default(false),
   toursSeen: jsonb("tours_seen").$type<string[]>().notNull().default([]),
   lang: text("lang").notNull().default("en"),
+  /** Which notifications they get, by kind; a missing kind is on. */
+  notifyPrefs: jsonb("notify_prefs").$type<NotifyPrefs>().notNull().default({}),
   createdAt: created(),
   updatedAt: updated(),
 });
+
+export type NotifyKind = "security" | "achievement" | "announcement" | "coach" | "reminder";
+export type NotifyPrefs = Partial<Record<NotifyKind, { app?: boolean; push?: boolean }>>;
 
 export const goal = hl.table(
   "goal",
@@ -605,4 +612,54 @@ export const event = hl.table(
     at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index("event_name_at_idx").on(t.name, t.at)],
+);
+
+/* ---------------------------------------------------------------- Activity log and notifications */
+
+/**
+ * What people do in the app, tied to their account (unlike `event`): sign-ins and sign-ups (method, device,
+ * shortened IP), pages opened and actions taken. For the admin panel, the statistics, and the coach's view of
+ * their week. Removed with the account; rows older than 90 days are deleted.
+ */
+export const activity = hl.table(
+  "activity",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    /** sign_in | sign_up | sign_out | page | action */
+    kind: text("kind").notNull(),
+    /** The method (google, email, passkey, demo), the path, or the action's name. */
+    name: text("name").notNull(),
+    props: jsonb("props").$type<Record<string, string | number | boolean>>().notNull().default({}),
+    /** Browser and system, e.g. "Chrome on Windows". */
+    device: text("device"),
+    /** Shortened, never the full address: 203.0.113.x */
+    ip: text("ip"),
+    at: timestamp("at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("activity_user_at_idx").on(t.userId, t.at), index("activity_kind_at_idx").on(t.kind, t.at), index("activity_at_idx").on(t.at)],
+);
+
+/** Stored notifications (the bell's "Updates"): one per event, read on any device. */
+export const notification = hl.table(
+  "notification",
+  {
+    id: id(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    kind: text("kind").$type<NotifyKind>().notNull(),
+    /** One notification per event and person, e.g. "level-5" or "signin-<session>". */
+    key: text("key").notNull(),
+    /** Announcements carry their own text; other kinds are written on the client from `data`, in the app's language. */
+    title: text("title").notNull().default(""),
+    body: text("body").notNull().default(""),
+    href: text("href").notNull().default("/today"),
+    data: jsonb("data").$type<Record<string, string | number | boolean>>().notNull().default({}),
+    readAt: timestamp("read_at", { withTimezone: true }),
+    createdAt: created(),
+  },
+  (t) => [uniqueIndex("notification_user_key_idx").on(t.userId, t.key), index("notification_user_created_idx").on(t.userId, t.createdAt)],
 );
