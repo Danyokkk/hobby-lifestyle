@@ -894,4 +894,5 @@ export const RU: Record<string, string> = {
   "Open a session to change its day or time": "Открыть занятие, чтобы изменить день или время",
   "Move a session 15 minutes": "Сдвинуть занятие на 15 минут",
   "Move a session a day": "Сдвинуть занятие на день",
+  "Chat or talk": "Пишите или говорите",
 };

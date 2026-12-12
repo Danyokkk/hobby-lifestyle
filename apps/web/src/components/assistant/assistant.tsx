@@ -282,7 +282,16 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
               <div className="min-w-0 flex-1">
                 <div className="text-[15px] font-semibold text-ink">{t("Your coach")}</div>
                 <div className="flex items-center gap-1 text-[12px] text-muted">
-                  <span className={cn("size-1.5 rounded-full", busyNotice ? "bg-accent" : "bg-green")} /> {busy ? t("Thinking…") : voice.handsFree ? t("Hands-free is on") : t("Chat or talk · ⌘J")}
+                  <span className={cn("size-1.5 rounded-full", busyNotice ? "bg-accent" : "bg-green")} /> {busy ? t("Thinking…") : voice.handsFree ? t("Hands-free is on") : (
+                    <>
+                      {t("Chat or talk")}
+                      {/* The shortcut only where there is a keyboard, in that keyboard's words. */}
+                      <span className="hidden [@media(pointer:fine)]:inline" suppressHydrationWarning>
+                        {" · "}
+                        {typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘J" : "Ctrl+J"}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
               <button onClick={() => setVoice({ replies: !voice.replies })} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={voice.replies ? t("Mute spoken replies") : t("Speak replies")} aria-pressed={voice.replies}>
