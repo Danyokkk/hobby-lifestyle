@@ -61,6 +61,20 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 4: iPhone (reported from a real iPhone, then a WebKit sweep)
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P0 | Calendar sheet after a new plan opened half off the screen on phones | Only the animation positions it; test at 375/393/430 px |
+| P1 | "Your plan is ready" text squeezed to one word per line | Icon and text in a row, full-width button below |
+| P1 | No obvious way to have a spoken conversation with the coach | Talk mode with a visible Talk button |
+| P1 | Content jumped sideways when switching tabs (scrollbar) | Scrollbar space always kept; dialogs do not shift |
+| P1 | iOS zoomed the page in when a 14–15 px text field was tapped | 16 px fields on touch screens |
+| P1 | Today blank for about a second on an iPhone (content faded in only after JavaScript) | Visible from the first paint |
+| P2 | Small links and chips under 24 px tall; coach header wrapped at 320 px; toasts behind the tab bar | 32 px tap areas, 24 px chips, tighter header, toasts above the tab bar |
+
+WebKit sweep after the fixes: iPhone SE, 15 and 15 Pro Max, 19 screens each: **0** sideways scrolling, **0** small fields,
+**0** tap targets under 24 px, **0** console errors. Chrome suite: 39 passed. Screenshots in `docs/screenshots/iphone/`.
+
 ## Taps for common tasks (from Today)
 | Task | Taps |
 | --- | --- |
@@ -70,5 +84,6 @@ No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 | Move a session | 1 drag in the planner, or ask the coach + Confirm (2) |
 | Add a practice | type one line + Enter in quick add on Today (2) |
 | Plan the week | ask the coach + Confirm (2) |
+| Talk with the coach | **1** (Talk) |
 | Start a new hobby (onboarding, judged by time) | 6: New goal, pick a hobby, then Continue, Continue, Skip, Build my plan; first plan in seconds |
 | Add a habit | 1 (a tiny idea chip) |

@@ -53,7 +53,7 @@ export function StatsView({ s }: { s: S }) {
           { k: "Current streak", v: <span className="flex items-center gap-2"><FlameIcon lit={s.streak.today} size={38} /><Counter to={s.streak.current} /></span>, sub: t("Best: {n}", { n: s.streak.best }) },
           { k: "Total XP", v: <Counter to={s.xp} />, sub: t("Level {n}", { n: s.level.level }) },
         ].map((c, i) => (
-          <motion.div key={c.k} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * 0.06 }} className="card p-5">
+          <motion.div key={c.k} initial={{ y: 10 }} animate={{ y: 0 }} transition={{ delay: i * 0.06 }} className="card p-5">
             <div className="text-[13px] text-muted">{t(c.k)}</div>
             <div className="mt-2 text-[38px] font-bold leading-none tracking-[-0.04em] text-ink">{c.v}</div>
             <div className="mt-2 text-[13px] text-faint">{c.sub}</div>
