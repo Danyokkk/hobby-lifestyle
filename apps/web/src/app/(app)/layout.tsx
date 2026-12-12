@@ -1,3 +1,5 @@
+import { ProposalBar } from "@/components/assistant/proposal-bar";
+import { AiCursor, CoachTimer } from "@/components/assistant/coach-hands";
 import { levelFor } from "@hobby/config";
 import { requireUser, currentProfile } from "@/lib/session";
 import { activeDays, streakFrom } from "@/server/data";
@@ -45,6 +47,9 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       />
       <TourHost seen={profile.toursSeen} />
       <GuideLayer />
+      <ProposalBar />
+      <AiCursor />
+      <CoachTimer />
       <TimezoneSync current={profile.timezone} />
       <PendingSync />
     </Shell>

@@ -70,3 +70,19 @@ export async function rescheduleMissed(userId: string): Promise<number> {
   }
   return moved;
 }
+
+/** What a new or moved session has to fit around: free time, planned sessions and Google busy times. */
+export async function slotContext(userId: string, days = 21) {
+  const clock = await userClock(userId);
+  const to = addDays(clock.date, days);
+  const [[prof], upcoming] = await Promise.all([
+    db().select({ free: profile.freeSlots, minutes: profile.sessionMinutes }).from(profile).where(eq(profile.userId, userId)),
+    db()
+      .select({ id: practice.id, goalId: practice.goalId, title: practice.title, date: practice.date, start: practice.start, minutes: practice.minutes })
+      .from(practice)
+      .innerJoin(goal, eq(goal.id, practice.goalId))
+      .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), eq(goal.status, "active"), gte(practice.date, clock.date), lte(practice.date, to))),
+  ]);
+  const google = await import("./google/sync").then((m) => m.googleBusy(userId, clock.date, to, clock.tz)).catch(() => [] as Taken[]);
+  return { clock, free: prof?.free ?? [], sessionMinutes: prof?.minutes ?? 30, upcoming, taken: [...upcoming, ...google] as (Taken & { id?: string; title?: string })[] };
+}

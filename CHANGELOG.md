@@ -28,3 +28,15 @@
 - **Analytics with no personal data:** a new `hl.event` table (name, numbers and short labels, no user id or text) records onboarding completed, sessions planned, completed, skipped and moved, and coach use. Admin shows "Is the goal met? Last 7 days".
 - Database: migration `0004_reschedule_and_events` only adds (the `event` table and two nullable columns on `practice`).
 - Tests: unit tests for free-slot finding, overlaps, phases, the 10-minute version and time zones; Playwright for Today's primary action, the 4-step onboarding, the planner's .ics export and 320px overflow.
+
+### 5. AI Coach that acts on screen
+- **Free model through the server route:** Groq first (`openai/gpt-oss-120b`), then OpenRouter, Gemini (opt-in) and OpenAI if their keys are set; a busy provider hands over to the next before anything is shown. Keys stay on the server. See README "AI Coach providers".
+- **Acts in the app:** highlight, a gliding pointer, open pages, show a lesson (or its 10-minute version), start a floating timer, fill the planner (proposed sessions are drawn as ghost blocks in the week), schedule and reschedule (next free slot by default), create a hobby plan (the New goal form fills itself; you press Build), habits.
+- **Confirm before changes, Undo after:** every data change is a proposal in a Confirm bar; Undo puts it all back. The server checks every change again as the signed-in person.
+- **Knows the screen:** visible elements carry `data-ai-id`; their ids and labels go with each message, so the coach points at real buttons.
+- **Voice:** browser speech recognition or server transcription (switchable), hold-to-talk, hands-free (listens again after each reply), spoken replies, voice language. Without voice support the mic says so and typing works.
+- **Polite when busy:** per-person and per-provider limits; when no model can answer, a calm note says when full answers are back and quick actions still work (10 minutes now, plan my week, move or skip the next session, timers, Google Calendar help, opening pages).
+- **Safety:** 1,500-character messages, fenced and trimmed context, injection attempts flagged, links shown only for video sites and this app, never invented lessons or links.
+- The demo now includes one missed session, which moves itself to the next free slot on the first visit.
+- Tests: providers (streaming, tool calls in pieces, 429 hand-over), limits, guards; Playwright for plan-my-week with Confirm and Undo, Cancel, the phone timer and 10-minute lesson, injection attempts, the missed-session move, planner drag with Undo, and a lesson with its timer.
+

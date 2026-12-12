@@ -82,3 +82,38 @@ test("no sideways scroll on onboarding and the planner at 320px", async ({ page 
     expect(sw, `${url}: ${sw}px in ${iw}px`).toBeLessThanOrEqual(iw);
   }
 });
+
+test("Planner: drag a session to another time, then Undo", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await startDemo(page);
+  await page.goto("/calendar?view=week");
+  await closeTour(page);
+  const block = page.locator('[data-session-block="planned"]').first();
+  await block.scrollIntoViewIfNeeded();
+  const box = (await block.boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y + 8 + 60, { steps: 8 });
+  await page.mouse.move(box.x + box.width / 2, box.y + 8 + 113, { steps: 8 });
+  await page.mouse.up();
+  const toast = page.getByText(/Moved to|overlaps/);
+  await expect(toast.first()).toBeVisible();
+  const undo = page.getByRole("button", { name: /Undo|Use it/ }).first();
+  await expect(undo).toBeVisible();
+  await undo.click();
+});
+
+test("Lesson: the timer runs, steps advance, and finishing saves it", async ({ page }) => {
+  await startDemo(page);
+  await page.locator('[data-ai-id="start-session"]').click();
+  await page.waitForURL("**/lesson/**");
+  const clock = page.locator("text=/^\\d\\d:\\d\\d$/").first();
+  const at = await clock.textContent();
+  await page.getByRole("button", { name: "Play" }).click();
+  await expect.poll(async () => clock.textContent(), { timeout: 5000 }).not.toBe(at);
+  await page.getByRole("button", { name: "Pause" }).click();
+  await page.getByRole("button", { name: /Next step/ }).click();
+  await expect(page.getByText(/Step 2 of/)).toBeVisible();
+  await page.getByRole("button", { name: "Finish lesson" }).click();
+  await expect(page.getByText(/XP|Lesson done|Nice/).first()).toBeVisible({ timeout: 10_000 });
+});

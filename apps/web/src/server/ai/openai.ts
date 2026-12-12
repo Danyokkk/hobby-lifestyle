@@ -148,15 +148,23 @@ export async function completeText(opts: Parameters<typeof streamResponse>[0]): 
 /** Speech to text (voice notes, dictation fallback when the browser has no speech recognition). */
 export async function transcribe(audio: Blob, filename = "speech.webm", language?: string): Promise<string> {
   const s = await aiSettings();
-  if (!s.key) throw new AIError("The AI is not configured.");
+  const e = env();
+  // OpenAI when its key is set; otherwise Groq's free Whisper. Without either, the browser's own words are used.
+  const via = s.key
+    ? { base: s.baseUrl, key: s.key, model: e.TRANSCRIBE_MODEL }
+    : e.GROQ_API_KEY
+      ? { base: "https://api.groq.com/openai/v1", key: e.GROQ_API_KEY, model: e.GROQ_TRANSCRIBE_MODEL }
+      : null;
+  if (!via) throw new AIError("Voice transcription is not set up on this server.");
   const form = new FormData();
   form.append("file", audio, filename);
-  form.append("model", env().TRANSCRIBE_MODEL);
+  form.append("model", via.model);
   if (language) form.append("language", language);
-  const res = await fetch(`${s.baseUrl}/audio/transcriptions`, {
+  const res = await fetch(`${via.base}/audio/transcriptions`, {
     method: "POST",
-    headers: { authorization: `Bearer ${s.key}` },
+    headers: { authorization: `Bearer ${via.key}` },
     body: form,
+    signal: AbortSignal.timeout(30_000),
   });
   if (!res.ok) throw new AIError(`Transcription failed (${res.status}).`);
   const json = (await res.json()) as { text?: string };

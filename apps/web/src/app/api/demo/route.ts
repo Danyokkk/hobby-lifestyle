@@ -12,7 +12,8 @@ const NAMES = ["Alex", "Sam", "Maya", "Leo", "Nika", "Ari"];
 /** One click: a fresh demo account with history, signed in. Removed automatically after 7 days. */
 export async function POST(req: Request) {
   // Generous for a room full of people on one Wi-Fi, but not an open tap for bots.
-  if (!allow(`demo:${clientIp(req.headers)}`, 30, 60 * 60_000))
+  // (Local development runs the test suite, which opens many demos: the cap is for the real site.)
+  if (!allow(`demo:${clientIp(req.headers)}`, process.env.NODE_ENV === "production" ? 30 : 1000, 60 * 60_000))
     return Response.json({ error: "Too many demo accounts from this network. Try again later." }, { status: 429 });
   const name = NAMES[Math.floor(Math.random() * NAMES.length)]!;
   const email = `demo-${randomBytes(6).toString("hex")}@demo.hobby.local`;

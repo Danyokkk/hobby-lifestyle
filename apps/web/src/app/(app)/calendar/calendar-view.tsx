@@ -2,8 +2,9 @@
 import { useLocale, useT } from "@/lib/i18n-client";
 import * as React from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { AnimatePresence, motion } from "motion/react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
+import { useCoach } from "@/components/assistant/coach-store";
 import { ChevronLeft, ChevronRight, Download } from "lucide-react";
 import Link from "next/link";
 import { QuickAdd } from "@/components/app/quick-add";
@@ -204,6 +205,35 @@ function statusStyle(r: SessionWithGoal): React.CSSProperties {
   return { background: `color-mix(in srgb, ${c} 10%, var(--surface))`, borderColor: c };
 }
 
+/** Sessions the coach proposed, drawn where they would land until the person confirms or cancels. */
+function Ghosts({ date }: { date: string }) {
+  const { proposal, status } = useCoach();
+  const reduce = useReducedMotion();
+  if (!proposal || status === "applied") return null;
+  return (
+    <>
+      {proposal.ops.map((o, i) => {
+        const at = o.op === "add" ? { start: o.start, minutes: o.minutes, title: o.title } : o.op === "move" ? { start: o.start, minutes: 30, title: o.title } : null;
+        if (!at || (o.op !== "add" && o.op !== "move") || o.date !== date) return null;
+        const top = ((timeToMinutes(at.start) - START_H * 60) / 60) * HOUR_PX;
+        return (
+          <motion.div
+            key={`${proposal.id}-${i}`}
+            data-ai-id="planner-ghost"
+            initial={reduce ? { opacity: 0 } : { opacity: 0, scale: 0.9, y: -6 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            transition={{ delay: reduce ? 0 : i * 0.12, duration: 0.3 }}
+            className="pointer-events-none absolute inset-x-1 z-20 overflow-hidden rounded-lg border-2 border-dashed border-accent bg-accent-wash/80 px-2 py-1 text-[12px] font-medium text-accent-deep"
+            style={{ top, height: Math.max(26, (at.minutes / 60) * HOUR_PX - 3) }}
+          >
+            <span className="line-clamp-2">{at.title}</span>
+          </motion.div>
+        );
+      })}
+    </>
+  );
+}
+
 function TimeGrid({
   days,
   start,
@@ -291,6 +321,7 @@ function TimeGrid({
                 .map((r) => (
                   <Block key={r.s.id} r={r} colIndex={ci} cols={cols} gridRef={gridRef} onOpen={onOpen} onMove={onMove} />
                 ))}
+              <Ghosts date={d} />
             </div>
           ))}
         </div>
@@ -338,6 +369,8 @@ function Block({
         setTimeout(() => (dragged.current = false), 50);
       }}
       onClick={() => !dragged.current && onOpen(r)}
+      data-session-block={r.s.status}
+      aria-label={`${r.s.title}, ${r.s.start}`}
       className="absolute inset-x-1 z-20 cursor-grab overflow-hidden rounded-xl border-l-[3px] border px-2 py-1 text-left"
       style={{ top, height: h, ...statusStyle(r) }}
     >

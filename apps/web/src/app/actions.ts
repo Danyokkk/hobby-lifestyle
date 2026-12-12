@@ -215,3 +215,47 @@ export async function quickSessionAction(goalId?: string) {
   revalidatePath("/", "layout");
   return row ? { id: row.id } : null;
 }
+
+// The coach's proposals, applied only after the person presses Confirm. Each change is checked again here
+// (the browser sends it back) and acts as the signed-in person only. The answer carries the Undo.
+const coachOp = z.discriminatedUnion("op", [
+  z.object({ op: z.literal("add"), goalId: id, date: isoDay, start: clock, minutes: z.number().int().min(5).max(240), title: z.string().trim().min(1).max(120), hobby: z.string().max(40).optional(), icon: z.string().max(20).optional() }),
+  z.object({ op: z.literal("move"), id, date: isoDay, start: clock, title: z.string().max(120), fromDate: isoDay, fromStart: clock }),
+  z.object({ op: z.literal("skip"), id, title: z.string().max(120) }),
+  z.object({ op: z.literal("done"), id, title: z.string().max(120) }),
+  z.object({ op: z.literal("habit"), title: z.string().trim().min(1).max(80), icon: z.string().max(20), perWeek: z.number().int().min(1).max(7) }),
+  z.object({ op: z.literal("delete"), id, title: z.string().max(120) }),
+  z.object({ op: z.literal("reopen"), id, title: z.string().max(120) }),
+  z.object({ op: z.literal("unhabit"), id, title: z.string().max(120) }),
+]);
+export type CoachOpInput = z.infer<typeof coachOp>;
+
+export async function applyCoachOpsAction(input: unknown[]): Promise<{ applied: number; undo: CoachOpInput[] }> {
+  const u = await requireUser();
+  const ops = z.array(coachOp).min(1).max(10).parse(input);
+  const undo: CoachOpInput[] = [];
+  for (const o of ops) {
+    if (o.op === "add") {
+      const r = await data.addSession(u.id, { goalId: o.goalId, date: o.date, start: o.start, minutes: o.minutes, title: o.title }, "coach");
+      if (r) undo.push({ op: "delete", id: r.id, title: r.title });
+    } else if (o.op === "move") {
+      const r = await data.updateSession(u.id, o.id, { date: o.date, start: o.start });
+      if (r) undo.push({ op: "move", id: o.id, date: o.fromDate, start: o.fromStart, title: o.title, fromDate: o.date, fromStart: o.start });
+    } else if (o.op === "skip") {
+      if (await data.skipSession(u.id, o.id)) undo.push({ op: "reopen", id: o.id, title: o.title });
+    } else if (o.op === "done") {
+      if (await data.completeSession(u.id, o.id)) undo.push({ op: "reopen", id: o.id, title: o.title });
+    } else if (o.op === "habit") {
+      const h = await data.createHabit(u.id, { title: o.title, emoji: o.icon, perWeek: o.perWeek });
+      undo.push({ op: "unhabit", id: h.id, title: h.title });
+    } else if (o.op === "delete") {
+      await data.deleteSession(u.id, o.id);
+    } else if (o.op === "reopen") {
+      await data.reopenSession(u.id, o.id);
+    } else if (o.op === "unhabit") {
+      await data.deleteHabit(u.id, o.id);
+    }
+  }
+  done();
+  return { applied: ops.length, undo: undo.reverse() };
+}

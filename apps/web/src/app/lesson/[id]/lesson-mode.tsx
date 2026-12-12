@@ -335,8 +335,10 @@ export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: Sessi
             <div className="truncate text-[15px] font-semibold">{s.title}</div>
           </div>
           {quick && (
-            <span className="ml-1 hidden shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-medium text-white/85 sm:inline-flex">
-              <Timer className="size-3.5" aria-hidden /> {t("{n}-minute version", { n: quick })}
+            <span aria-label={t("{n}-minute version", { n: quick })} className="ml-1 inline-flex shrink-0 items-center gap-1 rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-medium text-white/85">
+              <Timer className="size-3.5" aria-hidden />
+              <span className="sm:hidden" aria-hidden>{quick}′</span>
+              <span className="hidden sm:inline" aria-hidden>{t("{n}-minute version", { n: quick })}</span>
             </span>
           )}
         </div>

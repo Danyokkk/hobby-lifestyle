@@ -30,6 +30,17 @@ function recorderType(): string | undefined {
   return ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((t) => MediaRecorder.isTypeSupported(t));
 }
 
+/** What this browser can do: live recognition (Chrome, Edge, Safari) and/or recording for the server. */
+export function voiceSupport() {
+  if (typeof window === "undefined") return { browser: false, record: false, any: false };
+  const browser = Boolean((window as unknown as { SpeechRecognition?: unknown; webkitSpeechRecognition?: unknown }).SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition);
+  const record = typeof MediaRecorder !== "undefined" && Boolean(navigator.mediaDevices?.getUserMedia);
+  return { browser, record, any: browser || record };
+}
+
+/** Where speech becomes text: "browser" (live, nothing uploaded), "server" (recorded and transcribed), "auto" (both). */
+export type SttProvider = "auto" | "browser" | "server";
+
 const SILENCE_MS = 1600; // stop by itself after this much quiet once you have spoken
 const MAX_MS = 60_000;
 
@@ -39,9 +50,11 @@ const MAX_MS = 60_000;
  * recognition, your words appear while you talk; if that fails, nothing breaks. It stops by itself when
  * you pause, or when you tap again.
  */
-export function useDictation(onText: (text: string, final: boolean) => void, langOverride?: string) {
+export function useDictation(onText: (text: string, final: boolean) => void, opts?: string | { lang?: string; provider?: SttProvider }) {
   const appLang = useLang();
-  const lang = langOverride ?? appLang;
+  const o = typeof opts === "string" ? { lang: opts } : (opts ?? {});
+  const lang = o.lang ?? appLang;
+  const provider: SttProvider = o.provider ?? "auto";
   const t = useT();
   const [listening, setListening] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -56,6 +69,45 @@ export function useDictation(onText: (text: string, final: boolean) => void, lan
 
   const start = React.useCallback(async () => {
     if (run.current) return;
+    const support = voiceSupport();
+    if (!support.any) {
+      toast.error(t("Voice is not supported in this browser. Type instead."));
+      return;
+    }
+    // Browser-only recognition: nothing is recorded or uploaded; the browser's words are the final text.
+    if ((provider === "browser" && support.browser) || (!support.record && support.browser)) {
+      const rec = getRecognition()!;
+      rec.lang = lang === "ru" ? "ru-RU" : "en-US";
+      rec.interimResults = true;
+      rec.continuous = false;
+      let text = "";
+      let ended = false;
+      rec.onresult = (e) => {
+        text = "";
+        for (let i = 0; i < e.results.length; i++) text += e.results[i]![0].transcript;
+        cb.current(text, false);
+      };
+      rec.onerror = (e) => {
+        if (e.error === "not-allowed") toast.error(t("Allow the microphone to talk to Hobby Lifestyle."));
+      };
+      rec.onend = () => {
+        if (ended) return;
+        ended = true;
+        run.current = null;
+        setListening(false);
+        setLevel(0);
+        if (text.trim()) cb.current(text.trim(), true);
+      };
+      run.current = { stop: () => rec.stop() };
+      try {
+        rec.start();
+        setListening(true);
+        setLevel(0.4);
+      } catch {
+        run.current = null;
+      }
+      return;
+    }
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
@@ -70,7 +122,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, lan
 
     // Live words while you talk (Chrome, Edge, Safari). Only a preview: the AI transcript is the final text.
     let live = "";
-    const rec = getRecognition();
+    const rec = provider === "server" ? null : getRecognition();
     if (rec) {
       rec.lang = lang === "ru" ? "ru-RU" : "en-US";
       rec.interimResults = true;
@@ -160,7 +212,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, lan
     mr.start(250);
     setListening(true);
     tick();
-  }, [lang, t]);
+  }, [lang, t, provider]);
 
   React.useEffect(() => () => run.current?.stop(), []);
 

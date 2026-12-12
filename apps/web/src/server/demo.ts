@@ -2,7 +2,8 @@ import "server-only";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { XP } from "@hobby/config";
 import { db, goal, habit, habitLog, milestone, newId, practice, profile, skill, user, xpEvent } from "@hobby/db";
-import { addDays, isoDate, weekStart } from "@/lib/utils";
+import { addDays, weekStart } from "@/lib/utils";
+import { userClock } from "./clock";
 import { builtinDraft, steps, type GoalInput } from "./planner";
 
 /**
@@ -10,7 +11,8 @@ import { builtinDraft, steps, type GoalInput } from "./planner";
  * habit ticks, a streak, XP) plus the weeks ahead, so every screen has something to show.
  */
 export async function seedDemo(userId: string) {
-  const today = isoDate();
+  // The visitor's own day (from their device), not the server's UTC day.
+  const today = (await userClock(userId)).date;
   const start = addDays(weekStart(today), -14);
   const input: GoalInput = {
     hobby: "Guitar",
@@ -53,6 +55,10 @@ export async function seedDemo(userId: string) {
       });
     });
   }
+  // One recent session was missed: on the first visit it moves itself to the next free slot, so the demo
+  // shows how a missed session is handled (calmly, no "missed" pile).
+  const lastDone = [...rows].reverse().find((r) => r.status === "done");
+  if (lastDone) Object.assign(lastDone, { status: "planned", doneAt: null, focusSeconds: 0 });
   // Always a lesson today, so "Next up" and the Today list are never empty in a demo.
   if (!rows.some((r) => r.date === today)) {
     const next = rows.find((r) => r.status === "planned" && r.date > today);

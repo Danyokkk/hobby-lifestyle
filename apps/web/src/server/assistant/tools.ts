@@ -4,6 +4,7 @@ import { addDays } from "@/lib/utils";
 import type { ToolDef } from "../ai/openai";
 import * as data from "../data";
 import { HABIT_ICONS, habitIcon } from "@/lib/icons";
+import type { CoachEffect, Visual } from "@/lib/coach";
 
 /**
  * What the assistant can do in the app. Every tool acts as the signed-in user only.
@@ -189,20 +190,9 @@ export const LESSON_TOOLS: ToolDef[] = [
   },
 ];
 
-export type Visual =
-  | { kind: "metronome"; title: string; bpm: number; beats: number }
-  | { kind: "breathing"; title: string; inhale: number; hold: number; exhale: number; rounds: number }
-  | { kind: "timer"; title: string; work: number; rest: number; rounds: number }
-  | { kind: "checklist"; title: string; items: string[] }
-  | { kind: "video"; title: string; url: string };
-
-export type ClientEffect =
-  | { kind: "visual"; visual: Visual }
-  | { kind: "navigate"; href: string }
-  | { kind: "tour"; name: string }
-  | { kind: "refresh" }
-  | { kind: "guide"; steps: { path: string; target: string; text: string }[] }
-  | { kind: "wizard"; fill: { hobby: string; target: string; level: string; weeks: number; minutes: number; perWeek: number; build: boolean } };
+export type { Visual } from "@/lib/coach";
+/** What a tool asks the browser to do (shared with the coach's proposals, highlights and timer). */
+export type ClientEffect = CoachEffect;
 
 /** Short, human labels for the tool chips in the chat, in the app's language. */
 export function toolLabel(name: string, args: Record<string, unknown>, lang = "en"): string {
@@ -233,6 +223,24 @@ export function toolLabel(name: string, args: Record<string, unknown>, lang = "e
       return tr("Filling in your new goal: {hobby}", { hobby: tr(v("hobby")) });
     case "show_visual":
       return tr("Showing: {title}", { title: v("title") });
+    case "highlight":
+      return tr("Pointing it out");
+    case "move_cursor":
+      return tr("Showing you where");
+    case "navigate":
+      return tr("Opening {path}", { path: v("path") });
+    case "show_lesson":
+      return tr("Opening the lesson");
+    case "start_timer":
+      return tr("Timer started");
+    case "schedule_session":
+      return tr("Proposed a session");
+    case "reschedule_session":
+      return tr("Proposed a new time");
+    case "fill_planner":
+      return tr("Drew sessions into your free time");
+    case "create_hobby_plan":
+      return tr("Filling in your new goal: {hobby}", { hobby: tr(v("hobby")) });
     default:
       return name;
   }
