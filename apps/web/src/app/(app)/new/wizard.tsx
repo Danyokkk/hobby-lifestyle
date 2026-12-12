@@ -651,7 +651,8 @@ function Generate({
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-4 rounded-[24px] border border-line bg-surface p-5 sm:flex-nowrap">
+      {/* Phones: icon and text on one row, the button full width below. From 640 px: one row. */}
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-4 rounded-[24px] border border-line bg-surface p-5 sm:flex sm:flex-nowrap">
         <motion.div
           className="orb relative grid size-14 shrink-0 place-items-center rounded-full"
           animate={saved ? { scale: [1, 1.15, 1] } : { scale: [1, 1.06, 1], rotate: [0, 8, -8, 0] }}
@@ -672,12 +673,12 @@ function Generate({
           </div>
         </div>
         {saved && (
-          <Button variant="accent" data-guide="open-plan" onClick={() => onDone(saved.goalId)}>
+          <Button variant="accent" data-guide="open-plan" className="col-span-2 w-full sm:w-auto" onClick={() => onDone(saved.goalId)}>
             {t("Open my plan")}{" "}<ArrowRight />
           </Button>
         )}
         {error && !saved && (
-          <Button variant="outline" onClick={onEdit}>
+          <Button variant="outline" className="col-span-2 w-full sm:w-auto" onClick={onEdit}>
             <Pencil /> {t("Change my goal")}
           </Button>
         )}
