@@ -61,6 +61,14 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 6: the live coach (reported from a lesson)
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P0 | Live: every coach message failed ("The AI could not answer."), in lessons and everywhere else | Every error shape read and logged; any failure before the first word falls back to the offline coach |
+| P0 | In a lesson, every question got the same generic quick-actions line | Lesson help without the AI: technique checks, chords, rhythm, breathing and more, with a visual |
+| P1 | Live cues were one fixed card, the same for everyone | Comments float around the timer, change as you practise, built from your notes, chats and progress |
+| P1 | The cue card's accessible name did not match its text (failed the accessibility check in CI) | Comments are named by their visible text |
+
 ## Pass 5: from ChatGPT, the pitch recording and the live sweep
 | Pri | Issue | Fix |
 | --- | --- | --- |
