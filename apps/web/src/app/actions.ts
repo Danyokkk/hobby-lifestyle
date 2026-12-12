@@ -3,6 +3,7 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/session";
 import * as data from "@/server/data";
+import { logAction, logActivity, requestMeta } from "@/server/activity";
 
 /** Server actions used by the app's client components. Each checks the session first. */
 
@@ -26,6 +27,7 @@ const completeOpts = z
 
 export async function completeSessionAction(sessionId: string, opts: { focusSeconds?: number; note?: string; mood?: number } = {}) {
   const u = await requireUser();
+  void logAction(u.id, "complete_session");
   const r = await data.completeSession(u.id, id.parse(sessionId), completeOpts.parse(opts));
   done();
   return r ? { reward: r.reward, milestone: r.milestoneDone } : null;
@@ -33,12 +35,14 @@ export async function completeSessionAction(sessionId: string, opts: { focusSeco
 
 export async function skipSessionAction(sessionId: string) {
   const u = await requireUser();
+  void logAction(u.id, "skip_session");
   await data.skipSession(u.id, id.parse(sessionId));
   done();
 }
 
 export async function reopenSessionAction(sessionId: string) {
   const u = await requireUser();
+  void logAction(u.id, "reopen_session");
   await data.reopenSession(u.id, id.parse(sessionId));
   done();
 }
@@ -51,6 +55,7 @@ const reschedule = z.object({
 
 export async function rescheduleSessionAction(sessionId: string, input: { date: string; start: string; minutes?: number }) {
   const u = await requireUser();
+  void logAction(u.id, "reschedule_session");
   const v = reschedule.parse(input);
   await data.updateSession(u.id, id.parse(sessionId), { date: v.date, start: v.start, ...(v.minutes ? { minutes: v.minutes } : {}) });
   done();
@@ -58,18 +63,21 @@ export async function rescheduleSessionAction(sessionId: string, input: { date: 
 
 export async function saveNoteAction(sessionId: string, note: string) {
   const u = await requireUser();
+  void logAction(u.id, "save_note");
   await data.updateSession(u.id, id.parse(sessionId), { note: z.string().parse(note).slice(0, 2000) });
   done();
 }
 
 export async function deleteSessionAction(sessionId: string) {
   const u = await requireUser();
+  void logAction(u.id, "delete_session");
   await data.deleteSession(u.id, id.parse(sessionId));
   done();
 }
 
 export async function toggleHabitAction(habitId: string, date?: string) {
   const u = await requireUser();
+  void logAction(u.id, "toggle_habit");
   const r = await data.toggleHabit(u.id, id.parse(habitId), date === undefined ? undefined : isoDay.parse(date));
   done();
   return r;
@@ -83,6 +91,7 @@ const newHabit = z.object({
 
 export async function createHabitAction(input: { title: string; emoji?: string; perWeek?: number }) {
   const u = await requireUser();
+  void logAction(u.id, "create_habit");
   const v = newHabit.safeParse(input);
   if (!v.success) return null;
   const h = await data.createHabit(u.id, v.data);
@@ -92,24 +101,28 @@ export async function createHabitAction(input: { title: string; emoji?: string; 
 
 export async function deleteHabitAction(habitId: string) {
   const u = await requireUser();
+  void logAction(u.id, "delete_habit");
   await data.deleteHabit(u.id, id.parse(habitId));
   done();
 }
 
 export async function moveSkillAction(skillId: string, stage: "todo" | "practicing" | "mastered") {
   const u = await requireUser();
+  void logAction(u.id, "move_skill");
   await data.moveSkill(u.id, id.parse(skillId), z.enum(["todo", "practicing", "mastered"]).parse(stage));
   done();
 }
 
 export async function archiveGoalAction(goalId: string) {
   const u = await requireUser();
+  void logAction(u.id, "archive_goal");
   await data.archiveGoal(u.id, id.parse(goalId));
   done();
 }
 
 export async function deleteGoalAction(goalId: string) {
   const u = await requireUser();
+  void logAction(u.id, "delete_goal");
   await data.deleteGoal(u.id, id.parse(goalId));
   done();
 }
@@ -140,6 +153,7 @@ const profilePatch = z
 
 export async function updateProfileAction(patch: Omit<Parameters<typeof data.updateProfile>[1], "toursSeen">) {
   const u = await requireUser();
+  void logAction(u.id, "update_profile");
   const v = profilePatch.parse(patch);
   if (!Object.keys(v).length) return;
   await data.updateProfile(u.id, v);
@@ -149,6 +163,7 @@ export async function updateProfileAction(patch: Omit<Parameters<typeof data.upd
 export async function markTourSeenAction(tourName: string) {
   const tour = z.string().regex(/^[a-z0-9-]{1,40}$/).parse(tourName);
   const u = await requireUser();
+  void logAction(u.id, "mark_tour_seen");
   const { currentProfile } = await import("@/lib/session");
   const p = await currentProfile(u.id);
   if (!p.toursSeen.includes(tour)) await data.updateProfile(u.id, { toursSeen: [...p.toursSeen, tour] });
@@ -169,6 +184,7 @@ const quickAdd = z.object({
  */
 export async function quickAddSessionAction(input: z.infer<typeof quickAdd>) {
   const u = await requireUser();
+  void logAction(u.id, "quick_add_session");
   const v = quickAdd.parse(input);
   const [{ slotContext }, { nextFreeSlot, slotNear }] = await Promise.all([import("@/server/reschedule"), import("@/lib/slots")]);
   const ctx = await slotContext(u.id);
@@ -187,6 +203,7 @@ export async function quickAddSessionAction(input: z.infer<typeof quickAdd>) {
  */
 export async function quickSessionAction(goalId?: string) {
   const u = await requireUser();
+  void logAction(u.id, "quick_session");
   const { userClock } = await import("@/server/clock");
   const { quickSteps, phaseOf } = await import("@/lib/lesson");
   const { minutesToTime, addDays } = await import("@/lib/utils");
@@ -242,6 +259,7 @@ export type CoachOpInput = z.infer<typeof coachOp>;
 
 export async function applyCoachOpsAction(input: unknown[]): Promise<{ applied: number; undo: CoachOpInput[] }> {
   const u = await requireUser();
+  void logAction(u.id, "apply_coach_ops");
   const ops = z.array(coachOp).min(1).max(10).parse(input);
   const undo: CoachOpInput[] = [];
   for (const o of ops) {

@@ -10,6 +10,8 @@ import { jwt } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { BRAND } from "@hobby/config";
 import { PASSKEY_EMAIL_DOMAIN } from "@/lib/utils";
+import { methodOf } from "@/lib/device";
+import { eq } from "drizzle-orm";
 import { env, features } from "@hobby/config/env";
 import {
   account,
@@ -122,9 +124,26 @@ function createAuth() {
       expiresIn: 60 * 60 * 24 * 30,
       updateAge: 60 * 60 * 24,
       cookieCache: { enabled: true, maxAge: 5 * 60 },
+      additionalFields: {
+        signInMethod: { type: "string", input: false, required: false },
+      },
     },
     advanced: { cookiePrefix: "hobby" },
     databaseHooks: {
+      session: {
+        create: {
+          // How the session was opened (google, email, passkey, demo): the activity log and developer access use it.
+          before: async (s, ctx) => {
+            const [who] = await db().select({ email: user.email }).from(user).where(eq(user.id, s.userId));
+            const provider = (ctx?.params as { id?: string } | undefined)?.id ?? null;
+            return { data: { ...s, signInMethod: methodOf(ctx?.path, provider, who?.email) } };
+          },
+          after: async (s) => {
+            const { recordSignIn } = await import("@/server/activity");
+            await recordSignIn(s).catch((err: unknown) => console.warn("[activity] sign-in:", err instanceof Error ? err.message : err));
+          },
+        },
+      },
       user: {
         create: {
           after: async (created) => {

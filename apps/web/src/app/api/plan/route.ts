@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { logAction } from "@/server/activity";
 import { currentProfile, currentUser } from "@/lib/session";
 import { aiDraft, builtinDraft, weeksBetween, type GoalInput } from "@/server/planner";
 import { checkGoal } from "@/server/planner/check";
@@ -76,6 +77,7 @@ export async function POST(req: Request) {
         const saved = await saveDraftAsGoal(u.id, input, draft, source);
         track("onboarding_completed", { first, skipped, source, minutes: input.minutes, per_week: input.perWeek, free_blocks: input.freeSlots.length, ms: Date.now() - started });
         track("session_planned", { count: saved.sessions, via: "plan" });
+        void logAction(u.id, "create_goal", { sessions: saved.sessions, first });
         send({ type: "saved", ...saved, source, ms: Date.now() - started });
       } catch (err) {
         send({ type: "error", message: err instanceof Error ? err.message : "Could not build the plan." });

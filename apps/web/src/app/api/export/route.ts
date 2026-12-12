@@ -1,6 +1,5 @@
-import { eq } from "drizzle-orm";
-import { assistantMessage, db, goal, habit, habitLog, milestone, practice, profile, skill, xpEvent } from "@hobby/db";
-import { inArray } from "drizzle-orm";
+import { eq, inArray } from "drizzle-orm";
+import { activity, assistantMessage, db, goal, habit, habitLog, milestone, notification, practice, profile, skill, xpEvent } from "@hobby/db";
 import { currentUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -24,6 +23,8 @@ export async function GET() {
     habitLog: habits.length ? await db().select().from(habitLog).where(inArray(habitLog.habitId, habits.map((h) => h.id))) : [],
     xp: await db().select().from(xpEvent).where(eq(xpEvent.userId, u.id)),
     assistantMessages: await db().select().from(assistantMessage).where(eq(assistantMessage.userId, u.id)),
+    notifications: await db().select().from(notification).where(eq(notification.userId, u.id)),
+    activity: await db().select().from(activity).where(eq(activity.userId, u.id)),
   };
   return new Response(JSON.stringify(out, null, 2), {
     headers: { "content-type": "application/json", "content-disposition": `attachment; filename="hobby-lifestyle-export.json"` },

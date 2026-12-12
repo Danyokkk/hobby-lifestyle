@@ -12,6 +12,7 @@ import { LangProvider } from "@/lib/i18n-client";
 import { TodayProvider } from "@/lib/today-client";
 import { userClock } from "@/server/clock";
 import { PendingSync } from "@/components/app/pending-sync";
+import { ActivityTracker } from "@/components/shell/activity-tracker";
 
 export const dynamic = "force-dynamic";
 import { GuideLayer } from "@/components/guide/guide-layer";
@@ -52,6 +53,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
       <CoachTimer />
       <TimezoneSync current={profile.timezone} />
       <PendingSync />
+      <ActivityTracker />
     </Shell>
     </TodayProvider>
     </LangProvider>

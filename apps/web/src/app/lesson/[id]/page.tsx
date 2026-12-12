@@ -4,6 +4,7 @@ import { LangProvider } from "@/lib/i18n-client";
 import { getSession, goalLibrary } from "@/server/data";
 import { lessonInsights } from "@/server/lesson-insights";
 import { LessonMode } from "./lesson-mode";
+import { ActivityTracker } from "@/components/shell/activity-tracker";
 
 export const metadata = { title: "Lesson" };
 export const dynamic = "force-dynamic";
@@ -20,6 +21,7 @@ export default async function LessonPage({ params, searchParams }: { params: Pro
   return (
     <LangProvider lang={profile.lang}>
       <LessonMode row={row} quick={quick} library={lib.library} weeks={lib.weeks} insights={insights} />
+      <ActivityTracker />
     </LangProvider>
   );
 }

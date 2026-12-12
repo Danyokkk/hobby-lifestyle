@@ -5,7 +5,8 @@ import "server-only";
  * - the assistant's learning review every 10 minutes,
  * - Google Calendar sync for everyone connected every 5 minutes (changes made in Google come back),
  * - removal of demo accounts older than 7 days, every hour,
- * - lesson reminders and streak nudges (Web Push), every 2 minutes.
+ * - lesson reminders and streak nudges (Web Push), every 2 minutes,
+ * - removal of activity log rows older than 90 days, daily.
  */
 const g = globalThis as unknown as { __hobbyJobs?: boolean };
 
@@ -47,6 +48,13 @@ export function startJobs() {
     const r = await runReminders();
     if (r.lessons || r.nudges) console.log(`[jobs] reminders: ${r.lessons} lessons, ${r.nudges} streak nudges`);
   });
+  const prune = safe("activity cleanup", async () => {
+    const { pruneActivity } = await import("./activity");
+    const n = await pruneActivity();
+    if (n) console.log(`[jobs] removed ${n} activity rows older than 90 days`);
+  });
+  setTimeout(prune, 120_000);
+  setInterval(prune, 24 * 60 * 60_000);
   setTimeout(reminders, 20_000);
   setInterval(reminders, 2 * 60_000);
   setTimeout(review, 60_000);

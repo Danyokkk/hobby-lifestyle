@@ -13,6 +13,8 @@ export type SessionUser = {
   image: string | null;
   role: string;
   isDemo: boolean;
+  /** How this session was opened: google, email, passkey, demo (null for sessions from before this was kept). */
+  signInMethod: string | null;
 };
 
 /** The signed-in user for this request, or null. Cached per request. */
@@ -27,6 +29,7 @@ export const currentUser = cache(async (): Promise<SessionUser | null> => {
     image: u.image ?? null,
     role: u.role ?? "user",
     isDemo: Boolean(u.isDemo),
+    signInMethod: (s.session as { signInMethod?: string | null }).signInMethod ?? null,
   };
 });
 

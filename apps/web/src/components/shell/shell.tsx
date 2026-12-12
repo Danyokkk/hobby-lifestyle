@@ -11,6 +11,7 @@ import { ChevronsLeft, LogOut, Moon, Plus, Settings, Shield, Sparkles, Sun, type
 import { openAssistant } from "@/components/assistant/bus";
 import { BRAND } from "@hobby/config";
 import { signOut } from "@/lib/auth-client";
+import { logSignOutAction } from "@/app/actions";
 import { cn, shownEmail } from "@/lib/utils";
 import { AnimatedIcon, FlameIcon } from "@/components/ui/animated-icon";
 import { NotificationBell } from "./notifications";
@@ -347,6 +348,7 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
           <DM.Separator className="my-1 h-px bg-line" />
           <MenuItem
             onSelect={async () => {
+              await logSignOutAction().catch(() => {});
               await signOut();
               // Forget the pages kept for offline use (Today, lessons) and any unsent offline lessons.
               navigator.serviceWorker?.controller?.postMessage({ type: "clear-pages" });
