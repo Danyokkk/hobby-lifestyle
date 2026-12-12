@@ -24,7 +24,8 @@ async function ask(page: Page, text: string) {
 test("Coach: plan my week draws sessions in the planner, Confirm adds them, Undo takes them back", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await startDemo(page);
-  await ask(page, "Plan my week");
+  // Asked plainly enough that the rules fallback (CI) and a real model (live) both propose sessions.
+  await ask(page, "Fill my planner with 3 more guitar sessions this week");
   await page.waitForURL(/\/calendar\?view=week/);
   const bar = page.locator('[data-ai-id="coach-proposal"]');
   await expect(bar).toBeVisible();
@@ -43,7 +44,7 @@ test("Coach: plan my week draws sessions in the planner, Confirm adds them, Undo
 
 test("Coach: moving the next session waits for Confirm; Cancel changes nothing", async ({ page }) => {
   await startDemo(page);
-  await ask(page, "Move my next session");
+  await ask(page, "Move my next session to tomorrow at 19:00");
   const bar = page.locator('[data-ai-id="coach-proposal"]');
   await expect(bar).toContainText("Move a session");
   await bar.getByRole("button", { name: "Cancel" }).first().click();

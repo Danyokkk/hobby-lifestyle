@@ -59,3 +59,13 @@ test("the MCP server asks for a token", async ({ request }) => {
   const r = await request.post("/api/mcp", { data: {} });
   expect(r.status()).toBe(401);
 });
+
+test("demo limit reached: the visitor is told why and offered a free account", async ({ page }) => {
+  await page.route("**/api/demo", (route) => route.fulfill({ status: 429, contentType: "application/json", body: '{"error":"limit"}' }));
+  await page.goto("/");
+  await page.getByRole("button", { name: /Try the live demo/ }).first().click();
+  const toast = page.locator("[data-sonner-toast]").first();
+  await expect(toast).toContainText("Too many demos from this network");
+  await toast.getByRole("button", { name: "Create account" }).click();
+  await page.waitForURL(/\/login\?mode=signup/);
+});

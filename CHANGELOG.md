@@ -56,8 +56,13 @@
 
 ### Quality pass: accessibility, keyboard, performance
 - **Contrast (WCAG AA):** light-theme orange is now #c84a12 (4.7:1 with white and as text); dark theme puts dark text on orange fills; faint grey raised in both themes. New `--on-accent` token.
-- **Keyboard:** every stop on Today, Planner, Habits and Goals shows a focus ring (text boxes drawn by a wrapper ring the wrapper); hidden-until-hover Start buttons appear on focus; **Alt+arrows move a focused planner session** (15 minutes or a day), listed in the Ctrl+/ sheet.
+- **Keyboard:** every stop on Today, Planner, Habits and Goals shows a focus ring (text boxes get a ring on their wrapper); hidden-until-hover Start buttons appear on focus; **Alt+arrows move a focused planner session** (15 minutes or a day), listed in the Ctrl+/ sheet.
 - **Screen readers:** the coach box on Today has a label; the account button is named by its visible text; scrollable code and comparison tables can be focused; "Start" links say what they start.
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
+
+### Live verification and the demo limit
+- Deployed through CI and the server timer; the persona walkthrough, axe, console, overflow, keyboard and coach checks were repeated on hobby.daan1k.xyz (`e2e/live.spec.ts`; the other specs run against live with `E2E_BASE_URL`).
+- When too many demos come from one network, the demo buttons now say so and offer a free account, instead of "Try again"; a network failure no longer leaves the sign-in page's demo button spinning (`src/lib/demo.ts`).
+- Coach tests ask in full sentences so they hold for the rules fallback and for a real model; the Alt+arrow test waits until the planner is interactive.
 
