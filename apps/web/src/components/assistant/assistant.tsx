@@ -7,9 +7,11 @@ import { ArrowUp, AudioLines, Check, Clock, Keyboard, Mic, Plus, Settings2, Spar
 import { updateProfileAction } from "@/app/actions";
 import { useDictation, voiceSupport, type SttProvider } from "@/components/voice/voice-button";
 import { useLang } from "@/lib/i18n-client";
+import { detectLang } from "@/lib/i18n";
 import { isShownLink, type CoachEffect } from "@/lib/coach";
 import { cn, stripEmoji } from "@/lib/utils";
 import { runEffect } from "./effects";
+import { toast } from "sonner";
 import { collectScreen } from "./screen";
 import { ease } from "@/lib/motion";
 
@@ -22,6 +24,8 @@ type Msg = {
   pending?: boolean;
   error?: boolean;
   ms?: number;
+  /** Tappable answers to the coach's question. */
+  choices?: string[];
 };
 
 const SUGGESTIONS: Record<string, string[]> = {
@@ -113,7 +117,9 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
       localStorage.setItem("hl.voice", JSON.stringify(next));
       return next;
     });
-  const voiceLang = voice.lang === "auto" ? appLang : voice.lang;
+  // Auto: listen in the language they last wrote or spoke in (English or Russian), whatever the app's language.
+  const [lastLang, setLastLang] = React.useState<"en" | "ru" | null>(null);
+  const voiceLang = voice.lang === "auto" ? (lastLang ?? appLang) : voice.lang;
   const openRef = React.useRef(false);
   React.useEffect(() => {
     openRef.current = open;
@@ -128,6 +134,16 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   const inputRef = React.useRef<HTMLTextAreaElement>(null);
   const abortRef = React.useRef<AbortController | null>(null);
   const viaVoice = React.useRef(false);
+  // On a phone the panel steps aside when the screen is the answer; the written reply then shows as a toast.
+  const steppedAside = React.useRef(false);
+  // Pages outside the app (a lesson) unmount the coach: there the page is the answer, and "Open chat" could not work.
+  const mounted = React.useRef(false);
+  React.useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   const dictation = useDictation(
     (t, final) => {
@@ -137,7 +153,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
         void send(t.trim(), true);
       }
     },
-    { lang: voiceLang, provider: voice.input },
+    { lang: voiceLang, provider: voice.input, detect: voice.lang === "auto" },
   );
   const holding = React.useRef(false);
 
@@ -227,6 +243,8 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
 
   async function send(message: string, voice = false) {
     if (!message.trim() || busy) return;
+    const said = detectLang(message);
+    if (said) setLastLang(said);
     setText("");
     setBusy(true);
     const uid = `u${Date.now()}`;
@@ -236,6 +254,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
     abortRef.current = ctrl;
     let full = "";
     let refresh = false;
+    steppedAside.current = false;
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
@@ -256,16 +275,26 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
           const line = buf.slice(0, i);
           buf = buf.slice(i + 1);
           if (!line.trim()) continue;
-          const ev = JSON.parse(line) as { type: string; id?: string; text?: string; label?: string; effect?: CoachEffect; kind?: Notice["kind"]; retryAfter?: number; messageId?: string; latencyMs?: number; message?: string };
+          const ev = JSON.parse(line) as { type: string; id?: string; name?: string; text?: string; label?: string; effect?: CoachEffect; kind?: Notice["kind"]; retryAfter?: number; messageId?: string; latencyMs?: number; message?: string };
           if (ev.type === "thread" && ev.id) setThreadId(ev.id);
           if (ev.type === "delta" && ev.text) {
             full += ev.text;
             setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, content: full } : x)));
           }
-          if (ev.type === "tool" && ev.label) setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, tools: [...x.tools, ev.label!] } : x)));
-          if (ev.type === "effect" && ev.effect) {
+          if (ev.type === "tool" && ev.label && ev.name !== "ask_choice") setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, tools: [...x.tools, ev.label!] } : x)));
+          if (ev.type === "effect" && ev.effect?.kind === "choices") {
+            const options = ev.effect.options;
+            setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, choices: options } : x)));
+          } else if (ev.type === "effect" && ev.effect) {
             // The coach acts on the real screen; on a phone the panel steps aside so the person sees it.
-            if (runEffect(ev.effect, { push: router.push, close: () => !talkRef.current && setOpen(false), narrow: window.innerWidth < 640 })) refresh = true;
+            // Guided tours and the goal wizard are the whole answer; for the rest the reply follows as a toast.
+            const kind = ev.effect.kind;
+            const close = () => {
+              if (talkRef.current) return;
+              if (kind !== "guide" && kind !== "tour" && kind !== "wizard") steppedAside.current = true;
+              setOpen(false);
+            };
+            if (runEffect(ev.effect, { push: router.push, close, narrow: window.innerWidth < 640 })) refresh = true;
           }
           if (ev.type === "notice" && ev.kind) setBusyNotice({ kind: ev.kind, until: Date.now() + Math.min(3600, ev.retryAfter ?? 30) * 1000 });
           if (ev.type === "error") setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, error: true, content: x.content || (ev.message ?? "Something went wrong.") } : x)));
@@ -273,12 +302,25 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
         }
       }
       if (refresh) router.refresh();
+      if (full.trim()) {
+        const reply = full.replace(/[*_#`>]+/g, "").replace(/\s+/g, " ").trim();
+        // The panel may step aside a moment after the answer (see effects.ts), so look a little later.
+        setTimeout(() => {
+          if (!steppedAside.current || openRef.current || !mounted.current) return;
+          toast(t("Your coach"), {
+            description: reply.length > 240 ? `${reply.slice(0, 239).trimEnd()}…` : reply,
+            duration: 10_000,
+            action: { label: t("Open chat"), onClick: () => setOpen(true) },
+          });
+        }, 900);
+      }
       const spoken = voice || viaVoice.current;
       // Hands-free and Talk mode: after the reply (read aloud or not) it listens again, while the panel is open.
       const listenAgain = () => {
         if (spoken && voice && openRef.current && (loadVoice().handsFree || talkRef.current)) setTimeout(() => void dictation.start(), 300);
       };
-      if (spoken && (loadVoice().replies || talkRef.current) && full) say(full, voiceLang === "ru" ? "ru-RU" : "en-US", listenAgain);
+      // Spoken in the reply's own language: a Russian answer is read in Russian even in an English app.
+      if (spoken && (loadVoice().replies || talkRef.current) && full) say(full, (detectLang(full) ?? voiceLang) === "ru" ? "ru-RU" : "en-US", listenAgain);
       else listenAgain();
     } catch (e) {
       if ((e as Error).name !== "AbortError") setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, pending: false, error: true, content: "I could not reach the server. Try again." } : x)));
@@ -456,6 +498,15 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                         </div>
                       )}
                       {m.content ? <Rich text={m.content} /> : m.pending ? <Dots /> : null}
+                      {m.choices && !m.pending && !busy && m.id === msgs.at(-1)?.id && (
+                        <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label={t("Choose an answer")} data-ai-id="coach-choices">
+                          {m.choices.map((c) => (
+                            <button key={c} onClick={() => void send(c)} className="rounded-full border border-accent-line bg-accent-wash px-3.5 py-2 text-[13px] font-medium text-accent-deep transition hover:border-accent hover:bg-accent hover:text-white">
+                              {c}
+                            </button>
+                          ))}
+                        </div>
+                      )}
                       {!m.pending && !m.error && m.content && (
                         <div className="mt-2 flex items-center gap-1 text-faint">
                           <button onClick={() => rate(m.id, m.rating === 1 ? 0 : 1)} className={cn("grid size-7 place-items-center rounded-full hover:bg-wash", m.rating === 1 && "text-green")} aria-label={t("Helpful")}>
@@ -464,7 +515,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
                           <button onClick={() => rate(m.id, m.rating === -1 ? 0 : -1)} className={cn("grid size-7 place-items-center rounded-full hover:bg-wash", m.rating === -1 && "text-red")} aria-label={t("Not helpful")}>
                             <ThumbsDown className="size-3.5" />
                           </button>
-                          <button onClick={() => speak(m.content)} className="grid size-7 place-items-center rounded-full hover:bg-wash" aria-label={t("Read aloud")}>
+                          <button onClick={() => speak(m.content, detectLang(m.content) === "ru" ? "ru-RU" : "en-US")} className="grid size-7 place-items-center rounded-full hover:bg-wash" aria-label={t("Read aloud")}>
                             <Volume2 className="size-3.5" />
                           </button>
                           {m.ms !== undefined && <span className="ml-1 text-[11px]">{(m.ms / 1000).toFixed(1)} s</span>}

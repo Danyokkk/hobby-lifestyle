@@ -41,3 +41,32 @@ describe("Russian interface", () => {
     expect(plural(1, "en", ["day", "days"], ["", "", ""])).toBe("day");
   });
 });
+
+describe("English and Russian, whatever the app's language", () => {
+  it("detects the language a message is written in", async () => {
+    const { detectLang } = await import("@/lib/i18n");
+    expect(detectLang("Move my session to tomorrow")).toBe("en");
+    expect(detectLang("Перенеси занятие на завтра")).toBe("ru");
+    expect(detectLang("перенеси guitar на завтра в 19:00")).toBe("ru");
+    expect(detectLang("Move гитара to Friday evening")).toBe("en");
+    expect(detectLang("19:00 👍")).toBeNull();
+  });
+});
+
+describe("live lesson cues", () => {
+  it("every hobby family and phase has at least two cues, in English and in Russian", async () => {
+    const { liveCues, cueQuestion, closingCue } = await import("@/lib/cues");
+    for (const hobby of ["Guitar", "Гитара", "Running", "Бег", "Drawing", "Spanish", "Cooking", "Origami"])
+      for (const phase of ["warmup", "practice", "check", "reflect"] as const) {
+        const en = liveCues(hobby, phase, "en");
+        const ru = liveCues(hobby, phase, "ru");
+        expect(en.length).toBeGreaterThanOrEqual(2);
+        expect(ru.length).toBe(en.length);
+        expect(ru.every((c) => /[а-яё]/i.test(c))).toBe(true);
+        expect(en.every((c) => !/[а-яё]/i.test(c))).toBe(true);
+        expect(cueQuestion(phase, "ru")).toMatch(/[а-яё]/i);
+      }
+    expect(liveCues("Гитара", "warmup", "ru")[0]).toBe(liveCues("Guitar", "warmup", "ru")[0]);
+    expect(closingCue("en")).toContain("30 seconds");
+  });
+});

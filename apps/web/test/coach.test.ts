@@ -145,3 +145,15 @@ describe("prompt-injection guards", () => {
     expect(nearestMinutes(22)).toBe(20);
   });
 });
+
+describe("the coach asks before it acts", () => {
+  it("ask_choice shows 2-4 short, unique answers and tells the model to wait", async () => {
+    const { runCoachTool, COACH_TOOLS } = await import("@/server/assistant/coach-tools");
+    expect(COACH_TOOLS.some((t) => t.type === "function" && t.name === "ask_choice")).toBe(true);
+    const out = await runCoachTool("u_test", "ask_choice", { options: ["Tomorrow 19:30", "Saturday 10:00", "Tomorrow 19:30", "x".repeat(80)] }, { lang: "en", screen: [] });
+    expect(out.effect).toEqual({ kind: "choices", options: ["Tomorrow 19:30", "Saturday 10:00", "x".repeat(40)] });
+    expect(out.result).toMatch(/Wait for their answer/);
+    const bad = await runCoachTool("u_test", "ask_choice", { options: ["Only one"] }, { lang: "en", screen: [] });
+    expect(bad.result).toMatch(/^Error/);
+  });
+});

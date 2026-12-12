@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, goal } from "@hobby/db";
 import { translate } from "@/lib/i18n";
 import { addDays, minutesToTime, timeToMinutes } from "@/lib/utils";
-import { insideFreeTime, nextFreeSlot, overlapsAny, type Taken } from "@/lib/slots";
+import { insideFreeTime, nextFreeSlot, overlapsAny, slotNear, type Taken } from "@/lib/slots";
 import { HABIT_ICONS, habitIcon } from "@/lib/icons";
 import { isShownLink, nearestMinutes, type CoachEffect, type CoachOp, type Proposal } from "@/lib/coach";
 import type { ToolDef } from "../ai/openai";
@@ -40,6 +40,12 @@ export const COACH_TOOLS: ToolDef[] = [
   fn("navigate", "Open a page: /today, /calendar (add ?view=day|week|month|agenda), /goals, /goals/<goal_id>, /habits, /stats, /community, /connections, /settings, /new.", { path: str() }, ["path"]),
   fn("show_lesson", "Open the live lesson of a session (steps, timer, tutorials). quick=true: the 10-minute version.", { session_id: str(), quick: { type: "boolean" } }, ["session_id"]),
   fn("start_timer", "Start a floating practice timer on screen.", { minutes: int(1, 120), label: str("Max 4 words") }, ["minutes", "label"]),
+  fn(
+    "ask_choice",
+    "Show 2-4 tappable answers under your question when you need their choice before acting (which session, which time, how long). Ask the question in your reply too, then wait.",
+    { options: { type: "array", minItems: 2, maxItems: 4, items: str("Max 40 characters, in their language") } },
+    ["options"],
+  ),
   fn(
     "schedule_session",
     "Propose an extra session for a goal. Leave date and start out to use the next free slot. The person confirms on screen.",
@@ -162,6 +168,11 @@ async function run(userId: string, name: string, args: Record<string, unknown>, 
       return { result: `Opened the lesson "${row.s.title}"${quick ? " (10-minute version)" : ""}.`, effect: { kind: "navigate", href: `/lesson/${row.s.id}${quick ? "?quick=10" : ""}` } };
     }
 
+    case "ask_choice": {
+      const options = [...new Set((Array.isArray(args.options) ? args.options : []).map((o) => cleanText(String(o ?? ""), 40)).filter(Boolean))].slice(0, 4);
+      if (options.length < 2) return { result: "Error: give 2-4 short options." };
+      return { result: "Shown as buttons under your reply. Wait for their answer before acting.", effect: { kind: "choices", options } };
+    }
     case "start_timer": {
       const minutes = Math.max(1, Math.min(120, Math.round(Number(args.minutes) || 10)));
       const label = cleanText(s("label"), 40) || tr("Practice");
@@ -180,8 +191,13 @@ async function run(userId: string, name: string, args: Record<string, unknown>, 
         if (!realDay(date) || !realTime(start)) return { result: "Error: date must be YYYY-MM-DD and start HH:MM (or leave both out for the next free slot)." };
         if (date < ctxs.clock.date || (date === ctxs.clock.date && timeToMinutes(start) < ctxs.clock.minutes)) return { result: "Error: that time has passed. Pick a later one or leave it out." };
         const clash = overlapsAny(date, start, minutes, ctxs.taken);
-        if (clash) note = ` It overlaps something at ${clash.start}; the next free slot was used instead.`;
-        if (clash) date = start = "";
+        if (clash) {
+          // The nearest free time after the one they asked for (that day first), not the next free slot from now.
+          const near = slotNear({ date, start, today: ctxs.clock.date, nowMinutes: ctxs.clock.minutes, minutes, free: ctxs.free, taken: ctxs.taken });
+          if (!near) return { result: "Error: no free time after that in the next two weeks. Ask them for another time." };
+          note = ` ${start} overlaps something at ${clash.start}; the nearest free time after it was used instead.`;
+          ({ date, start } = near);
+        }
       }
       if (!date) {
         const slot = nextFreeSlot({ from: ctxs.clock.date, nowMinutes: ctxs.clock.minutes, minutes, free: ctxs.free, taken: ctxs.taken, preferStart: "19:00" });
@@ -210,8 +226,11 @@ async function run(userId: string, name: string, args: Record<string, unknown>, 
         if (date < ctxs.clock.date || (date === ctxs.clock.date && timeToMinutes(start) < ctxs.clock.minutes)) return { result: "Error: that time has passed. Pick a later one or leave it out." };
         const clash = overlapsAny(date, start, row.s.minutes, others);
         if (clash) {
-          note = ` That time overlaps something at ${clash.start}; the next free slot was used instead.`;
-          date = start = "";
+          // The nearest free time after the one they asked for (that day first). Its current slot counts as taken.
+          const near = slotNear({ date, start, today: ctxs.clock.date, nowMinutes: ctxs.clock.minutes, minutes: row.s.minutes, free: ctxs.free, taken: [...others, { date: row.s.date, start: row.s.start, minutes: row.s.minutes }] });
+          if (!near) return { result: "Error: no free time after that in the next two weeks. Ask them for another time." };
+          note = ` ${start} overlaps something at ${clash.start}; the nearest free time after it was used instead.`;
+          ({ date, start } = near);
         }
       }
       if (!date) {

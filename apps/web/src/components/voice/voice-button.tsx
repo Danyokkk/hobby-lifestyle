@@ -50,10 +50,12 @@ const MAX_MS = 60_000;
  * recognition, your words appear while you talk; if that fails, nothing breaks. It stops by itself when
  * you pause, or when you tap again.
  */
-export function useDictation(onText: (text: string, final: boolean) => void, opts?: string | { lang?: string; provider?: SttProvider }) {
+export function useDictation(onText: (text: string, final: boolean) => void, opts?: string | { lang?: string; provider?: SttProvider; detect?: boolean }) {
   const appLang = useLang();
-  const o = typeof opts === "string" ? { lang: opts } : (opts ?? {});
+  const o: { lang?: string; provider?: SttProvider; detect?: boolean } = typeof opts === "string" ? { lang: opts } : (opts ?? {});
   const lang = o.lang ?? appLang;
+  // detect: the server works out whether it was English or Russian (the browser's own recogniser needs one language).
+  const detect = o.detect ?? false;
   const provider: SttProvider = o.provider ?? "auto";
   const t = useT();
   const [listening, setListening] = React.useState(false);
@@ -194,7 +196,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
       try {
         const form = new FormData();
         form.append("audio", blob, `speech.${blob.type.includes("mp4") ? "mp4" : blob.type.includes("ogg") ? "ogg" : "webm"}`);
-        form.append("lang", lang);
+        form.append("lang", detect ? "auto" : lang);
         const res = await fetch("/api/transcribe", { method: "POST", body: form });
         const json = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
         const text = (json.text ?? "").trim() || live.trim();
@@ -212,7 +214,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     mr.start(250);
     setListening(true);
     tick();
-  }, [lang, t, provider]);
+  }, [lang, t, provider, detect]);
 
   React.useEffect(() => () => run.current?.stop(), []);
 

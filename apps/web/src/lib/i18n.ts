@@ -13,6 +13,14 @@ export function translate(text: string, lang: Lang | string, vars?: Record<strin
   return s;
 }
 
+/** The language a message is written in: Russian or English by letter count (mixed text: the larger share). Null with no letters. */
+export function detectLang(text: string): "en" | "ru" | null {
+  const ru = (text.match(/[а-яё]/gi) ?? []).length;
+  const en = (text.match(/[a-z]/gi) ?? []).length;
+  if (!ru && !en) return null;
+  return ru >= en ? "ru" : "en";
+}
+
 /** Russian plural: 1 день, 2 дня, 5 дней. */
 export function plural(n: number, lang: Lang | string, en: [string, string], ru: [string, string, string]): string {
   if (lang !== "ru") return n === 1 ? en[0] : en[1];
@@ -496,6 +504,7 @@ export const RU: Record<string, string> = {
   "I'm losing focus, help": "Теряю концентрацию, помогите",
   "Ask your coach for a video of this step.": "Попросите тренера найти видео к этому шагу.",
   "Coach": "Тренер",
+  "Coach · tap to ask": "Тренер · нажмите, чтобы спросить",
   "This lesson is already marked done.": "Это занятие уже отмечено выполненным.",
   "Go practise. Your place is saved.": "Идите заниматься. Место сохранено.",
   "Close the app if you like. When you are done, come back here and mark it done.": "Можно закрыть приложение. Когда закончите, вернитесь сюда и отметьте занятие выполненным.",
@@ -779,6 +788,9 @@ export const RU: Record<string, string> = {
   "Open the Hobby Lifestyle Coach": "Открыть тренера Hobby Lifestyle",
   "Hobby Lifestyle Coach": "Тренер Hobby Lifestyle",
   "Your coach": "Ваш тренер",
+  "Open chat": "Открыть чат",
+  "Choose an answer": "Выберите ответ",
+  "Asked you to choose": "Попросил вас выбрать",
   "Hands-free is on": "Режим без рук включён",
   "Chat or talk · ⌘J": "Пишите или говорите · ⌘J",
   "Voice settings": "Настройки голоса",

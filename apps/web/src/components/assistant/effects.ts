@@ -63,6 +63,7 @@ export function runEffect(effect: CoachEffect, ctx: Ctx): boolean {
       return false;
     }
     case "visual":
+    case "choices":
       return false;
   }
 }

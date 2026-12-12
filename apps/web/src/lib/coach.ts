@@ -43,7 +43,9 @@ export type CoachEffect =
   | { kind: "highlight"; target: string; text?: string }
   | { kind: "cursor"; target: string; text?: string }
   | { kind: "timer"; minutes: number; label: string }
-  | { kind: "propose"; proposal: Proposal };
+  | { kind: "propose"; proposal: Proposal }
+  /** A question from the coach with tappable answers; tapping one sends it as the person's reply. */
+  | { kind: "choices"; options: string[] };
 
 /** Session lengths the New goal form offers (the coach snaps to the nearest). */
 export const WIZARD_MINUTES = [15, 20, 25, 30, 45, 60] as const;
