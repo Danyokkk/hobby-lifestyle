@@ -41,5 +41,31 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
   (performance / accessibility / best practices / SEO).
 - No P0 or P1 found.
 
-## Pass 3: live site
-See the "Live verification" section of the final report (after deploy).
+## Pass 3: live site (hobby.daan1k.xyz, after deploy of 554883c)
+- Persona walkthrough at 390 and 1440 px (`e2e/live.spec.ts`): **0** console errors or warnings, **0** failed
+  requests, no sideways scrolling. Before/after screenshots in `docs/screenshots/live/`.
+- Quality bar against live (`E2E_BASE_URL`): axe **0** serious or critical on 14 screens × 2 widths; 0 console
+  problems; no overflow at 320/390/768/1440. TickTick adoptions 4/4. Keyboard 6/6.
+- Coach on live runs a **real model**: it calls tools, proposes a move that waits for Confirm, answers in Russian
+  when asked in Russian, and refuses an outside link. Coach specs 5/5 on live.
+- Lighthouse mobile on live: landing **99/100/100/100** (LCP 1.9 s), sign-in **100/100/100/100** (LCP 1.3 s).
+
+| Pri | Issue found on live | Fix |
+| --- | --- | --- |
+| P2 | Two coach tests used short phrases that a real model reasonably answers with a question | Tests ask in full sentences; works with the rules fallback and the model |
+| P2 | Alt+arrow test pressed keys before the live planner was interactive | Waits for the page to settle (the feature itself worked) |
+| P2 | After many demos from one network, the button said "Try again", which fails for up to an hour; the sign-in page's demo button could spin forever without a connection | Says why and offers a free account; network errors handled (`src/lib/demo.ts`, new test) |
+
+No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
+
+## Taps for common tasks (from Today)
+| Task | Taps |
+| --- | --- |
+| Start today's session | **1** (Start today's session) |
+| Only 10 minutes | **1** (Only have 10 minutes) |
+| Mark a session done | 1 in the lesson (Finish), or 2 from the planner |
+| Move a session | 1 drag in the planner, or ask the coach + Confirm (2) |
+| Add a practice | type one line + Enter in quick add on Today (2) |
+| Plan the week | ask the coach + Confirm (2) |
+| Start a new hobby (onboarding, judged by time) | 6: New goal, pick a hobby, then Continue, Continue, Skip, Build my plan; first plan in seconds |
+| Add a habit | 1 (a tiny idea chip) |

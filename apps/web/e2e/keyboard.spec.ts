@@ -61,11 +61,13 @@ test("keyboard only: move a planner session with Alt+arrows, then Undo", async (
   await page.setViewportSize({ width: 1440, height: 900 });
   await startDemo(page);
   await page.goto("/calendar?view=week");
+  // Keys only work once the page is interactive (slower on the live site).
+  await page.waitForLoadState("networkidle").catch(() => {});
   const block = page.locator('[data-session-block="planned"]').first();
   await block.focus();
   const before = await block.getAttribute("aria-label");
   await page.keyboard.press("Alt+ArrowDown");
-  await expect(page.getByText(/Moved/).first()).toBeVisible();
+  await expect(page.getByText(/Moved/).first()).toBeVisible({ timeout: 10_000 });
   await expect(page.locator('[data-session-block="planned"]').filter({ hasNot: page.locator(`[aria-label="${before}"]`) }).first()).toBeVisible();
 });
 

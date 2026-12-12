@@ -12,6 +12,7 @@ import { FlameIcon } from "@/components/ui/animated-icon";
 import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
+import { startDemo } from "@/lib/demo";
 
 const WORDS = ["guitar", "running", "drawing", "piano", "cooking", "chess", "yoga", "any hobby"];
 
@@ -20,19 +21,10 @@ function useDemo() {
   const [busy, setBusy] = React.useState(false);
   const start = async () => {
     setBusy(true);
-    let ok = false;
-    try {
-      const r = await fetch("/api/demo", { method: "POST" });
-      ok = r.ok;
-      if (ok) router.push("/today");
-    } catch {
-      ok = false;
-    } finally {
-      if (!ok) {
-        setBusy(false);
-        toast.error("Could not start the demo. Try again.");
-      }
-    }
+    const r = await startDemo();
+    if (r.ok) return router.push("/today");
+    setBusy(false);
+    toast.error(r.message, r.limited ? { action: { label: "Create account", onClick: () => router.push("/login?mode=signup") } } : undefined);
   };
   return { busy, start };
 }

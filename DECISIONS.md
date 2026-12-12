@@ -22,4 +22,6 @@ Choices made without asking, with the reason for each (the final pass was autono
 | 16 | Light-theme accent darkened from #ee6a35 to #c84a12; dark theme keeps the bright orange with dark text on fills. | #ee6a35 fails 4.5:1 both as text on white and under white text; the brief requires 4.5:1. The logo and celebrations keep the bright orange (decorative). |
 | 17 | Lighthouse for signed-in pages was run through a Chrome profile signed in to a demo account. | Lighthouse ignores injected Cookie headers; a real session is the honest measurement. |
 | 18 | Kept motion's full bundle; landing and sign-in sit at 90 for mobile performance. | Switching every animation to the lazy bundle is a wide refactor; logged in REMAINING.md as the next performance step. |
-
+| 19 | Deployed by merging the reviewed branch into `main` through a pull request once CI passed; no force-push, no manual server steps. | The project's own pipeline: CI on `main`, then the server timer builds and rolls back on failure. |
+| 20 | Live checks used the public "Try the live demo" button (temporary demo accounts, removed after 7 days). | No credentials by rule; demo accounts hold no personal data. |
+| 21 | Kept the production demo limit at 30 per hour per network, and made hitting it explain itself. | My own live test runs hit it: the limit works, but "Try again" was misleading for an hour-long wait. |

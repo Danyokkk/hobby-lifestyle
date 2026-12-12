@@ -2,6 +2,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { startDemo } from "@/lib/demo";
 import { AnimatePresence, motion } from "motion/react";
 import { Fingerprint, Play } from "lucide-react";
 import { toast } from "sonner";
@@ -61,10 +62,11 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
 
   const demo = async () => {
     setBusy("demo");
-    const res = await fetch("/api/demo", { method: "POST" });
-    if (!res.ok) {
+    const r = await startDemo();
+    if (!r.ok) {
       setBusy(null);
-      toast.error("The demo could not start. Try again.");
+      if (r.limited) setMode("signup");
+      toast.error(r.message);
       return;
     }
     router.push("/today");
