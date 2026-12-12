@@ -1,5 +1,6 @@
 "use client";
-import { useT } from "@/lib/i18n-client";
+import { useLang, useT } from "@/lib/i18n-client";
+import { plural } from "@/lib/i18n";
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,7 +21,14 @@ import { PHASES, levelOfWeek, phaseOf, quickSteps } from "@/lib/lesson";
 import { queueCompletion } from "@/components/app/pending-sync";
 import type { LibraryItem } from "@hobby/db";
 import { CoachPanel, type CoachMsg } from "./coach-panel";
+import { LiveCue } from "./live-cue";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
+
+/** "1 focused minute." / "12 focused minutes." (and the Russian plural forms). */
+function focusedLine(min: number, lang: string) {
+  if (lang === "ru") return `${min} ${plural(min, lang, ["", ""], ["минута", "минуты", "минут"])} сосредоточенной практики. Так и растут навыки.`;
+  return `${min} ${min === 1 ? "focused minute" : "focused minutes"}. That is how skills are built.`;
+}
 
 function fmt(sec: number) {
   const s = Math.max(0, Math.round(sec));
@@ -56,6 +64,7 @@ type Tab = "coach" | "steps" | "tutorials" | "notes";
 
 export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: SessionWithGoal; quick?: number; library?: LibraryItem[]; weeks?: number }) {
   const t = useT();
+  const lang = useLang();
   const router = useRouter();
   const s = row.s;
   const steps = React.useMemo(() => {
@@ -76,6 +85,19 @@ export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: Sessi
   const [saving, setSaving] = React.useState(false);
   const [tab, setTab] = React.useState<Tab>("coach");
   const [drawer, setDrawer] = React.useState(false);
+  // A tapped live cue: open the coach (the drawer on phones) and ask it about this step.
+  const [askCoach, setAskCoach] = React.useState<{ n: number; text: string } | null>(null);
+  const asked = React.useRef(0);
+  const claimAsk = React.useCallback((n: number) => {
+    if (asked.current === n) return false;
+    asked.current = n;
+    return true;
+  }, []);
+  const askAbout = (text: string) => {
+    setTab("coach");
+    if (window.innerWidth < 1024) setDrawer(true);
+    setAskCoach({ n: Date.now(), text });
+  };
   const dragControls = useDragControls();
   const [restored, setRestored] = React.useState(false);
   const now = useNow(15_000);
@@ -237,6 +259,8 @@ export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: Sessi
           msgs={msgs}
           setMsgs={setMsgs}
           suggestions={suggestions}
+          ask={askCoach}
+          claimAsk={claimAsk}
           onVisual={() => {
             setTab("coach");
           }}
@@ -375,7 +399,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: Sessi
             </motion.div>
             <h1 className="mt-7 text-[40px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[44px]">{t("Lesson done!")}</h1>
             <p className="mt-3 text-[17px] text-white/70">
-              {finished ? `${Math.max(1, Math.round((elapsed + awaySecs) / 60))} ${t("focused minutes. That is how skills are built.")}` : t("This lesson is already marked done.")}
+              {finished ? focusedLine(Math.max(1, Math.round((elapsed + awaySecs) / 60)), lang) : t("This lesson is already marked done.")}
             </p>
             {finished?.offline && <p className="mt-2 text-[14px] text-white/60">{t("You are offline. It is saved on this device and syncs when you are back online.")}</p>}
             {finished && !finished.offline && (
@@ -435,11 +459,12 @@ export function LessonMode({ row, quick, library = [], weeks = 1 }: { row: Sessi
                     <span className="text-white/80">{t(PHASES.find((p) => p.key === phases[index])!.label)}</span> · {t("Step {n} of {total}", { n: index + 1, total: steps.length })}
                   </div>
                   <h1 className="mx-auto mt-2 max-w-2xl text-[clamp(24px,4.2dvh,46px)] font-bold leading-[1.05] tracking-[-0.035em] break-words">{step.title}</h1>
-                  {step.tip && <p className="mx-auto mt-2 line-clamp-2 max-w-xl text-[clamp(14px,2dvh,17px)] leading-relaxed text-white/65">{step.tip}</p>}
+                  {step.tip && <p className="mx-auto mt-2 line-clamp-2 max-w-xl text-[clamp(14px,2dvh,17px)] leading-relaxed text-white/65 [@media(max-height:740px)]:hidden">{step.tip}</p>}
                 </motion.div>
               </AnimatePresence>
+              <LiveCue key={index} hobby={row.g.hobby} phase={phases[index]!} step={index} tip={step.tip} left={left} total={total} running={running} color={row.g.color} lang={lang} onAsk={askAbout} />
 
-              <div className="relative my-[clamp(10px,2.6dvh,36px)] grid aspect-square w-[min(64vw,31dvh,300px)] shrink-0 place-items-center lg:w-[min(64vw,38dvh,300px)]">
+              <div className="relative my-[clamp(10px,2.6dvh,36px)] grid aspect-square w-[min(64vw,27dvh,300px)] shrink-0 [@media(max-height:640px)]:w-[min(64vw,22dvh,300px)] place-items-center lg:w-[min(64vw,38dvh,300px)]">
                 <svg viewBox="0 0 300 300" className="absolute inset-0 size-full -rotate-90">
                   <circle cx="150" cy="150" r="140" stroke="rgb(255 255 255 / 8%)" strokeWidth="10" fill="none" />
                   <motion.circle cx="150" cy="150" r="140" stroke={row.g.color} strokeWidth="10" fill="none" strokeLinecap="round" strokeDasharray={2 * Math.PI * 140} animate={{ strokeDashoffset: 2 * Math.PI * 140 * (1 - progress) }} transition={{ duration: 0.9, ease: "linear" }} />

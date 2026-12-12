@@ -33,6 +33,8 @@ export function CoachPanel({
   setMsgs,
   onVisual,
   suggestions,
+  ask,
+  claimAsk,
 }: {
   sessionId: string;
   step: number;
@@ -42,6 +44,9 @@ export function CoachPanel({
   setMsgs: React.Dispatch<React.SetStateAction<CoachMsg[]>>;
   onVisual?: () => void;
   suggestions: string[];
+  /** A question from outside the panel (a tapped live cue); claimAsk makes sure only one panel sends it. */
+  ask?: { n: number; text: string } | null;
+  claimAsk?: (n: number) => boolean;
 }) {
   const t = useT();
   const lang = useLang();
@@ -55,6 +60,7 @@ export function CoachPanel({
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [msgs]);
 
+  const sendRef = React.useRef<(message: string) => void>(() => {});
   const send = async (message: string, voice = false) => {
     const q = message.trim();
     if (!q || busy) return;
@@ -105,6 +111,13 @@ export function CoachPanel({
       setBusy(false);
     }
   };
+  React.useEffect(() => {
+    sendRef.current = (m: string) => void send(m);
+  });
+  // After sendRef is current (effects run in order), so a panel that mounts with a question still sends it.
+  React.useEffect(() => {
+    if (ask && (claimAsk?.(ask.n) ?? true)) sendRef.current(ask.text);
+  }, [ask, claimAsk]);
 
   return (
     <div className="flex h-full min-h-0 flex-col">
