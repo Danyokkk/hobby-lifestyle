@@ -61,6 +61,20 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 5: from ChatGPT, the pitch recording and the live sweep
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P0 | ChatGPT could not add "fencing on 21 December" in a new account and offered Google Calendar instead | add_session by hobby name (goal created if needed), optional time, server instructions, logo |
+| P1 | Safari: unhandled "Load failed" when a page change cut off a background save | Background saves catch it; Undo says when it fails (confirmed fixed live) |
+| P1 | New goal on a phone: Back, Skip and Continue under the tab bar | They float above it |
+| P1 | On a phone the coach's reply vanished when it opened a page | Reply note with Open chat |
+| P1 | The coach offered a time that a finished session still held; a taken time jumped to "from now" | Finished sessions hold their slot; nearest free time after the one asked for |
+| P2 | "1 focused minutes"; too much confetti (twice after a new goal) | Singular and Russian plurals; one small burst with a cooldown |
+| P2 | Home page subtitle and buttons blank until scripts ran on a slow phone | Visible from the first paint |
+| Open | A React hydration warning on Today, about 1 sweep in 8, local dev server only (the warning does not exist in production builds) | Not reproduced in 30 reloads or 8 more sweeps; the sweep now keeps its full text to find the element |
+
+Sweep after the fixes: iPhone SE, 15 and 15 Pro Max: **0** findings, **0** console errors; the lesson screen fits from 568 pt up.
+
 ## Pass 4: iPhone (reported from a real iPhone, then a WebKit sweep)
 | Pri | Issue | Fix |
 | --- | --- | --- |

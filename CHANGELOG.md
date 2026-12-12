@@ -61,6 +61,25 @@
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
 
+### ChatGPT and other AI apps: Hobby Lifestyle is the calendar
+- Reported from ChatGPT: "add fencing to my calendar on 21 December" in a new account ended with ChatGPT offering Google Calendar, because adding a session needed an existing goal. Now `add_session` takes a hobby name in English or Russian (a hobby without a goal gets a simple one), the time is optional (their free time that day, or the nearest free time after a taken one), and the connector tells the AI app that this is the person's hobby calendar (synced to Google Calendar when connected), so it never sends them elsewhere.
+- The connector now has a title, our logo and website link (MCP serverInfo icons), and read/write hints on every tool; `create_goal` defaults its deadline to 8 weeks. Test: `e2e/mcp.spec.ts`.
+
+### The coach thinks first, in English and Russian
+- Before changing the plan, or when a request could mean several things, the coach asks one short question with 2-4 tappable answers (`ask_choice`); it says so when a request works against the goal, and gives the reason for every proposal.
+- Each message is answered in its own language, English or Russian, whatever the app's language; tool labels and proposals follow, replies are read aloud in their language, and Auto voice input listens in the language last used (the server transcriber detects it).
+- On a phone, when the coach opens a page, its written reply stays readable as a note with "Open chat".
+
+### Lessons: live cues from the coach
+- The lesson screen shows a coach cue under the step that changes about every 20 seconds while the timer runs, matched to the hobby and the phase (warm-up, practice, check, reflect), with a nudge 30 seconds before a step ends. Tap it to ask the coach about the step. English and Russian. Test: `e2e/lesson-cues.spec.ts`.
+
+### Smaller fixes
+- Home page: the "Developed by daan1k" pill above the headline is gone (the footer keeps the credit).
+- Confetti: one small burst instead of about 540 pieces, never twice within 4 seconds, off with reduced motion; a new goal celebrates once, not twice.
+- New goal on a phone: Back, Skip and Continue float above the tab bar instead of hiding under it.
+- Lessons say "1 focused minute" (and the right Russian forms).
+- Picking a time: a session finished early still holds its slot, and a taken time asked for moves to the nearest free time that day (coach, quick add and AI apps share one rule).
+
 ### Safari: no unhandled errors when a page change cuts off a save
 - Found by the live iPhone sweep: closing the live tutorial and opening another page at once made Safari report "TypeError: Load failed" (the "tutorial seen" save was cut off and nothing caught it). Background saves (tutorial seen, time zone, the coach's privacy note, the first calendar sync) now fail quietly and try again later; every Undo button says "Could not undo. Try again." if it fails. Test: `e2e/iphone-cutoff.spec.ts`.
 - CI's test container allows more demo accounts per hour (`DEMO_PER_HOUR`); the live site keeps 30.

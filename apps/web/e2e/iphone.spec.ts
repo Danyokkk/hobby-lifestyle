@@ -60,7 +60,16 @@ for (const phone of PHONES) {
         if (a.overflow > 0) report.push(`${label}: sideways scroll ${a.overflow}px`);
         for (const f of a.smallFields) report.push(`${label}: small field ${f}`);
         for (const t of a.tinyTargets) report.push(`${label}: tiny target ${t}`);
-        if (process.env.IPHONE_SHOTS) await page.screenshot({ path: path.join(__dirname, "..", "..", "..", "docs", "screenshots", "iphone", phone.replace(/ /g, "-"), `${label.replace(/[/?=]+/g, "_").replace(/^_|_$/g, "") || "home"}.png`) });
+        if (process.env.IPHONE_SHOTS) {
+          const file = path.join(__dirname, "..", "..", "..", "docs", "screenshots", "iphone", phone.replace(/ /g, "-"), `${label.replace(/[/?=]+/g, "_").replace(/^_|_$/g, "") || "home"}.png`);
+          // CSS-pixel size keeps files small; WebKit can hand back a blank capture late in a long run, so retry once and report it.
+          let shot = await page.screenshot({ path: file, scale: "css" });
+          if (shot.length < 6000) {
+            await page.waitForTimeout(500);
+            shot = await page.screenshot({ path: file, scale: "css" });
+          }
+          if (shot.length < 6000) report.push(`${label}: blank screenshot`);
+        }
       };
       for (const p of PUBLIC) {
         await page.goto(p);
