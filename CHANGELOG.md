@@ -40,3 +40,11 @@
 - The demo now includes one missed session, which moves itself to the next free slot on the first visit.
 - Tests: providers (streaming, tool calls in pieces, 429 hand-over), limits, guards; Playwright for plan-my-week with Confirm and Undo, Cancel, the phone timer and 10-minute lesson, injection attempts, the missed-session move, planner drag with Undo, and a lesson with its timer.
 
+### 3. Design direction: dark-first, scroll-told "How it works"
+- Studied the Life OS app (signed in) and its explainer page; patterns written up in `docs/design-brief.md` (one family, semibold, tight tracking, calm grey body, black pills, monochrome icons, scroll-telling). No copy, assets or branding taken.
+- The landing page is always dark; the app keeps following the person's theme.
+- "How it works" is now five steps told while you scroll (Pick a hobby, Tell us your free time, Get your weekly plan, Practise with your AI coach, Track progress) on a sticky stage with a clickable segmented progress bar. Screen readers get the steps as a list; with reduced motion it is a plain list.
+- The hero leads with the core promise: a plan in the free time you really have.
+- Type tokens: `--tracking-display`, `--tracking-title`, `--radius-pill`; headings at 600.
+- Fixed a hydration mismatch in the streak flame and motion warnings about animating CSS variables.
+

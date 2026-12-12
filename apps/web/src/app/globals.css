@@ -38,6 +38,9 @@
   --t2: 200ms;
   --t3: 280ms;
   --side-w: 248px;
+  --tracking-display: -0.05em;
+  --tracking-title: -0.04em;
+  --radius-pill: 999px;
   color-scheme: light;
 }
 
@@ -159,19 +162,20 @@
     background: color-mix(in oklab, var(--wash) 65%, transparent);
     color: var(--ink);
   }
+  /* Type: one family (Onest), semibold, tight tracking, line-height near 1 for large sizes (see docs/design-brief.md). */
   .display {
     font-size: clamp(40px, 6vw, 72px);
     line-height: 0.98;
-    letter-spacing: -0.045em;
-    font-weight: 700;
+    letter-spacing: var(--tracking-display);
+    font-weight: 600;
     color: var(--ink);
   }
   .title {
     overflow-wrap: anywhere;
     font-size: clamp(30px, 3.6vw, 44px);
     line-height: 1.04;
-    letter-spacing: -0.035em;
-    font-weight: 700;
+    letter-spacing: var(--tracking-title);
+    font-weight: 600;
     color: var(--ink);
   }
   .eyebrow {

@@ -2,9 +2,22 @@ import { expect, test } from "@playwright/test";
 
 test("landing page shows the product and the daan1k credit", async ({ page }) => {
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toContainText("with a coach that plans every session");
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("in the free time you really have");
   await expect(page.getByRole("link", { name: /daan1k/i }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: /Try the live demo/ })).toBeVisible();
+});
+
+test("How it works: five steps told while scrolling; a plain list with reduced motion", async ({ page }) => {
+  await page.goto("/");
+  const how = page.locator("#how");
+  await expect(how.getByRole("listitem")).toHaveCount(5);
+  await how.getByRole("button", { name: /Step 3/ }).click();
+  await expect(how.locator("h3", { hasText: "Get your weekly plan." })).toBeVisible();
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  for (const step of ["Pick a hobby.", "Tell us your free time.", "Get your weekly plan.", "Practise with your AI coach.", "Track progress."])
+    await expect(page.getByRole("heading", { name: step })).toBeAttached();
 });
 
 test("demo account: Today, live tutorial, habit, calendar, lesson", async ({ page }) => {

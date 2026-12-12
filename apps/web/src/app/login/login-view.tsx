@@ -131,7 +131,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
             <motion.h1 key={mode} className="text-[34px] font-bold leading-[1.05] tracking-[-0.04em] text-ink sm:text-[44px]" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.45, ease }}>
               {mode === "signup" ? "Start your hobby" : "Welcome back"}
             </motion.h1>
-            <p className="mt-2 text-muted">{mode === "signup" ? "Free. Your coach plans every session." : "Your sessions are waiting."}</p>
+            <p className="mt-2 text-muted">{mode === "signup" ? "Free. A plan that fits your free time." : "Your sessions are waiting."}</p>
             {oauth && (
               <p className="mt-4 rounded-2xl bg-accent-wash px-4 py-3 text-[14px] text-accent-deep">
                 Sign in to connect <b>{appName || "your AI app"}</b> to Hobby Lifestyle. You will be asked to allow it next.

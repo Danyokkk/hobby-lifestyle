@@ -41,13 +41,17 @@ export function AnimatedIcon({
   );
 }
 
+const noop = () => () => {};
+
 /** An animated flame for streaks: flickers forever when lit. */
 export function FlameIcon({ lit = true, size = 22 }: { lit?: boolean; size?: number }) {
   // A gradient id per flame: shared ids make every flame take the first one's colours.
   const id = `flame-${React.useId().replace(/:/g, "")}`;
   const calm = useReducedMotion();
+  // The server cannot know the motion setting: render like the server until hydrated, then follow it.
+  const hydrated = React.useSyncExternalStore(noop, () => true, () => false);
   const loop = (duration: number, delay = 0) => ({ duration, delay, repeat: Infinity, ease: "easeInOut" as const });
-  const embers = lit && size >= 18 && !calm;
+  const embers = lit && size >= 18 && !(hydrated && calm);
   return (
     <motion.svg
       width={size}
