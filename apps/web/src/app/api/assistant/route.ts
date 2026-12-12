@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { currentProfile, currentUser } from "@/lib/session";
-import { chat } from "@/server/assistant/chat";
+import { chat, savedThread } from "@/server/assistant/chat";
 import { track } from "@/server/analytics";
 import { cleanScreen } from "@/server/assistant/guard";
 
@@ -17,6 +17,18 @@ const body = z.object({
   /** Sent from lesson mode: the assistant becomes a live coach for this lesson. */
   lesson: z.object({ sessionId: z.string().max(60), step: z.number().int().min(0).max(50), elapsed: z.number().int().min(0).max(86400) }).optional(),
 });
+
+/** The saved conversation, so the chat opens where they left it (after a reload, on another page or device). */
+export async function GET(req: Request) {
+  const u = await currentUser();
+  if (!u) return Response.json({ error: "Sign in first." }, { status: 401 });
+  const url = new URL(req.url);
+  const threadId = (url.searchParams.get("thread") ?? "").slice(0, 60) || undefined;
+  const scope = (url.searchParams.get("scope") ?? "app").slice(0, 200);
+  const profile = await currentProfile(u.id);
+  const saved = await savedThread(u.id, { threadId, scope }, profile.lang).catch(() => null);
+  return Response.json(saved ?? { threadId: null, messages: [] }, { headers: { "cache-control": "no-store" } });
+}
 
 /** The assistant: streams JSON lines (thread, delta, tool, effect, done, error). Every turn is logged. */
 export async function POST(req: Request) {

@@ -60,6 +60,30 @@ export function CoachPanel({
     scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
   }, [msgs]);
 
+  // This lesson's chat is saved as it happens: after a reload it is back above today's first line.
+  const threadKey = `hl.lesson.${sessionId}.thread`;
+  React.useEffect(() => {
+    const id = setTimeout(async () => {
+      try {
+        const saved = localStorage.getItem(threadKey) ?? "";
+        const r = await fetch(`/api/assistant?scope=${encodeURIComponent(`/lesson/${sessionId}`)}${saved ? `&thread=${encodeURIComponent(saved)}` : ""}`);
+        if (!r.ok) return;
+        const j = (await r.json()) as { threadId: string | null; messages: { id: string; role: string; content: string }[] };
+        if (!j.threadId || !j.messages.length) return;
+        thread.current = thread.current ?? j.threadId;
+        setMsgs((m) => {
+          if (m.some((x) => x.role === "me")) return m;
+          const have = new Set(m.map((x) => x.id));
+          const old = j.messages.filter((x) => !have.has(x.id)).map((x): CoachMsg => ({ id: x.id, role: x.role === "assistant" ? "coach" : "me", text: x.content }));
+          return old.length ? [...old, ...m] : m;
+        });
+      } catch {
+        /* offline: a fresh chat */
+      }
+    }, 300);
+    return () => clearTimeout(id);
+  }, [sessionId, threadKey, setMsgs]);
+
   const sendRef = React.useRef<(message: string) => void>(() => {});
   const send = async (message: string, voice = false) => {
     const q = message.trim();
@@ -90,7 +114,10 @@ export function CoachPanel({
           buf = buf.slice(i + 1);
           if (!line.trim()) continue;
           const ev = JSON.parse(line) as { type: string; id?: string; text?: string; message?: string; effect?: { kind: string; visual?: Visual } };
-          if (ev.type === "thread" && ev.id) thread.current = ev.id;
+          if (ev.type === "thread" && ev.id) {
+            thread.current = ev.id;
+            localStorage.setItem(threadKey, ev.id);
+          }
           if (ev.type === "delta" && ev.text) {
             full += ev.text;
             setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, text: full } : x)));

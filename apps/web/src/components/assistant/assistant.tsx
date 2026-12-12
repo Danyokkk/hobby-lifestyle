@@ -93,6 +93,9 @@ function loadVoice(): VoicePrefs {
   }
 }
 type Notice = { kind: "busy" | "limit" | "offline"; until: number };
+/** The conversation they are in, so it opens again after a reload ("new" after New chat). */
+const THREAD_KEY = "hl.coach.thread";
+type SavedMsg = { id: string; role: "user" | "assistant"; content: string; rating: number; tools: string[] };
 
 export function Assistant({ firstName, learning, noticeSeen }: { firstName: string; learning: boolean; noticeSeen: boolean }) {
   const t = useT();
@@ -124,6 +127,24 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   React.useEffect(() => {
     openRef.current = open;
   }, [open]);
+  // Chats are saved on the server as they happen: the panel opens where they left it, on any page or device.
+  React.useEffect(() => {
+    const id = setTimeout(async () => {
+      const saved = localStorage.getItem(THREAD_KEY);
+      if (saved === "new") return;
+      try {
+        const r = await fetch(`/api/assistant?scope=app${saved ? `&thread=${encodeURIComponent(saved)}` : ""}`);
+        if (!r.ok) return;
+        const j = (await r.json()) as { threadId: string | null; messages: SavedMsg[] };
+        if (!j.threadId || !j.messages.length) return;
+        setMsgs((m) => (m.length ? m : j.messages.map((x) => ({ id: x.id, role: x.role, content: x.content, tools: x.tools, rating: x.rating || undefined }))));
+        setThreadId((t) => t ?? j.threadId ?? undefined);
+      } catch {
+        /* offline: start a new chat */
+      }
+    }, 900);
+    return () => clearTimeout(id);
+  }, []);
   // The busy notice counts down, then goes away by itself.
   React.useEffect(() => {
     if (!busyNotice) return;
@@ -276,7 +297,10 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
           buf = buf.slice(i + 1);
           if (!line.trim()) continue;
           const ev = JSON.parse(line) as { type: string; id?: string; name?: string; text?: string; label?: string; effect?: CoachEffect; kind?: Notice["kind"]; retryAfter?: number; messageId?: string; latencyMs?: number; message?: string };
-          if (ev.type === "thread" && ev.id) setThreadId(ev.id);
+          if (ev.type === "thread" && ev.id) {
+            setThreadId(ev.id);
+            localStorage.setItem(THREAD_KEY, ev.id);
+          }
           if (ev.type === "delta" && ev.text) {
             full += ev.text;
             setMsgs((m) => m.map((x) => (x.id === aid ? { ...x, content: full } : x)));
@@ -406,7 +430,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
               <button onClick={() => setSettings((v) => !v)} className={cn("grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink", settings && "bg-wash text-ink")} aria-label={t("Voice settings")} aria-expanded={settings}>
                 <Settings2 className="size-4" />
               </button>
-              <button onClick={() => { setMsgs([]); setThreadId(undefined); }} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("New chat")}>
+              <button onClick={() => { setMsgs([]); setThreadId(undefined); localStorage.setItem(THREAD_KEY, "new"); }} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("New chat")}>
                 <Plus className="size-4" />
               </button>
               <button onClick={closePanel} className="grid size-8 place-items-center rounded-full text-muted hover:bg-wash hover:text-ink" aria-label={t("Close")}>

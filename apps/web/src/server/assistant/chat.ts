@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, gte, notLike } from "drizzle-orm";
 import { env } from "@hobby/config/env";
 import { assistantMessage, assistantThread, db, newId, type ToolCallLog } from "@hobby/db";
 import { userClock } from "../clock";
@@ -251,6 +251,38 @@ export async function threadMessages(userId: string, threadId: string) {
     .from(assistantMessage)
     .where(and(eq(assistantMessage.threadId, threadId), eq(assistantMessage.userId, userId)))
     .orderBy(asc(assistantMessage.createdAt));
+}
+
+/**
+ * The conversation to show when the chat opens again: the thread they were in (if it is theirs), else
+ * their latest one from the last 14 days, kept apart for the app and for each lesson.
+ */
+export async function savedThread(userId: string, opts: { threadId?: string; scope: string }, lang = "en") {
+  let threadId = "";
+  if (opts.threadId) {
+    const [t] = await db().select({ id: assistantThread.id }).from(assistantThread).where(and(eq(assistantThread.id, opts.threadId), eq(assistantThread.userId, userId)));
+    threadId = t?.id ?? "";
+  }
+  if (!threadId) {
+    const since = new Date(Date.now() - 14 * 86_400_000);
+    const where = opts.scope.startsWith("/lesson/")
+      ? and(eq(assistantMessage.userId, userId), eq(assistantMessage.page, opts.scope))
+      : and(eq(assistantMessage.userId, userId), notLike(assistantMessage.page, "/lesson/%"), gte(assistantMessage.createdAt, since));
+    const [m] = await db().select({ threadId: assistantMessage.threadId }).from(assistantMessage).where(where).orderBy(desc(assistantMessage.createdAt)).limit(1);
+    threadId = m?.threadId ?? "";
+  }
+  if (!threadId) return null;
+  const rows = (await threadMessages(userId, threadId)).slice(-60);
+  return {
+    threadId,
+    messages: rows.map((r) => ({
+      id: r.id,
+      role: r.role === "assistant" ? ("assistant" as const) : ("user" as const),
+      content: r.content,
+      rating: r.rating,
+      tools: (r.toolCalls ?? []).filter((c) => c.name !== "ask_choice").map((c) => toolLabel(c.name, (c.args ?? {}) as Record<string, unknown>, lang)),
+    })),
+  };
 }
 
 export async function rateMessage(userId: string, messageId: string, rating: -1 | 0 | 1) {
