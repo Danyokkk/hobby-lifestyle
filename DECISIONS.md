@@ -14,3 +14,9 @@ Choices made without asking, with the reason for each (the final pass was autono
 | 8 | Claude in Chrome was not connected (two retries), so the built-in browser pane was used for the design references and TickTick. | The user signed in to the reference app in the pane and asked for verification there. |
 | 9 | The landing page is always dark; the app follows the person's theme. | The brief asks for dark-first; forcing dark inside the app would ignore people who chose light. |
 | 10 | "How it works" uses a sticky stage driven by scroll, not scroll-jacking; the segmented bar is buttons that scroll to each step. | Native scrolling stays intact (keyboard, trackpads, screen readers); reduced motion gets a plain list. |
+| 11 | TickTick was studied from public pages only; logged-in screens are listed as gaps. | No accounts or credentials, by rule. |
+| 12 | Kept the existing quick-add parser and fixed what it got wrong for us (no time = free time, never on top of another session, Undo) instead of a new parser. | It already had tests and highlighting; a second parser would be clutter. |
+| 13 | Skipped lists, tags, filters, Kanban, matrix, timeline, constant reminders and 40+ themes. | We are a hobby planner; each would add clutter for the people we serve. |
+| 14 | Shortcuts use Ctrl/⌘ only (K, J, /), no single-letter keys. | Single-key shortcuts fire while screen-reader and voice users type (WCAG 2.1.4). |
+| 15 | Home-screen "widgets" are app-icon shortcuts to `/lesson/next`. | A PWA has no native widgets; shortcuts give the same one-tap start. |
+

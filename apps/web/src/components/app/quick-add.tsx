@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { CalendarClock, CornerDownLeft, Plus, Timer } from "lucide-react";
 import { toast } from "sonner";
-import { quickAddSessionAction } from "@/app/actions";
+import { applyCoachOpsAction, quickAddSessionAction } from "@/app/actions";
 import { useLocale, useT } from "@/lib/i18n-client";
 import { addDays, cn, parseIso } from "@/lib/utils";
 import { parseQuickAdd, type QuickToken } from "@/lib/quick-add";
@@ -43,9 +43,10 @@ export function QuickAdd({
   const today = useToday();
   const parsed = parseQuickAdd(text, { today, goals: goals.map((g) => ({ id: g.id, hobby: g.hobby, label: t(g.hobby) })) });
   const goal = goals.find((g) => g.id === (parsed.goalId ?? pick)) ?? goals[0];
-  const start = parsed.start ?? "18:30";
+  // No time typed: it goes into your free time (the server picks the first free one).
+  const start = parsed.start;
   const nowHm = new Date().toTimeString().slice(0, 5);
-  const date = parsed.date ?? (start > nowHm ? today : addDays(today, 1));
+  const date = parsed.date ?? (!start || start > nowHm ? today : addDays(today, 1));
   const minutes = parsed.minutes ?? defaultMinutes;
   const title = parsed.title || (goal ? `${t(goal.hobby)}: ${t("practice")}` : "");
   const dayLabel = date === today ? t("Today") : date === addDays(today, 1) ? t("Tomorrow") : parseIso(date).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" });
@@ -53,10 +54,17 @@ export function QuickAdd({
   const submit = async () => {
     if (!goal || !text.trim() || busy) return;
     setBusy(true);
-    const r = await quickAddSessionAction({ goalId: goal.id, date, start, minutes, title: title.slice(0, 120) }).catch(() => null);
+    const r = await quickAddSessionAction({ goalId: goal.id, date: parsed.date ?? (start ? date : undefined), start: start ?? undefined, minutes, title: title.slice(0, 120) }).catch(() => null);
     setBusy(false);
     if (!r) return void toast.error(t("Could not add it. Try again."));
-    toast(t("Added: {title}", { title }), { description: `${t(goal.hobby)} · ${dayLabel}, ${start} · ${minutes} ${t("min")}` });
+    const when = `${r.date === today ? t("Today") : r.date === addDays(today, 1) ? t("Tomorrow") : parseIso(r.date).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}, ${r.start}`;
+    toast(t("Added: {title}", { title }), {
+      description: r.moved ? t("{time} was taken, so {when}.", { time: start ?? "", when }) : `${t(goal.hobby)} · ${when} · ${minutes} ${t("min")}`,
+      action: {
+        label: t("Undo"),
+        onClick: () => void applyCoachOpsAction([{ op: "delete", id: r.id, title }]).then(() => router.refresh()),
+      },
+    });
     setText("");
     onAdded?.(date);
     router.refresh();
@@ -113,7 +121,7 @@ export function QuickAdd({
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} className="overflow-hidden">
             <div className="flex flex-wrap items-center gap-1.5 border-t border-line px-3 py-2 text-[12px]">
               <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5", parsed.date || parsed.start ? "bg-blue-500/15 text-blue-600 dark:text-blue-300" : "bg-wash text-muted")}>
-                <CalendarClock className="size-3" /> {dayLabel}, {start}
+                <CalendarClock className="size-3" /> {start ? `${dayLabel}, ${start}` : parsed.date ? `${dayLabel}, ${t("in your free time")}` : t("Next free time")}
               </span>
               <span className={cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5", parsed.minutes ? "bg-violet-500/15 text-violet-600 dark:text-violet-300" : "bg-wash text-muted")}>
                 <Timer className="size-3" /> {minutes} {t("min")}

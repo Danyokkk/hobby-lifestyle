@@ -18,12 +18,13 @@ import { useSynced } from "@/lib/hooks";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
 import { HABIT_ICONS, type IconKey } from "@/lib/icons";
 import { useToday } from "@/lib/today-client";
+import { tinyHabits } from "@/lib/tiny-habits";
 
 
 /** Names for the habit icons (screen readers and tooltips). */
 const ICON_LABEL: Partial<Record<IconKey, string>> = { check: "Any habit", guitar: "Music", running: "Running", drawing: "Drawing", reading: "Reading", yoga: "Stretching" };
 
-export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
+export function HabitsView({ habits, hobbies = [] }: { habits: HabitWithDays[]; hobbies?: string[] }) {
   const t = useT();
   const router = useRouter();
   const [title, setTitle] = React.useState("");
@@ -32,6 +33,14 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
   const [adding, setAdding] = React.useState(false);
   const today = useToday();
   const monday = weekStart(today);
+  const ideas = tinyHabits(hobbies, habits.map((h) => h.title)).map((x) => ({ ...x, title: t(x.title) })).filter((x) => !habits.some((h) => h.title === x.title)).slice(0, 3);
+  // One tap adds a tiny habit (every day); Undo takes it back.
+  const addIdea = async (idea: { title: string; icon: IconKey }) => {
+    const h = await createHabitAction({ title: idea.title, emoji: idea.icon, perWeek: 7 }).catch(() => null);
+    if (!h) return void toast.error(t("That did not work. Try again."));
+    router.refresh();
+    toast(t("Added: {title}", { title: idea.title }), { action: { label: t("Undo"), onClick: () => void deleteHabitAction(h.id).then(() => router.refresh()) } });
+  };
 
   return (
     <div>
@@ -78,6 +87,23 @@ export function HabitsView({ habits }: { habits: HabitWithDays[] }) {
         </select>
         <Button type="submit" loading={adding} disabled={!title.trim()}>
           <Plus /> {t("Add")}</Button>
+        {ideas.length > 0 && (
+          <div className="flex w-full flex-wrap items-center gap-2 border-t border-line pt-3" data-ai-id="habit-ideas">
+            <span className="text-[13px] text-muted">{t("Tiny ideas:")}</span>
+            {ideas.map((idea) => (
+              <button
+                key={idea.title}
+                type="button"
+                onClick={() => void addIdea(idea)}
+                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-line-strong px-3 text-[13px] text-ink transition hover:bg-wash"
+              >
+                <HobbyIcon value={idea.icon} size="xs" framed={false} className="size-3.5" />
+                {idea.title}
+                <Plus className="size-3.5 text-faint" aria-hidden />
+              </button>
+            ))}
+          </div>
+        )}
       </form>
 
       {habits.length ? (

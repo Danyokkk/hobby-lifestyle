@@ -22,9 +22,11 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
     shortcuts: [
+      // Long-press the app icon: straight into practice (like a home-screen widget, without one).
+      { name: "Start my next session", short_name: "Practise", url: "/lesson/next", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "10 minutes now", short_name: "10 minutes", url: "/lesson/next?quick=10", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
       { name: "Today", url: "/today", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
-      { name: "New goal", url: "/new", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
-      { name: "Calendar", url: "/calendar", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
+      { name: "Planner", url: "/calendar", icons: [{ src: "/icon-192.png", sizes: "192x192" }] },
     ],
   };
 }

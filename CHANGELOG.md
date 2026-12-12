@@ -48,3 +48,9 @@
 - Type tokens: `--tracking-display`, `--tracking-title`, `--radius-pill`; headings at 600.
 - Fixed a hydration mismatch in the streak flame and motion warnings about animating CSS variables.
 
+### TickTick patterns, adapted (see TICKTICK_ANALYSIS.md)
+- **Quick add respects free time:** with no time typed, the session goes into your free time; a taken time moves to the nearest free start and the toast says so ("19:00 was taken, so 19:30"); Undo in the toast.
+- **Command menu practise actions:** Start my next session, 10 minutes now, Plan my week with the coach. **Ctrl/⌘+/** opens a sheet with every shortcut (modifier keys only, so typing never triggers one).
+- **App-icon shortcuts:** long-press the installed app for "Start my next session" or "10 minutes now", through one link, `/lesson/next`.
+- **Tiny habits:** one-tap ideas for your own hobbies on the Habits page (two minutes, one page, one sketch), with Undo.
+

@@ -16,6 +16,7 @@ import { NotificationBell } from "./notifications";
 import { Avatar, Kbd, Tip } from "@/components/ui/primitives";
 import { NAV } from "./nav";
 import { CommandPalette } from "./command";
+import { ShortcutsSheet } from "./shortcuts";
 import { Logo } from "./logo";
 import { useDark, useStoredFlag } from "@/lib/hooks";
 
@@ -48,12 +49,17 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useStoredFlag("sidebar", "collapsed");
   const [paletteOpen, setPaletteOpen] = React.useState(false);
+  const [keysOpen, setKeysOpen] = React.useState(false);
 
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setPaletteOpen((v) => !v);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "/") {
+        e.preventDefault();
+        setKeysOpen((v) => !v);
       }
     };
     window.addEventListener("keydown", onKey);
@@ -220,7 +226,8 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
         })}
       </nav>
 
-      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} onShortcuts={() => setKeysOpen(true)} />
+      <ShortcutsSheet open={keysOpen} onOpenChange={setKeysOpen} />
     </div>
   );
 }
