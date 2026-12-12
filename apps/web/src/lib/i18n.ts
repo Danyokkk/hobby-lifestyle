@@ -927,6 +927,8 @@ export const RU: Record<string, string> = {
   "Voice conversation": "Голосовой разговор",
   "Listening… just talk": "Слушаю… просто говорите",
   "Speaking. Tap to interrupt.": "Говорю. Нажмите, чтобы перебить.",
+  "Speaking. Talk or tap to interrupt.": "Говорю. Перебейте голосом или нажмите.",
+  "Interrupt the coach by talking over it": "Перебивать коуча голосом",
   "Tap the circle and talk": "Нажмите на круг и говорите",
   "Stop and send": "Остановить и отправить",
   "Interrupt": "Перебить",

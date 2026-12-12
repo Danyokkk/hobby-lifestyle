@@ -6,6 +6,7 @@ import { lessonAnswer, lessonFallback } from "@/lib/technique";
 import * as data from "../data";
 import { runCoachTool } from "./coach-tools";
 import type { ScreenItem } from "./guard";
+import { isGoodbye } from "@/lib/talk";
 
 /**
  * The coach without a model: when the free AI is busy, over its limit, or not set up, common requests
@@ -38,6 +39,11 @@ async function lessonScene(userId: string, lessonId: string, stepIndex = 0) {
 export async function rulesReply(userId: string, message: string, ctx: { lang: string; screen: ScreenItem[]; lessonId?: string; lessonStep?: number }): Promise<RulesReply> {
   const m = message.toLowerCase();
   const tr = (text: string, vars?: Record<string, string | number>) => translate(text, ctx.lang, vars);
+  // A goodbye ends a voice conversation: a short goodbye back, in their language.
+  if (isGoodbye(message)) {
+    const bye = { ru: "До встречи! Я запомню, на чём мы остановились.", el: "Τα λέμε! Θα θυμάμαι πού σταματήσαμε." } as Record<string, string>;
+    return { text: bye[ctx.lang] ?? "Bye for now! I'll remember where we left off.", steps: [] };
+  }
   const d = await data.dashboard(userId);
   const today = d.today.find((r) => r.s.status === "planned");
   const next = today ?? d.next ?? null;

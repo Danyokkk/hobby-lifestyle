@@ -5,7 +5,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowUp, AudioLines, Check, Clock, Keyboard, Mic, Plus, Settings2, Sparkles, Square, ThumbsDown, ThumbsUp, Volume2, VolumeX, X, Zap, Loader2 } from "lucide-react";
 import { updateProfileAction } from "@/app/actions";
-import { useDictation, voiceSupport, type SttProvider } from "@/components/voice/voice-button";
+import { listenForBargeIn, useDictation, voiceSupport, type SttProvider } from "@/components/voice/voice-button";
+import { isGoodbye } from "@/lib/talk";
 import { useLang } from "@/lib/i18n-client";
 import { detectLang, speechLang } from "@/lib/i18n";
 import { isShownLink, type CoachEffect } from "@/lib/coach";
@@ -65,12 +66,14 @@ function Rich({ text }: { text: string }) {
 }
 
 /** Text to speech: the browser's own voices (a server voice could plug in here later). */
-function speak(text: string, lang?: string, onEnd?: () => void) {
+function speak(text: string, lang?: string, onEnd?: () => void, onProgress?: (saidSoFar: string) => void) {
   if (typeof window === "undefined" || !("speechSynthesis" in window)) return onEnd?.();
   const clean = stripEmoji(text).replace(/\*\*|`|#+/g, "").replace(/https?:\/\/\S+/g, "").slice(0, 600);
   const u = new SpeechSynthesisUtterance(clean);
   if (lang) u.lang = lang;
   u.rate = 1.05;
+  // How far it got, for an interruption: the coach then knows what they heard before they cut in.
+  u.onboundary = (e) => onProgress?.(clean.slice(0, e.charIndex));
   let ended = false;
   const end = () => {
     if (ended) return;
@@ -83,8 +86,8 @@ function speak(text: string, lang?: string, onEnd?: () => void) {
   speechSynthesis.speak(u);
 }
 
-type VoicePrefs = { replies: boolean; handsFree: boolean; hold: boolean; lang: "auto" | "en" | "ru" | "el"; input: SttProvider };
-const DEFAULT_VOICE: VoicePrefs = { replies: true, handsFree: false, hold: false, lang: "auto", input: "auto" };
+type VoicePrefs = { replies: boolean; handsFree: boolean; hold: boolean; interrupt: boolean; lang: "auto" | "en" | "ru" | "el"; input: SttProvider };
+const DEFAULT_VOICE: VoicePrefs = { replies: true, handsFree: false, hold: false, interrupt: true, lang: "auto", input: "auto" };
 function loadVoice(): VoicePrefs {
   try {
     return { ...DEFAULT_VOICE, ...(JSON.parse(localStorage.getItem("hl.voice") ?? "{}") as Partial<VoicePrefs>) };
@@ -182,12 +185,42 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   const [talk, setTalk] = React.useState(false);
   const talkRef = React.useRef(false);
   const [speaking, setSpeaking] = React.useState(false);
+  // Talking over the coach stops it and it listens, like on a call. The next message says they cut in
+  // (and what they had heard), so the coach answers the new question without repeating itself.
+  const interrupted = React.useRef<{ heard: string } | null>(null);
+  const stopBargeIn = React.useRef<(() => void) | null>(null);
+  const cutIn = React.useRef<((stream: MediaStream | null) => void) | null>(null);
   const say = (words: string, lang: string, onEnd: () => void) => {
     setSpeaking(true);
-    speak(words, lang, () => {
+    let heard = "";
+    let finished = false;
+    const finish = (cut: boolean, stream: MediaStream | null) => {
+      if (finished) {
+        stream?.getTracks().forEach((tr) => tr.stop());
+        return;
+      }
+      finished = true;
+      cutIn.current = null;
+      stopBargeIn.current?.();
+      stopBargeIn.current = null;
       setSpeaking(false);
-      onEnd();
-    });
+      if (!cut) return onEnd();
+      interrupted.current = { heard };
+      speechSynthesis.cancel();
+      // Straight to listening: they are already talking.
+      if (talkRef.current && openRef.current) void dictation.start(stream ?? undefined);
+      else stream?.getTracks().forEach((tr) => tr.stop());
+    };
+    cutIn.current = (stream) => finish(true, stream);
+    speak(
+      words,
+      lang,
+      () => finish(false, null),
+      (soFar) => {
+        heard = soFar;
+      },
+    );
+    if (talkRef.current && loadVoice().interrupt) stopBargeIn.current = listenForBargeIn({ spoken: words, lang, onBargeIn: (stream) => finish(true, stream) });
   };
   const startTalk = () => {
     // iOS lets a page speak only after a tap: a silent utterance inside this tap unlocks the voice for the replies.
@@ -207,6 +240,9 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
     if (!talkRef.current) return;
     talkRef.current = false;
     setTalk(false);
+    stopBargeIn.current?.();
+    stopBargeIn.current = null;
+    cutIn.current = null;
     dictation.stop();
     if (typeof window !== "undefined" && "speechSynthesis" in window) speechSynthesis.cancel();
     setSpeaking(false);
@@ -217,7 +253,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
   };
   /** The big circle: interrupt the reply, stop listening (and send), or start listening. */
   const tapTalk = () => {
-    if (speaking) return speechSynthesis.cancel(); // the reply's end handler starts listening again
+    if (speaking) return cutIn.current ? cutIn.current(null) : speechSynthesis.cancel(); // then it listens
     if (dictation.listening) return dictation.stop();
     if (!busy && !dictation.busy) void dictation.start();
   };
@@ -266,6 +302,10 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
     if (!message.trim() || busy) return;
     const said = detectLang(message);
     if (said) setLastLang(said);
+    // In a voice conversation a goodbye ends it after the coach says goodbye back; the chat itself is kept.
+    const goodbye = talkRef.current && isGoodbye(message);
+    const cut = interrupted.current;
+    interrupted.current = null;
     setText("");
     setBusy(true);
     const uid = `u${Date.now()}`;
@@ -280,7 +320,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ message: message.slice(0, 1500), threadId, page: pathname, voice, screen: collectScreen() }),
+        body: JSON.stringify({ message: message.slice(0, 1500), threadId, page: pathname, voice, screen: collectScreen(), ...(cut ? { interrupted: cut.heard.slice(-400) } : {}), ...(goodbye ? { goodbye: true } : {}) }),
         signal: ctrl.signal,
       });
       if (!res.ok || !res.body) throw new Error("The assistant is not available.");
@@ -341,6 +381,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
       const spoken = voice || viaVoice.current;
       // Hands-free and Talk mode: after the reply (read aloud or not) it listens again, while the panel is open.
       const listenAgain = () => {
+        if (goodbye) return endTalk();
         if (spoken && voice && openRef.current && (loadVoice().handsFree || talkRef.current)) setTimeout(() => void dictation.start(), 300);
       };
       // Spoken in the reply's own language: a Russian answer is read in Russian even in an English app.
@@ -443,6 +484,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
               <div className="space-y-2.5 border-b border-line bg-surface-2 px-4 py-3 text-[13px]">
                 <Toggle label={t("Hands-free: listen again after each reply")} on={voice.handsFree} set={(v) => setVoice({ handsFree: v })} />
                 <Toggle label={t("Hold the mic to talk")} on={voice.hold} set={(v) => setVoice({ hold: v })} />
+                <Toggle label={t("Interrupt the coach by talking over it")} on={voice.interrupt} set={(v) => setVoice({ interrupt: v })} />
                 <Choice label={t("Voice language")} value={voice.lang} set={(v) => setVoice({ lang: v as VoicePrefs["lang"] })} options={[["auto", t("Same as the app")], ["en", "English"], ["ru", "Русский"], ["el", "Ελληνικά"]]} />
                 <Choice label={t("Speech to text")} value={voice.input} set={(v) => setVoice({ input: v as SttProvider })} options={[["auto", t("Automatic")], ["browser", t("In the browser")], ["server", t("On our server")]]} />
                 {!canTalk && <p className="text-muted">{t("Voice is not supported in this browser. Type instead.")}</p>}
@@ -627,7 +669,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
 /** Talk mode's stage: one big circle (tap to talk, stop or interrupt), what you said, and the coach's answer. */
 function TalkStage({ phase, level, heard, reply, onTap, onType, onEnd }: { phase: "listening" | "thinking" | "speaking" | "idle"; level: number; heard: string; reply?: Msg; onTap: () => void; onType: () => void; onEnd: () => void }) {
   const t = useT();
-  const status = { listening: t("Listening… just talk"), thinking: t("Thinking…"), speaking: t("Speaking. Tap to interrupt."), idle: t("Tap the circle and talk") }[phase];
+  const status = { listening: t("Listening… just talk"), thinking: t("Thinking…"), speaking: t("Speaking. Talk or tap to interrupt."), idle: t("Tap the circle and talk") }[phase];
   const tapLabel = { listening: t("Stop and send"), thinking: t("Thinking…"), speaking: t("Interrupt"), idle: t("Start talking") }[phase];
   return (
     <div className="flex min-h-0 flex-1 flex-col items-center px-5 pb-4 pt-5 text-center">

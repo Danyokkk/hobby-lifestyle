@@ -5,6 +5,7 @@ import { Loader2, Mic, Square } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { useLang, useT } from "@/lib/i18n-client";
+import { isEcho, talkWords } from "@/lib/talk";
 
 type Recognition = {
   lang: string;
@@ -74,8 +75,13 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
 
   const stop = React.useCallback(() => run.current?.stop(), []);
 
-  const start = React.useCallback(async () => {
-    if (run.current) return;
+  /** Start listening. A barge-in hands over its open microphone, so not a word is lost to a new permission prompt. */
+  const start = React.useCallback(async (handed?: unknown) => {
+    const given = typeof MediaStream !== "undefined" && handed instanceof MediaStream ? handed : null;
+    if (run.current) {
+      given?.getTracks().forEach((tr) => tr.stop());
+      return;
+    }
     const support = voiceSupport();
     if (!support.any) {
       toast.error(t("Voice is not supported in this browser. Type instead."));
@@ -83,6 +89,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     }
     // Browser-only recognition: nothing is recorded or uploaded; the browser's words are the final text.
     if ((provider === "browser" && support.browser) || (!support.record && support.browser)) {
+      given?.getTracks().forEach((tr) => tr.stop());
       const rec = getRecognition()!;
       rec.lang = listenLang(lang);
       rec.interimResults = true;
@@ -117,7 +124,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     }
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+      stream = given ?? (await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }));
     } catch {
       toast.error(t("Allow the microphone to talk to Hobby Lifestyle."));
       return;
@@ -156,7 +163,7 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
     ctx.createMediaStreamSource(stream).connect(an);
     const buf = new Uint8Array(an.fftSize);
     const began = Date.now();
-    let spoke = false;
+    let spoke = Boolean(given);
     let quietSince = Date.now();
     let raf = 0;
     const tick = () => {
@@ -224,6 +231,105 @@ export function useDictation(onText: (text: string, final: boolean) => void, opt
   React.useEffect(() => () => run.current?.stop(), []);
 
   return { listening, busy, level, start, stop, toggle: () => (listening ? stop() : busy ? undefined : void start()) };
+}
+
+/**
+ * While the coach reads a reply aloud in a voice conversation: listens for the person talking over it, like on
+ * a phone call. The microphone runs with echo cancellation; the coach's own voice sets the bar in the first
+ * moments, and only a voice clearly above it, held for a moment, counts. Where the browser has live
+ * recognition, words that are the reply's own (an echo from the speakers) never count, and real words that
+ * are not in the reply confirm it at once. Calls onBargeIn once with the open microphone, then stops.
+ * Returns a function that stops listening.
+ */
+export function listenForBargeIn(opts: { spoken: string; lang: string; onBargeIn: (stream: MediaStream | null) => void }): () => void {
+  if (typeof window === "undefined" || !navigator.mediaDevices?.getUserMedia) return () => {};
+  let stopped = false;
+  let fired = false;
+  let stream: MediaStream | null = null;
+  let ctx: AudioContext | null = null;
+  let timer = 0;
+  let rec: Recognition | null = null;
+  const cleanup = (keepStream: boolean) => {
+    stopped = true;
+    window.clearInterval(timer);
+    try {
+      rec?.stop();
+    } catch {
+      /* already stopped */
+    }
+    rec = null;
+    void ctx?.close().catch(() => {});
+    if (!keepStream) stream?.getTracks().forEach((tr) => tr.stop());
+  };
+  const fire = () => {
+    if (fired || stopped) return;
+    fired = true;
+    const s = stream;
+    cleanup(true);
+    opts.onBargeIn(s);
+  };
+
+  void (async () => {
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+    } catch {
+      return; // no microphone: tapping the circle still interrupts
+    }
+    if (stopped) return stream.getTracks().forEach((tr) => tr.stop());
+    ctx = new AudioContext();
+    const an = ctx.createAnalyser();
+    an.fftSize = 512;
+    ctx.createMediaStreamSource(stream).connect(an);
+    const buf = new Uint8Array(an.fftSize);
+    const began = Date.now();
+    const calibration: number[] = [];
+    let bar = 0.05;
+    let echoy = false; // the speakers are loud enough to be heard as words: only real words count then
+    const recent: boolean[] = [];
+    timer = window.setInterval(() => {
+      an.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) sum += ((v - 128) / 128) ** 2;
+      const rms = Math.sqrt(sum / buf.length);
+      if (Date.now() - began < 700) {
+        calibration.push(rms);
+        return;
+      }
+      if (calibration.length) {
+        const sorted = [...calibration].sort((a, b) => a - b);
+        const p85 = sorted[Math.floor(sorted.length * 0.85)] ?? 0;
+        bar = Math.min(0.3, Math.max(0.05, p85 * 2.5));
+        calibration.length = 0;
+      }
+      recent.push(rms > bar);
+      if (recent.length > 8) recent.shift();
+      // About 300 ms of voice in the last 400 ms.
+      if (!echoy && recent.filter(Boolean).length >= 6) fire();
+    }, 50);
+
+    rec = getRecognition();
+    if (rec) {
+      rec.lang = listenLang(opts.lang);
+      rec.interimResults = true;
+      rec.continuous = true;
+      rec.onresult = (e) => {
+        let heard = "";
+        for (let i = e.resultIndex; i < e.results.length; i++) heard += e.results[i]![0].transcript;
+        if (!heard.trim()) return;
+        if (isEcho(heard, opts.spoken)) echoy = true;
+        else if (talkWords(heard).length >= 2) fire();
+      };
+      rec.onerror = () => {};
+      rec.onend = null;
+      try {
+        rec.start();
+      } catch {
+        rec = null;
+      }
+    }
+  })();
+
+  return () => cleanup(false);
 }
 
 /** A mic button with a live waveform ring. Calls onText with the final words. */
