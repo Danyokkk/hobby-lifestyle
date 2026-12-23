@@ -49,3 +49,40 @@ test("a lesson's coach chat is back after a reload", async ({ page }) => {
   await page.reload();
   await expect(page.getByText("help with chords").first()).toBeVisible({ timeout: 6000 });
 });
+
+test("a chat cut off at once keeps the question, and every word the coach had said", async ({ page }) => {
+  await startDemo(page);
+  const lost = await page.evaluate(async () => {
+    const out: string[] = [];
+    const saved = async (thread: string) =>
+      ((await (await fetch(`/api/assistant?scope=app&thread=${thread}`)).json()) as { messages: { role: string; content: string }[] }).messages;
+    for (const stopAt of ["thread", "delta", "thread", "delta"]) {
+      const stop = new AbortController();
+      const question = `Stopped at ${stopAt}: how do I hold the pick?`;
+      const res = await fetch("/api/assistant", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ message: question, page: "/today" }), signal: stop.signal });
+      const reader = res.body!.getReader();
+      const text = new TextDecoder();
+      let got = "";
+      let thread = "";
+      let said = "";
+      while (stopAt === "thread" ? !thread : !said) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        got += text.decode(value, { stream: true });
+        const events = got.split("\n").slice(0, -1).map((l) => JSON.parse(l) as { type: string; id?: string; text?: string });
+        thread = events.find((e) => e.type === "thread")?.id ?? "";
+        said = events.filter((e) => e.type === "delta").map((e) => e.text).join("");
+      }
+      stop.abort();
+      if (!(await saved(thread)).some((m) => m.role === "user" && m.content === question)) out.push(`the question: ${question}`);
+      let kept = !said;
+      for (let k = 0; k < 40 && !kept; k++) {
+        kept = (await saved(thread)).some((m) => m.role === "assistant" && m.content.startsWith(said));
+        if (!kept) await new Promise((r) => setTimeout(r, 250)); // written a moment after the connection closes
+      }
+      if (!kept) out.push(`what the coach said: ${said.slice(0, 60)}`);
+    }
+    return out;
+  });
+  expect(lost).toEqual([]);
+});
