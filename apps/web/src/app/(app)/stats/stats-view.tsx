@@ -12,15 +12,27 @@ import { useToday } from "@/lib/today-client";
 
 type S = Awaited<ReturnType<typeof stats>>;
 
+const never = () => () => {};
+
+/**
+ * Counts up when you come here from another tab. A page opened directly is on screen before its scripts run, so
+ * it shows the real number from the start: a slow phone must never read "0 sessions, streak 0".
+ */
 function Counter({ to, suffix = "" }: { to: number; suffix?: string }) {
-  const [v, setV] = React.useState(0);
+  const inApp = React.useSyncExternalStore(never, () => true, () => false);
+  const [v, setV] = React.useState(inApp ? 0 : to);
+  const shown = React.useRef(v);
   React.useEffect(() => {
+    const from = shown.current;
+    if (from === to) return;
     let raf = 0;
     const start = performance.now();
+    const ms = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 900;
     const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / 900);
-      setV(Math.round(to * (1 - Math.pow(1 - p, 3))));
+      const p = Math.max(0, Math.min(1, (t - start) / ms));
+      setV(Math.round(from + (to - from) * (1 - Math.pow(1 - p, 3))));
       if (p < 1) raf = requestAnimationFrame(tick);
+      else shown.current = to;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);

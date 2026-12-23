@@ -117,19 +117,20 @@ test.describe("on a small phone", () => {
   });
 });
 
+test("statistics show the real numbers before any script has run", async ({ page, request, baseURL }) => {
+  expect((await page.request.post("/api/demo")).ok()).toBeTruthy();
+  const cookie = (await page.context().cookies(baseURL)).map((c) => `${c.name}=${c.value}`).join("; ");
+  const html = (await (await request.get("/stats", { headers: { cookie } })).text()).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!--.*?-->/g, "");
+  const tile = (name: string) => html.match(new RegExp(`>${name}</div>.*?class="tabular">(\\d+)`))?.[1];
+  for (const name of ["Practised", "Sessions done", "Total XP"]) expect(Number(tile(name)), name).toBeGreaterThan(0);
+});
+
 test("the 10-minute version of a lesson counts as 10 minutes", async ({ page }) => {
   await page.goto("/");
   expect((await page.request.post("/api/demo")).ok()).toBeTruthy();
   const minutes = async () => {
     await page.goto("/stats");
-    // The number counts up: read it once it has stopped changing.
-    const card = page.getByText("Practised", { exact: true }).locator("..");
-    let now = "";
-    await expect(async () => {
-      const before = now;
-      now = await card.innerText();
-      expect(now).toBe(before);
-    }).toPass({ intervals: [600] });
+    const now = await page.getByText("Practised", { exact: true }).locator("..").innerText();
     return Number(now.match(/(\d+)\s*h/)?.[1] ?? 0) * 60 + Number(now.match(/(\d+)\s*min/)?.[1] ?? 0);
   };
   const before = await minutes();
