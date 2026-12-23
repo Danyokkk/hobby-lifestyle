@@ -153,12 +153,12 @@ export function lessonAnswer(o: { message: string; hobby: string; lang: string; 
     return {
       text: o.next
         ? L([`Next: "${o.next.title}".${o.next.tip ? ` ${o.next.tip}` : ""} Finish this step cleanly first.`, `Дальше: «${o.next.title}».${o.next.tip ? ` ${o.next.tip}` : ""} Сначала чисто закончите этот шаг.`])
-        : L(["This is the last step. Finish it, then press Finish lesson and write one line in Notes.", "Это последний шаг. Закончите его, нажмите «Завершить урок» и запишите строчку в заметках."]),
+        : L(["This is the last step. Finish it, then press Finish session and write one line in Notes.", "Это последний шаг. Закончите его, нажмите «Завершить занятие» и запишите строчку в заметках."]),
     };
   if (WARM.test(m)) return { text: liveCues(o.hobby, "warmup", o.lang).slice(0, 2).join(" ") };
   if (REFLECT.test(m))
     return {
-      text: L(["One thing that went well, one thing to fix next time: say it or type it in Notes, and I will bring it up in your next lesson.", "Одно, что получилось, и одно, что исправить: скажите или напишите в заметках, и я напомню об этом на следующем уроке."]),
+      text: L(["One thing that went well, one thing to fix next time: say it or type it in Notes, and I will bring it up in your next session.", "Одно, что получилось, и одно, что исправить: скажите или напишите в заметках, и я напомню об этом на следующем занятии."]),
     };
   if (EXPLAIN.test(m))
     return { text: L([`"${o.step.title}" (${o.step.minutes} min): ${tip || cue}`, `«${o.step.title}» (${o.step.minutes} мин): ${tip || cue}`]) };

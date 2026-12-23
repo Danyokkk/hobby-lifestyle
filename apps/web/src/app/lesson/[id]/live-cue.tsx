@@ -251,7 +251,7 @@ export function LiveComments(props: {
                   <Icon className="size-3 text-white" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="block text-[10px] font-semibold uppercase tracking-[0.1em] text-white/45 [@media(max-height:640px)]:hidden">{t(LABEL[b.kind])}</span>
+                  <span className="block text-[12px] font-medium text-white/60 [@media(max-height:700px)]:hidden">{t(LABEL[b.kind])}</span>
                   <span className="line-clamp-3 text-[12.5px] leading-[1.3] text-white/90 sm:text-[13px] lg:line-clamp-4 lg:text-[13.5px] [@media(max-height:640px)]:line-clamp-2">{b.text}</span>
                 </span>
               </motion.span>

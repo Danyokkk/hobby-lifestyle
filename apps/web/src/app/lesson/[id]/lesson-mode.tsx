@@ -18,6 +18,7 @@ import { useNow } from "@/lib/hooks";
 import { ease } from "@/lib/motion";
 import { cn, resourceMeta, youtubeId } from "@/lib/utils";
 import { PHASES, levelOfWeek, phaseOf, quickSteps } from "@/lib/lesson";
+import { useWakeLock } from "@/lib/use-wake-lock";
 import { queueCompletion } from "@/components/app/pending-sync";
 import type { LibraryItem } from "@hobby/db";
 import { CoachPanel, type CoachMsg } from "./coach-panel";
@@ -78,6 +79,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
   const [index, setIndex] = React.useState(0);
   const [left, setLeft] = React.useState(steps[0]!.minutes * 60);
   const [running, setRunning] = React.useState(false);
+  useWakeLock(running);
   const [elapsed, setElapsed] = React.useState(0);
   const [done, setDone] = React.useState<boolean[]>(() => steps.map(() => false));
   const [note, setNote] = React.useState(s.note);
@@ -131,7 +133,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
     if (noted.current || note.trim().length < 3 || note === s.note) return;
     const id = setTimeout(() => {
       noted.current = true;
-      setCueEvent({ n: Date.now(), text: t("Noted. I'll bring this up in your next lesson."), kind: "note" });
+      setCueEvent({ n: Date.now(), text: t("Noted. I'll bring this up next time."), kind: "note" });
     }, 2500);
     return () => clearTimeout(id);
   }, [note, s.note, t]);
@@ -219,6 +221,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
   }, []);
 
   const step = steps[index]!;
+  const last = index === steps.length - 1;
   const total = steps[index]!.minutes * 60;
   const progress = 1 - left / Math.max(1, total);
   const overall = (done.filter(Boolean).length + (done[index] ? 0 : progress)) / steps.length;
@@ -331,12 +334,12 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
       return (
         <div className="h-full space-y-4 overflow-y-auto overflow-x-hidden" data-ai-id="lesson-tutorials">
           <section>
-            <h3 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">{t("For this lesson")}</h3>
+            <h3 className="px-2 pb-1 text-[13px] font-medium text-white/65">{t("For this session")}</h3>
             {s.resources.length ? s.resources.map((r, i) => link(r, `r${i}`)) : <p className="p-2 text-[14px] text-white/50">{t("Ask your coach for a video of this step.")}</p>}
           </section>
           {groups.map((g) => (
             <section key={g.lvl}>
-              <h3 className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-white/45">{t(g.lvl)}</h3>
+              <h3 className="px-2 pb-1 text-[13px] font-medium text-white/65">{t(g.lvl)}</h3>
               {g.items.map((x, i) => link({ ...x, kind: x.kind }, `${g.lvl}${i}`))}
             </section>
           ))}
@@ -357,7 +360,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
   const TABS: { key: Tab; label: string; icon: typeof Sparkles }[] = [
     { key: "coach", label: t("Coach"), icon: Sparkles },
     { key: "steps", label: t("Steps"), icon: ListChecks },
-    { key: "tutorials", label: t("Tutorials"), icon: BookOpen },
+    { key: "tutorials", label: t("Videos"), icon: BookOpen },
     { key: "notes", label: t("Notes"), icon: NotebookPen },
   ];
 
@@ -376,7 +379,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
           <HobbyIcon name={row.g.hobby} value={row.g.emoji} size="md" className="border-white/10 bg-white/5 text-white" />
           <div className="min-w-0">
             <div className="truncate text-[13px] text-white/55">
-              {t(row.g.hobby)} {t("· week")} {s.week} {t("· lesson")}
+              {t(row.g.hobby)}, {t("week {n}", { n: s.week })}
             </div>
             <div className="truncate text-[15px] font-semibold">{s.title}</div>
           </div>
@@ -389,7 +392,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
           )}
         </div>
         <Button asChild variant="ghost" size="icon" className="text-white/70 hover:bg-white/10 hover:text-white">
-          <Link href="/today" aria-label={t("Close lesson")}>
+          <Link href="/today" aria-label={t("Close session")}>
             <X />
           </Link>
         </Button>
@@ -399,12 +402,12 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
         <motion.div className="h-full rounded-full" style={{ background: row.g.color }} animate={{ width: `${(finished ? 1 : overall) * 100}%` }} transition={{ duration: 0.5 }} />
       </div>
       {!finished && !alreadyDone && (
-        <ol className="relative z-10 mx-4 mt-2 flex shrink-0 gap-1 text-[11px] font-medium uppercase tracking-[0.1em] sm:mx-8" aria-label={t("Lesson steps")}>
+        <ol className="relative z-10 mx-4 mt-2 flex shrink-0 gap-1 text-[13px] font-medium sm:mx-8" aria-label={t("Session steps")}>
           {PHASES.map((p) => {
             const here = phases[index] === p.key;
             const past = phases.some((ph, i) => ph === p.key && (done[i] ?? false)) && !here;
             return (
-              <li key={p.key} aria-current={here ? "step" : undefined} className={cn("flex-1 truncate text-center transition-colors", here ? "text-white" : past ? "text-white/55" : "text-white/30")}>
+              <li key={p.key} aria-current={here ? "step" : undefined} className={cn("flex-1 truncate text-center transition-colors", here ? "text-white" : past ? "text-white/65" : "text-white/50")}>
                 {past && <Check className="mr-1 inline size-3 -translate-y-px" aria-hidden />}
                 {t(p.label)}
               </li>
@@ -419,9 +422,9 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
             <motion.div initial={{ scale: 0, rotate: -40 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className="orb grid size-24 place-items-center rounded-full sm:size-28">
               <Check className="size-11 text-white" strokeWidth={3} />
             </motion.div>
-            <h1 className="mt-7 text-[40px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[44px]">{t("Lesson done!")}</h1>
+            <h1 className="mt-7 text-[40px] font-bold leading-none tracking-[-0.04em] text-white sm:text-[44px]">{t("Session done.")}</h1>
             <p className="mt-3 text-[17px] text-white/70">
-              {finished ? focusedLine(Math.max(1, Math.round((elapsed + awaySecs) / 60)), lang) : t("This lesson is already marked done.")}
+              {finished ? focusedLine(Math.max(1, Math.round((elapsed + awaySecs) / 60)), lang) : t("This session is already done.")}
             </p>
             {finished?.offline && <p className="mt-2 text-[14px] text-white/60">{t("You are offline. It is saved on this device and syncs when you are back online.")}</p>}
             {finished && !finished.offline && (
@@ -477,15 +480,15 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
             <div className="flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center">
               <AnimatePresence mode="wait">
                 <motion.div key={index} initial={{ opacity: 0, y: 14, filter: "blur(8px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -10, filter: "blur(8px)" }} transition={{ duration: 0.4, ease }} className="shrink-0 text-center">
-                  <div className="text-[12px] font-medium uppercase tracking-[0.12em] text-white/45">
-                    <span className="text-white/80">{t(PHASES.find((p) => p.key === phases[index])!.label)}</span> · {t("Step {n} of {total}", { n: index + 1, total: steps.length })}
+                  <div className="text-[14px] font-medium text-white/65">
+                    <span className="text-white/80">{t(PHASES.find((p) => p.key === phases[index])!.label)}</span>, {t("step {n} of {total}", { n: index + 1, total: steps.length })}
                   </div>
                   <h1 className="mx-auto mt-2 max-w-2xl text-[clamp(24px,4.2dvh,46px)] font-bold leading-[1.05] tracking-[-0.035em] break-words">{step.title}</h1>
                   {step.tip && <p className="mx-auto mt-2 line-clamp-2 max-w-xl text-[clamp(14px,2dvh,17px)] leading-relaxed text-white/65 [@media(max-height:740px)]:hidden">{step.tip}</p>}
                 </motion.div>
               </AnimatePresence>
               {/* The timer, with the coach's live comments appearing around it */}
-              <div data-ai-id="timer-stage" className="relative my-[clamp(2px,1dvh,16px)] w-full max-w-[760px] shrink-0 py-[clamp(22px,4.6dvh,52px)]">
+              <div data-ai-id="timer-stage" className="relative my-[clamp(2px,1dvh,16px)] w-full max-w-[760px] shrink-0 py-[clamp(22px,4.6dvh,52px)] max-lg:[@media(min-height:780px)]:py-[8.4dvh]">
               <div className="relative mx-auto grid aspect-square w-[min(64vw,27dvh,300px)] shrink-0 [@media(max-height:640px)]:w-[min(64vw,22dvh,300px)] place-items-center lg:w-[min(64vw,38dvh,300px)]">
                 <svg viewBox="0 0 300 300" className="absolute inset-0 size-full -rotate-90">
                   <circle cx="150" cy="150" r="140" stroke="rgb(255 255 255 / 8%)" strokeWidth="10" fill="none" />
@@ -493,29 +496,37 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
                 </svg>
                 <div className="relative text-center">
                   <div className="tabular text-[clamp(40px,7.5dvh,64px)] font-bold leading-none tracking-[-0.04em]">{fmt(left)}</div>
-                  <div className="mt-2 text-[12px] text-white/50 [@media(max-height:640px)]:hidden">{running ? t("Focus. Space to pause.") : t("Press play when ready")}</div>
+                  <div className="mt-2 text-[13px] text-white/65 [@media(max-height:640px)]:hidden">{running ? t("Focus. Space to pause.") : t("Press play when ready")}</div>
                 </div>
               </div>
               <LiveComments insights={insights} hobby={row.g.hobby} phase={phases[index]!} step={index} tip={step.tip} left={left} total={total} running={running} started={elapsed > 0} color={row.g.color} lang={lang} event={cueEvent} onAsk={askAbout} />
               </div>
 
-              <div className="flex shrink-0 items-center gap-3">
+              {/* One thing at a time: play until the last step, then finish. */}
+              <div className="flex shrink-0 flex-wrap items-center justify-center gap-3">
                 <motion.button whileTap={{ scale: 0.92 }} onClick={() => setRunning((r) => !r)} className="grid size-16 place-items-center rounded-full bg-white text-black shadow-[0_10px_40px_-10px_rgb(255_255_255/50%)]" aria-label={running ? t("Pause") : t("Play")}>
                   {running ? <Pause className="size-7 fill-current" /> : <Play className="ml-1 size-7 fill-current" />}
                 </motion.button>
-                <Button size="lg" className="bg-white/10 text-white hover:bg-white/15" onClick={nextStep}>
-                  <SkipForward /> {index < steps.length - 1 ? t("Next step") : t("Step done")}
-                </Button>
+                {last ? (
+                  <Button variant="accent" size="xl" loading={saving} onClick={finish} data-ai-id="finish-session">
+                    <Check /> {t("Finish session")}
+                  </Button>
+                ) : (
+                  <Button size="xl" className="bg-white/10 text-white hover:bg-white/15" onClick={nextStep}>
+                    <SkipForward /> {t("Next step")}
+                  </Button>
+                )}
               </div>
 
-              <div className="mt-[clamp(10px,2.6dvh,32px)] flex shrink-0 items-center justify-center gap-2">
-                <Button variant="accent" size="lg" loading={saving} onClick={finish}>
-                  <Sparkles /> {t("Finish lesson")}
+              <div className="mt-[clamp(8px,2dvh,24px)] flex shrink-0 items-center justify-center gap-1">
+                <Button variant="ghost" className="text-white/70 hover:bg-white/10 hover:text-white" onClick={goAway}>
+                  <Footprints /> {t("Practise without the screen")}
                 </Button>
-                <Button size="lg" variant="ghost" className="text-white/70 hover:bg-white/10 hover:text-white max-sm:px-3" onClick={goAway} title={t("Practise away from the screen")}>
-                  <Footprints /> <span className="max-sm:hidden">{t("Practise away from the screen")}</span>
-                  <span className="sm:hidden">{t("Away")}</span>
-                </Button>
+                {!last && elapsed >= 60 && (
+                  <Button variant="ghost" className="text-white/70 hover:bg-white/10 hover:text-white" loading={saving} onClick={finish} data-ai-id="finish-session">
+                    {t("Finish now")}
+                  </Button>
+                )}
               </div>
 
               {/* Phones: the panels open as a drawer */}
@@ -527,7 +538,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
                       setTab(x.key);
                       setDrawer(true);
                     }}
-                    className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-2 text-[12px] font-medium text-white/85"
+                    className="flex items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-[clamp(0.55rem,2.9vw,0.875rem)] py-2.5 text-[13px] font-medium text-white/85"
                   >
                     <x.icon className="size-3.5" /> {x.label}
                   </button>

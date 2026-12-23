@@ -97,11 +97,11 @@ export async function lessonInsights(userId: string, sessionId: string, lang: st
   const n = done.length + 1;
   add("progress", L(`Session ${n} of ${total} for "${clip(cur.target, 50)}".`, `Занятие ${n} из ${total} для цели «${clip(cur.target, 50)}».`));
   const streak = streakFrom(days, today);
-  if (streak.current >= 2) add("streak", streak.today ? L(`Day ${streak.current} in a row. Nice rhythm.`, `${streak.current}-й день подряд. Отличный ритм.`) : L(`Finish this and your streak grows to ${streak.current + 1} days.`, `Завершите урок, и серия вырастет до ${streak.current + 1} дн.`));
+  if (streak.current >= 2) add("streak", streak.today ? L(`Day ${streak.current} in a row. Nice rhythm.`, `${streak.current}-й день подряд. Отличный ритм.`) : L(`Finish this and your streak grows to ${streak.current + 1} days.`, `Завершите занятие, и серия вырастет до ${streak.current + 1} дн.`));
   const weeksLeft = Math.ceil(daysBetween(today, cur.deadline) / 7);
   if (weeksLeft > 0 && weeksLeft <= 52) add("goal", L(`${weeksLeft} ${weeksLeft === 1 ? "week" : "weeks"} to your goal. Every clean minute counts.`, `До цели ${weeksLeft} нед. Каждая чистая минута на счету.`), "reflect");
   const hour = Math.floor(clock.minutes / 60);
   if (hour < 9) add("time", L("Early start: give the warm-up an extra minute.", "Ранний старт: добавьте к разминке минуту."), "warmup");
-  else if (hour >= 21) add("time", L("Late session: keep it light and focused.", "Поздний урок: легко и сосредоточенно."), "warmup");
+  else if (hour >= 21) add("time", L("Late session: keep it light and focused.", "Позднее занятие: легко и сосредоточенно."), "warmup");
   return out;
 }

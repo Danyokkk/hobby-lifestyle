@@ -1,12 +1,13 @@
 import { notFound } from "next/navigation";
 import { currentProfile, requireUser } from "@/lib/session";
+import { pageTitle } from "@/lib/page-title";
 import { LangProvider } from "@/lib/i18n-client";
 import { getSession, goalLibrary } from "@/server/data";
 import { lessonInsights } from "@/server/lesson-insights";
 import { LessonMode } from "./lesson-mode";
 import { ActivityTracker } from "@/components/shell/activity-tracker";
 
-export const metadata = { title: "Lesson" };
+export const generateMetadata = pageTitle("Session");
 export const dynamic = "force-dynamic";
 
 export default async function LessonPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ quick?: string }> }) {

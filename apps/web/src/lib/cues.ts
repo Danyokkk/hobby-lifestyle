@@ -94,7 +94,7 @@ const FAMILIES: { test: RegExp; bank: Bank }[] = [
         ["Shadow it: repeat right after the audio.", "Повторяйте сразу за аудио, как эхо."],
       ],
       check: [
-        ["Explain today's topic in three sentences, out loud.", "Объясните тему урока в трёх предложениях вслух."],
+        ["Explain today's topic in three sentences, out loud.", "Объясните сегодняшнюю тему в трёх предложениях вслух."],
         ["Which word keeps slipping? Write it on a sticky note.", "Какое слово ускользает? Запишите его на стикер."],
       ],
       reflect: [["Note three words you will use tomorrow.", "Запишите три слова, которые используете завтра."]],
