@@ -1,9 +1,10 @@
 import { requireUser } from "@/lib/session";
+import { pageTitle } from "@/lib/page-title";
 import { goalsOf, habitsWithLogs } from "@/server/data";
 import { userClock } from "@/server/clock";
 import { HabitsView } from "./habits-view";
 
-export const metadata = { title: "Habits" };
+export const generateMetadata = pageTitle("Small habits");
 
 export default async function HabitsPage() {
   const user = await requireUser();
