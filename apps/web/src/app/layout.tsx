@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Onest } from "next/font/google";
-import { Toaster } from "sonner";
+import { AppToaster } from "@/components/ui/app-toaster";
 import { BRAND } from "@hobby/config";
 import "./globals.css";
 import { PwaRegister } from "@/components/pwa";
@@ -49,15 +49,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <PwaRegister />
         {/* Phones and tablets: above the tab bar (and Talk mode's buttons), clear of the iPhone home indicator. */}
-        <Toaster
-          position="bottom-center"
-          offset={{ bottom: "var(--toast-bottom)" }}
-          mobileOffset={{ bottom: "var(--toast-bottom)" }}
-          toastOptions={{
-            className:
-              "!rounded-2xl !border !border-line !bg-surface !text-ink !shadow-[var(--shadow-float)] !font-sans",
-          }}
-        />
+        <AppToaster />
       </body>
     </html>
   );
