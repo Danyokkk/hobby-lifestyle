@@ -4,6 +4,7 @@ import { hobbyStyle } from "@hobby/config";
 import type { FreeSlot, LessonStep, Resource } from "@hobby/db";
 import { addDays, daysBetween, isoDate, minutesToTime, parseIso, stripEmoji, timeToMinutes, weekStart } from "@/lib/utils";
 import catalogJson from "./catalog.json";
+import { RU_LESSONS } from "./russian";
 import { AIError, aiSettings, streamResponse } from "../ai/openai";
 import { essentialsFor, essentialsPrompt, knownUrl } from "../coach/essentials";
 import { HABIT_ICONS, iconKey } from "@/lib/icons";
@@ -87,11 +88,19 @@ export function weeksBetween(start: string, deadline: string): number {
   return Math.max(1, Math.min(26, Math.ceil((daysBetween(start, deadline) + 1) / 7)));
 }
 
-/** A complete plan from the built-in knowledge: instant and works without the AI. */
-export function builtinDraft(input: GoalInput, weeks: number): PlanDraft {
-  const entry = catalog.catalog[hobbyStyle(input.hobby).name] ?? null;
-  const stages = entry?.stages ?? catalog.ownStages;
-  const tasks = entry?.tasks ?? catalog.ownTasks;
+/** "Лёгкий бег" inside a sentence is "лёгкий бег"; at its start, and for chord names, it stays as it is. */
+function midSentence(title: string, sentence: string): string {
+  return sentence.startsWith("{milestone}") ? title : title.charAt(0).toLowerCase() + title.slice(1);
+}
+
+/** A complete plan from the built-in knowledge: instant and works without the AI. In Russian for the demo's hobbies. */
+export function builtinDraft(input: GoalInput, weeks: number, lang: "en" | "ru" = "en"): PlanDraft {
+  const name = hobbyStyle(input.hobby).name;
+  const entry = catalog.catalog[name] ?? null;
+  const russian = lang === "ru" ? RU_LESSONS[name] : undefined;
+  const say = (en: string, ru: string) => (russian ? ru : en);
+  const stages = russian?.stages ?? entry?.stages ?? catalog.ownStages;
+  const tasks = russian?.tasks ?? entry?.tasks ?? catalog.ownTasks;
   const resources: Resource[] = (entry?.resources ?? []).map((r) => ({
     ...r,
     url: r.url || searchUrl(r.kind, `${r.source} ${r.title}`),
@@ -115,7 +124,7 @@ export function builtinDraft(input: GoalInput, weeks: number): PlanDraft {
     const sessions: SessionDraft[] = [];
     for (let i = 0; i < input.perWeek; i++) {
       const [tTitle, tDetail] = tasks[(w + i) % tasks.length] ?? ["Practice", "{milestone}"];
-      const body = tDetail.replace("{milestone}", title.toLowerCase()).replace("{tempo}", String(60 + w * 4));
+      const body = tDetail.replace("{milestone}", russian ? midSentence(title, tDetail) : title.toLowerCase()).replace("{tempo}", String(60 + w * 4));
       // Every lesson has the same arc: warm up, practise, check yourself, reflect.
       const warm = Math.max(2, Math.round(input.minutes * 0.15));
       const check = Math.max(2, Math.round(input.minutes * 0.15));
@@ -125,10 +134,10 @@ export function builtinDraft(input: GoalInput, weeks: number): PlanDraft {
         title: tTitle,
         detail: body,
         steps: [
-          { title: "Warm up", minutes: warm, tip: "Start slow and loose; this is where good form begins." },
+          { title: say("Warm up", "Разминка"), minutes: warm, tip: say("Start slow and loose; this is where good form begins.", "Начните медленно и свободно: здесь рождается хорошая техника.") },
           { title: body.length > 70 ? tTitle : body, minutes: main, tip: detail },
-          { title: "Check: one run-through without stopping", minutes: check, tip: "Can you do it once, cleanly, at an easy pace? That is today's proof." },
-          { title: "Note what felt hard", minutes: reflect, tip: "One sentence is enough; it shapes the next session." },
+          { title: say("Check: one run-through without stopping", "Проверка: один раз без остановки"), minutes: check, tip: say("Can you do it once, cleanly, at an easy pace? That is today's proof.", "Получается один раз чисто и в спокойном темпе? Значит, сегодня всё удалось.") },
+          { title: say("Note what felt hard", "Запишите, что было трудно"), minutes: reflect, tip: say("One sentence is enough; it shapes the next session.", "Хватит одного предложения: по нему строится следующее занятие.") },
         ],
         resources: resources.slice((w + i) % Math.max(1, resources.length), ((w + i) % Math.max(1, resources.length)) + 1),
       });
@@ -136,7 +145,9 @@ export function builtinDraft(input: GoalInput, weeks: number): PlanDraft {
     out.push({ week: w, milestone: { title, detail }, sessions });
   }
   return {
-    summary: `${weeks} weeks to "${input.target}": ${input.perWeek} sessions a week, ${input.minutes} minutes each, building from ${stages[0]?.[0]?.toLowerCase() ?? "the basics"} to ${stages[stages.length - 1]?.[0]?.toLowerCase() ?? "your goal"}.`,
+    summary: russian
+      ? `План на ${weeks} нед. к цели «${input.target}»: занятий в неделю ${input.perWeek}, по ${input.minutes} минут. Сначала «${stages[0]![0]}», в конце «${stages[stages.length - 1]![0]}».`
+      : `${weeks} weeks to "${input.target}": ${input.perWeek} sessions a week, ${input.minutes} minutes each, building from ${stages[0]?.[0]?.toLowerCase() ?? "the basics"} to ${stages[stages.length - 1]?.[0]?.toLowerCase() ?? "your goal"}.`,
     weeks: out,
     skills: stages.slice(0, 8).map(([t]) => t),
     habits: [{ title: `Touch your ${input.hobby.toLowerCase()} for 5 minutes`, emoji: iconKey(null, input.hobby), perWeek: 5 }],

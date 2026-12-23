@@ -2,21 +2,24 @@ import "server-only";
 import { and, eq, lt, sql } from "drizzle-orm";
 import { XP } from "@hobby/config";
 import { db, goal, habit, habitLog, milestone, newId, practice, profile, skill, user, xpEvent } from "@hobby/db";
+import type { Lang } from "@/lib/i18n";
 import { addDays, weekStart } from "@/lib/utils";
 import { userClock } from "./clock";
 import { builtinDraft, steps, type GoalInput } from "./planner";
 
 /**
  * Fills a fresh demo account with three weeks of believable history (sessions done and skipped,
- * habit ticks, a streak, XP) plus the weeks ahead, so every screen has something to show.
+ * habit ticks, a streak, XP) plus the weeks ahead, so every screen has something to show. In the visitor's
+ * language; hobby names stay in English in the database (every page translates them).
  */
-export async function seedDemo(userId: string) {
+export async function seedDemo(userId: string, lang: Lang = "en") {
+  const say = (en: string, ru: string) => (lang === "ru" ? ru : en);
   // The visitor's own day (from their device), not the server's UTC day.
   const today = (await userClock(userId)).date;
   const start = addDays(weekStart(today), -14);
   const input: GoalInput = {
     hobby: "Guitar",
-    target: "Play 5 songs around a campfire",
+    target: say("Play 5 songs around a campfire", "Сыграть 5 песен у костра"),
     level: "Beginner",
     deadline: addDays(start, 8 * 7 - 1),
     minutes: 30,
@@ -28,7 +31,7 @@ export async function seedDemo(userId: string) {
     ],
     startDate: start,
   };
-  const draft = builtinDraft(input, 8);
+  const draft = builtinDraft(input, 8, lang);
   const goalId = newId("goal");
   const days = [0, 2, 5];
   const rows: (typeof practice.$inferInsert)[] = [];
@@ -61,8 +64,8 @@ export async function seedDemo(userId: string) {
   if (lastDone) Object.assign(lastDone, { status: "planned", doneAt: null, focusSeconds: 0 });
   // What a real person writes after a lesson: the lesson screen's live comments pick these up.
   const finished = rows.filter((r) => r.status === "done").reverse();
-  if (finished[0]) Object.assign(finished[0], { note: "The change from G to C is still slow, and the B string buzzes.", mood: 3, focusSeconds: 19 * 60 });
-  if (finished[1]) Object.assign(finished[1], { note: "Fun one: strumming felt easier today.", mood: 4 });
+  if (finished[0]) Object.assign(finished[0], { note: say("The change from G to C is still slow, and the B string buzzes.", "Переход с G на C пока медленный, и вторая струна дребезжит."), mood: 3, focusSeconds: 19 * 60 });
+  if (finished[1]) Object.assign(finished[1], { note: say("Fun one: strumming felt easier today.", "Было весело: бой сегодня давался легче."), mood: 4 });
   // Always a lesson today, so "Next up" and the Today list are never empty in a demo.
   if (!rows.some((r) => r.date === today)) {
     const next = rows.find((r) => r.status === "planned" && r.date > today);
@@ -82,7 +85,8 @@ export async function seedDemo(userId: string) {
   }
   // Two hobbies make the stats and calendar livelier.
   const runId = newId("goal");
-  const runDraft = builtinDraft({ ...input, hobby: "Running", target: "Run 5 km without stopping", perWeek: 2, minutes: 25 }, 8);
+  const runTarget = say("Run 5 km without stopping", "Пробежать 5 км без остановки");
+  const runDraft = builtinDraft({ ...input, hobby: "Running", target: runTarget, perWeek: 2, minutes: 25 }, 8, lang);
   for (const w of runDraft.weeks) {
     w.sessions.forEach((s, i) => {
       const date = addDays(start, (w.week - 1) * 7 + (i === 0 ? 1 : 6));
@@ -105,6 +109,7 @@ export async function seedDemo(userId: string) {
     });
   }
 
+  const guitarHabit = say("Pick up the guitar for 5 minutes", "Взять гитару на 5 минут");
   const h1 = newId("hb");
   const h2 = newId("hb");
   const logs: { habitId: string; date: string }[] = [];
@@ -122,7 +127,7 @@ export async function seedDemo(userId: string) {
     await Promise.all([
       tx.insert(goal).values([
         { id: goalId, userId, hobby: "Guitar", emoji: "guitar", color: "#EE6A35", target: input.target, level: input.level, startDate: start, deadline: input.deadline, weeks: 8, summary: draft.summary, source: "builtin" },
-        { id: runId, userId, hobby: "Running", emoji: "running", color: "#16A34A", target: "Run 5 km without stopping", level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
+        { id: runId, userId, hobby: "Running", emoji: "running", color: "#16A34A", target: runTarget, level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
       ]),
       tx.insert(milestone).values([
         ...draft.weeks.map((w) => ({ id: newId("ms"), goalId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
@@ -133,14 +138,14 @@ export async function seedDemo(userId: string) {
         draft.skills.map((t, i) => ({ id: newId("sk"), userId, goalId, title: t, position: i, stage: i < 2 ? "mastered" : i < 4 ? "practicing" : "todo" })),
       ),
       tx.insert(habit).values([
-        { id: h1, userId, goalId, title: "Pick up the guitar for 5 minutes", emoji: "guitar", color: "#EE6A35", perWeek: 7 },
-        { id: h2, userId, title: "Stretch after work", emoji: "yoga", color: "#16A34A", perWeek: 5 },
+        { id: h1, userId, goalId, title: guitarHabit, emoji: "guitar", color: "#EE6A35", perWeek: 7 },
+        { id: h2, userId, title: say("Stretch after work", "Растяжка после работы"), emoji: "yoga", color: "#16A34A", perWeek: 5 },
       ]),
       tx.insert(habitLog).values(logs),
       tx.update(profile).set({ xp, onboarded: true, sessionMinutes: 30, freeSlots: input.freeSlots, avatarColor: "#EE6A35" }).where(eq(profile.userId, userId)),
       tx.insert(xpEvent).values([
-        { id: newId("xp"), userId, kind: "session", points: XP.session + 30, label: "Song practice" },
-        { id: newId("xp"), userId, kind: "habit", points: XP.habit, label: "Pick up the guitar for 5 minutes" },
+        { id: newId("xp"), userId, kind: "session", points: XP.session + 30, label: say("Song practice", "Работа над песней") },
+        { id: newId("xp"), userId, kind: "habit", points: XP.habit, label: guitarHabit },
       ]),
     ]);
   });

@@ -11,6 +11,7 @@ import { mcp } from "@better-auth/mcp";
 import { BRAND } from "@hobby/config";
 import { PASSKEY_EMAIL_DOMAIN } from "@/lib/utils";
 import { DEMO_DOMAIN, methodOf } from "@/lib/device";
+import { visitorLang } from "@/lib/visitor-lang";
 import { eq } from "drizzle-orm";
 import { env, features } from "@hobby/config/env";
 import {
@@ -157,8 +158,9 @@ function createAuth() {
         create: {
           // Known as a demo from its first moment, so its session cookie says so too (no second sign-in needed).
           before: async (u) => (u.email.endsWith(DEMO_DOMAIN) ? { data: { ...u, isDemo: true, emailVerified: true } } : undefined),
-          after: async (created) => {
-            await db().insert(profile).values({ userId: created.id }).onConflictDoNothing();
+          // The app opens in the language the person signed up in (they can change it in Settings).
+          after: async (created, ctx) => {
+            await db().insert(profile).values({ userId: created.id, lang: ctx?.headers ? visitorLang(ctx.headers) : "en" }).onConflictDoNothing();
           },
         },
       },
