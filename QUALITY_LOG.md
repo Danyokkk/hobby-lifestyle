@@ -61,6 +61,24 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 10: the whole project, live and in code
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P0 | iPhone: leaving a page while files were loading could reload it and cancel the tap (self-repair mistook cancelled files for missing ones) | Waits, and stands aside while another page opens; new test fails on the old version |
+| P1 | "Guitar on Friday" landed on Saturday when Friday had no free time marked (quick add and connected AI apps) | A named day is kept; it moves only when full, and says so |
+| P1 | New goal and Settings on a phone: Friday to Sunday of the free-time grid were off screen | The whole week fits at 320 px and up |
+| P1 | The leaderboard showed full names and photos, also to demo visitors, although Settings promised less | First name and initial, no photo |
+| P1 | A 10-minute lesson counted as 30; 4 h 35 min was shown as 5 h; the streak differed by page and stopped at 60 days in the header | Real minutes, one streak calculation for all pages |
+| P1 | No way to change a password, sign out other devices or delete the account | All three in Settings |
+| P1 | Statistics showed 0 for every number until the scripts had loaded | Real numbers in the first paint; they count up only when you switch tabs |
+| P2 | The welcome tour came back if the next page cut off the save | Remembered on the device too |
+| P2 | The evening streak reminder used the server's day, not the person's | Uses their time zone |
+| P2 | No security headers, site map or share picture; SECURITY.md described the old version | Added; rewritten with the known limits |
+| P2 | The deploy check passed on the old version, and the uptime check failed on one bad connection | Waits for the new build; retries for 5 minutes |
+| Open | Outside checks sometimes cannot open a secure connection since 14 December | Needs the server's logs (BLOCKERS 9) |
+
+Checks on the production build: type check and lint clean; unit tests 126/126; Chrome suite 62 of 63 on the full run, and the last one (chat history, a 6-second limit while the computer was at full load) 3 of 3 when repeated; iPhone sweep 5/5. Deleting an account left no rows behind in any table. Demo creation on this computer: about 0.15 s.
+
 ## Pass 9: "the coach doesn't answer, or takes very long" (reported after pass 8)
 | Pri | Issue | Fix |
 | --- | --- | --- |

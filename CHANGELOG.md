@@ -61,6 +61,23 @@
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
 
+### Full check of the project: what was wrong, and what is better
+- **iPhone: a tap no longer throws you back.** Safari cancels files still loading when you leave a page; the self-repair took that for a broken page and reloaded it, which cancelled your tap. It now waits, and stands aside while another page is opening.
+- **"Guitar on Friday" stays on Friday.** Quick add and connected AI apps moved a session to the next day when Friday had no free time marked. A named day is kept now, and if it is really full you are told.
+- **True numbers.** A 10-minute lesson counts as 10 minutes, not 30. Practice time reads "4 h 35 min" instead of "5 h". Your streak is the same on every page, also beyond 60 days, and the evening reminder uses your own time zone.
+- **No more zeros while a page loads.** Statistics arrived saying "0 sessions, streak 0" until its scripts had loaded; the real numbers are there from the start.
+- **The welcome tour stays closed.** Closing it and moving on quickly used to bring it back.
+- **Your account is yours.** Settings can change your password, sign out other devices and delete the account with everything in it. Before, you had to ask us.
+- **Privacy.** Other people see a first name and an initial on the leaderboard, no photo.
+- **Signing in** explains what to do when an address already has a password, and asks for a name instead of making one from your address.
+- **On a phone:** the whole week of free time fits on screen (Friday to Sunday were cut off), several-day calendar views stay readable, and Continue no longer sticks out of its bar.
+- **Faster.** Pages ask the database for less (Today 18 → 12 questions, Statistics 10 → 6, notifications 21 → 11), and a new demo is made in one go instead of two sign-ins and eight database trips one after another.
+- **Shared links** show a picture of the app; search engines get a site map and stay out of private pages.
+- **Safer:** https is enforced by the browser and other sites cannot frame the app. SECURITY.md is rewritten for this version, with its known limits.
+- **Checks that tell the truth.** The uptime check retries before raising an alarm and logs timings; the deploy check waits for the new version to answer, not just any version.
+- Updated: Next.js 16.5.3, Better Auth 1.7.31, Tailwind 4.3.5, Motion 15.0.3 and the MCP SDK 1.32.3.
+- Tests: `e2e/account.spec.ts`, `e2e/leaving.spec.ts`, `test/people.test.ts`, and named days in `test/slots.test.ts`.
+
 ### Fix: the coach stopped answering in Talk mode
 - Talking over the coach listened for loudness. On real speakers the coach's own voice counted as the person (system voices play outside the browser's echo cancellation), so it cut itself off and waited, looking like no answer. A second microphone and a second recognition, started on top of each other, made it slower and could fail.
 - Now only words interrupt: a cue ("wait", «стоп», «περίμενε») or at least two words of their own that are not in the reply. The coach's words coming back from the speakers, even misheard, are ignored. The same recognition keeps listening after they cut in and sends what they said, so nothing is lost and no second microphone starts. Each listen waits until the last one has let go of the microphone.
