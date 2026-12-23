@@ -1,16 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import { JetBrains_Mono, Onest } from "next/font/google";
-import { AppToaster } from "@/components/ui/app-toaster";
 import { BRAND } from "@hobby/config";
 import "./globals.css";
 import { PwaRegister } from "@/components/pwa";
+import { AppToaster } from "@/components/ui/app-toaster";
+import { SHARE } from "@/lib/share";
 
 const onest = Onest({ subsets: ["latin", "cyrillic"], variable: "--font-onest", display: "swap" });
 // Code blocks only: never on the critical path.
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap", preload: false });
-
-// The picture people see when the address is shared in a chat or a post.
-const SHARE = { url: "/share.png", width: 1200, height: 630, alt: "Hobby Lifestyle: learn any hobby in the free time you really have. Beside it, today's guitar lesson in the app." };
 
 export const metadata: Metadata = {
   metadataBase: new URL(BRAND.url),
@@ -36,8 +34,9 @@ export const viewport: Viewport = {
 
 // Sets the theme before the first paint (no flash): saved choice, else the system setting.
 // Theme before first paint, and the device's time zone as a cookie so even the very first server render knows
-// the person's own day (the profile learns it a moment later).
-const themeScript = `try{var t=localStorage.getItem('theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d)}catch(e){}try{document.cookie='tz='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+';path=/;max-age=31536000;samesite=lax'}catch(e){}`;
+// the person's own day (the profile learns it a moment later). A language that came with the home page's address
+// (/?lang=ru) is kept the same way, so a quick tap on "Sign in" is already in it.
+const themeScript = `try{var t=localStorage.getItem('theme');var d=t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.classList.toggle('dark',d)}catch(e){}try{document.cookie='tz='+encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)+';path=/;max-age=31536000;samesite=lax';var l=location.pathname==='/'&&new URLSearchParams(location.search).get('lang');if(l==='ru'||l==='en')document.cookie='lang='+l+';path=/;max-age=31536000;samesite=lax'}catch(e){}`;
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
@@ -48,7 +47,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-dvh antialiased">
         {children}
         <PwaRegister />
-        {/* Phones and tablets: above the tab bar (and Talk mode's buttons), clear of the iPhone home indicator. */}
         <AppToaster />
       </body>
     </html>

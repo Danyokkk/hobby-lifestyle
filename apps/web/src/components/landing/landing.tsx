@@ -13,27 +13,44 @@ import { ease } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
 import { startDemo } from "@/lib/demo";
+import { PublicLangProvider, usePublicLang, usePublicT } from "@/lib/public-lang";
+import { LangSwitch } from "@/components/shell/lang-switch";
+import type { Lang } from "@/lib/i18n";
 
-const WORDS = ["guitar", "running", "drawing", "piano", "cooking", "chess", "yoga", "any hobby"];
+// "Learn …": Russian needs its own list, because the words change their ending after the verb.
+const WORDS: Record<Lang, string[]> = {
+  en: ["guitar", "running", "drawing", "piano", "cooking", "chess", "yoga", "any hobby"],
+  ru: ["гитару", "бег", "рисование", "пианино", "кулинарию", "шахматы", "йогу", "любое хобби"],
+};
 
 function useDemo() {
   const router = useRouter();
+  const t = usePublicT();
   const [busy, setBusy] = React.useState(false);
   const start = async () => {
     setBusy(true);
     const r = await startDemo();
     if (r.ok) return router.push("/today");
     setBusy(false);
-    toast.error(r.message, r.limited ? { action: { label: "Create account", onClick: () => router.push("/login?mode=signup") } } : undefined);
+    toast.error(t(r.message), r.limited ? { action: { label: t("Create account"), onClick: () => router.push("/login?mode=signup") } } : undefined);
   };
   return { busy, start };
 }
 
-export function Landing({ signedIn }: { signedIn: boolean }) {
+export function Landing({ signedIn, lang }: { signedIn: boolean; lang: Lang }) {
+  return (
+    <PublicLangProvider lang={lang}>
+      <Page signedIn={signedIn} />
+    </PublicLangProvider>
+  );
+}
+
+function Page({ signedIn }: { signedIn: boolean }) {
   const demo = useDemo();
+  const { lang } = usePublicLang();
   return (
     // Light and clean, like a product site, whatever the device theme (the app itself follows your theme).
-    <div className="light landing-light relative overflow-x-clip bg-bg text-body">
+    <div lang={lang} className="light landing-light relative overflow-x-clip bg-bg text-body">
       <Nav signedIn={signedIn} />
       <Hero signedIn={signedIn} demo={demo} />
       <Marquee />
@@ -49,6 +66,8 @@ export function Landing({ signedIn }: { signedIn: boolean }) {
 /* ---------------------------------------------------------------- Nav */
 
 function Nav({ signedIn }: { signedIn: boolean }) {
+  const t = usePublicT();
+  const { lang } = usePublicLang();
   const { scrollY } = useScroll();
   // The landing is always light, so real colours (motion cannot animate CSS variables).
   const bg = useTransform(scrollY, [0, 80], ["rgba(255,255,255,0)", "rgba(255,255,255,0.86)"]);
@@ -60,24 +79,26 @@ function Nav({ signedIn }: { signedIn: boolean }) {
           <Logo size={30} />
           <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">{BRAND.name}</span>
         </Link>
-        <nav className="hidden items-center gap-7 text-[14px] text-muted md:flex">
-          <a href="#how" className="hover:text-ink">How it works</a>
-          <a href="#features" className="hover:text-ink">Features</a>
-          <a href="#compare" className="hover:text-ink">Compare</a>
-          <a href="#ai" className="hover:text-ink">AI tools</a>
+        <nav className={cn("hidden items-center gap-7 text-[14px] text-muted", lang === "ru" ? "lg:flex" : "md:flex")}>
+          <a href="#how" className="hover:text-ink">{t("How it works")}</a>
+          <a href="#features" className="hover:text-ink">{t("Features")}</a>
+          <a href="#compare" className="hover:text-ink">{t("Compare")}</a>
+          <a href="#ai" className="hover:text-ink">{t("AI tools")}</a>
         </nav>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1 sm:gap-2">
+          <LangSwitch short />
           {signedIn ? (
             <Button asChild>
-              <Link href="/today">Open the app</Link>
+              <Link href="/today">{t("Open the app")}</Link>
             </Button>
           ) : (
             <>
               <Button asChild variant="ghost" className="hidden sm:inline-flex">
-                <Link href="/login">Sign in</Link>
+                <Link href="/login">{t("Sign in")}</Link>
               </Button>
               <Button asChild>
-                <Link href="/login?mode=signup">Start free</Link>
+                {/* The full Russian text does not fit beside the name on a phone. */}
+                <Link href="/login?mode=signup">{lang === "ru" ? "Начать" : "Start free"}</Link>
               </Button>
             </>
           )}
@@ -89,12 +110,13 @@ function Nav({ signedIn }: { signedIn: boolean }) {
 
 /* ---------------------------------------------------------------- Hero */
 
-export function ChromeCredit({ className }: { className?: string }) {
+function ChromeCredit({ className }: { className?: string }) {
+  const t = usePublicT();
   return (
     <a href={BRAND.author.url} target="_blank" rel="noreferrer" className={cn("group relative inline-flex items-center gap-2 rounded-full p-[1.5px]", className)}>
       <span className="chrome-ring absolute inset-0 rounded-full opacity-90" />
       <span className="relative inline-flex items-center gap-2 rounded-full bg-bg px-3.5 py-1.5 text-[13px]">
-        <span className="text-muted">Developed by</span>
+        <span className="text-muted">{t("Developed by")}</span>
         <span className="chrome-text text-[14px] font-bold tracking-[-0.01em]">daan1k</span>
         <ArrowRight className="size-3.5 text-faint transition group-hover:translate-x-0.5 group-hover:text-ink" />
       </span>
@@ -103,9 +125,12 @@ export function ChromeCredit({ className }: { className?: string }) {
 }
 
 function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof useDemo> }) {
+  const t = usePublicT();
+  const { lang } = usePublicLang();
+  const words = WORDS[lang];
   const [i, setI] = React.useState(0);
   React.useEffect(() => {
-    const id = setInterval(() => setI((x) => (x + 1) % WORDS.length), 1900);
+    const id = setInterval(() => setI((x) => (x + 1) % WORDS.en.length), 1900);
     return () => clearInterval(id);
   }, []);
   return (
@@ -115,33 +140,35 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
       <div className="relative mx-auto max-w-[1240px]">
         {/* Visible from the first paint (it is the largest element): a small rise only, no fade or blur. */}
         <motion.h1 className="display mx-auto mt-7 max-w-[980px] text-center" initial={{ y: 10 }} animate={{ y: 0 }} transition={{ duration: 0.6, ease }}>
-          Learn{" "}
+          {lang === "ru" ? "Освойте" : "Learn"}{" "}
+          {/* Where the longest word does not fit beside it, every word gets its own line: the page below must not jump. */}
+          <br className={lang === "ru" ? "sm:hidden" : "min-[360px]:hidden"} />
           {/* Baseline-aligned with "Learn": overflow-clip (unlike hidden) keeps the text baseline; the padding only makes room for descenders. */}
           <span className="relative inline-grid overflow-clip align-baseline">
             <AnimatePresence mode="popLayout">
-              <motion.span key={WORDS[i]} className="col-start-1 row-start-1 bg-gradient-to-br from-accent to-accent-deep bg-clip-text pb-[0.16em] text-transparent" initial={{ y: "100%", opacity: 0 }} animate={{ y: "0%", opacity: 1 }} exit={{ y: "-100%", opacity: 0 }} transition={{ duration: 0.5, ease }}>
-                {WORDS[i]}
+              <motion.span key={words[i]} className="col-start-1 row-start-1 bg-gradient-to-br from-accent to-accent-deep bg-clip-text pb-[0.16em] text-transparent" initial={{ y: "100%", opacity: 0 }} animate={{ y: "0%", opacity: 1 }} exit={{ y: "-100%", opacity: 0 }} transition={{ duration: 0.5, ease }}>
+                {words[i]}
               </motion.span>
             </AnimatePresence>
           </span>
-          <br />
-          in the free time you really have.
+          {/* A block of its own: its lines are evened out once, not again each time the word above changes. */}
+          <span className="block text-balance">{t("in the free time you really have.")}</span>
         </motion.h1>
         <motion.p className="mx-auto mt-6 max-w-[620px] text-center text-[18px] leading-relaxed text-muted" initial={{ y: 8 }} animate={{ y: 0 }} transition={{ delay: 0.15, duration: 0.6, ease }}>
-          Tell it when you are free. Hobby Lifestyle builds a weekly plan around that time, coaches you through each session, and keeps you going, even on busy weeks.
+          {t("Tell it when you are free. Hobby Lifestyle builds a weekly plan around that time, coaches you through each session, and keeps you going, even on busy weeks.")}
         </motion.p>
         {/* Visible from the first paint (a slow phone may run scripts late): a small rise only. */}
         <motion.div className="mt-9 flex flex-wrap justify-center gap-3" initial={{ y: 8 }} animate={{ y: 0 }} transition={{ delay: 0.25, duration: 0.5, ease }}>
           <Button asChild size="xl" variant="accent">
             <Link href={signedIn ? "/today" : "/login?mode=signup"}>
-              {signedIn ? "Open the app" : "Start free"} <ArrowRight />
+              {signedIn ? t("Open the app") : t("Start free")} <ArrowRight />
             </Link>
           </Button>
           <Button size="xl" variant="outline" loading={demo.busy} onClick={demo.start}>
-            <Play className="fill-current" /> Try the live demo
+            <Play className="fill-current" /> {t("Try the live demo")}
           </Button>
         </motion.div>
-        <p className="mt-4 text-center text-[13px] text-faint">Free · No card · Works on phone and desktop</p>
+        <p className="mt-4 text-center text-[13px] text-faint">{t("Free · No card · Works on phone and desktop")}</p>
         <HeroMock />
       </div>
     </section>
@@ -149,12 +176,13 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
 }
 
 function HeroMock() {
+  const t = usePublicT();
   const ref = React.useRef<HTMLDivElement>(null);
   const { scrollYProgress } = useScroll({ target: ref, offset: ["start end", "end start"] });
   const rotate = useSpring(useTransform(scrollYProgress, [0, 0.5], [14, 0]), { stiffness: 120, damping: 24 });
   const scale = useTransform(scrollYProgress, [0, 0.5], [0.92, 1]);
   const [typed, setTyped] = React.useState("");
-  const line = "Move tonight's guitar to tomorrow 19:00 and make it a bit harder.";
+  const line = t("Move tonight's guitar to tomorrow 19:00 and make it a bit harder.");
   React.useEffect(() => {
     let k = 0;
     const id = setInterval(() => {
@@ -162,7 +190,7 @@ function HeroMock() {
       setTyped(line.slice(0, Math.min(k, line.length)));
     }, 55);
     return () => clearInterval(id);
-  }, []);
+  }, [line]);
   const done = typed.length === line.length;
   return (
     <motion.div ref={ref} style={{ rotateX: rotate, scale, transformPerspective: 1400 }} className="relative mx-auto mt-16 max-w-[1080px]">
@@ -178,28 +206,28 @@ function HeroMock() {
             <div className="relative overflow-hidden rounded-[22px] bg-ink p-6 text-on-ink">
               <motion.div className="absolute -right-16 -top-16 size-64 rounded-full bg-accent blur-3xl" animate={{ opacity: [0.35, 0.6, 0.35] }} transition={{ duration: 5, repeat: Infinity }} />
               <div className="relative">
-                <div className="flex items-center gap-1.5 text-[12px] text-on-ink/60">Next up · <HobbyIcon value="guitar" size="xs" framed={false} className="size-3.5" /> Guitar · Today 19:00–19:30</div>
-                <div className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.03em]">G–C–D changes at 80 bpm</div>
+                <div className="flex items-center gap-1.5 text-[12px] text-on-ink/60">{t("Next up")} · <HobbyIcon value="guitar" size="xs" framed={false} className="size-3.5" /> {t("Guitar")} · {t("Today 19:00–19:30")}</div>
+                <div className="mt-3 text-[28px] font-semibold leading-tight tracking-[-0.03em]">{t("G–C–D changes at 80 bpm")}</div>
                 <div className="mt-4 flex flex-wrap gap-2">
                   {["Warm up · 5′", "One-minute changes · 10′", "Song 2 slow · 12′", "Record · 3′"].map((s) => (
                     <span key={s} className="rounded-full border border-white/15 px-3 py-1 text-[12px] text-on-ink/85">
-                      {s}
+                      {t(s)}
                     </span>
                   ))}
                 </div>
                 <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-on-accent">
-                  <Play className="size-4 fill-current" /> Start lesson
+                  <Play className="size-4 fill-current" /> {t("Start lesson")}
                 </div>
               </div>
             </div>
             <div className="grid grid-cols-7 gap-1.5 rounded-[22px] border border-line p-4">
               {["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, k) => (
                 <div key={d} className="space-y-1.5">
-                  <div className="text-center text-[11px] text-faint">{d}</div>
+                  <div className="text-center text-[11px] text-faint">{t(d)}</div>
                   {[0, 1].map((r) =>
                     (k + r) % 3 === 0 ? (
                       <motion.div key={r} initial={{ opacity: 0, y: -10 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + k * 0.08 + r * 0.1 }} viewport={{ once: true }} className="h-10 rounded-lg border-l-[3px] px-1.5 py-1 text-[10px] font-medium text-ink" style={{ borderColor: r ? "#16A34A" : "#EE6A35", background: r ? "rgb(22 163 74 / 10%)" : "rgb(238 106 53 / 12%)" }}>
-                        <span className="flex items-center gap-1"><HobbyIcon value={r ? "running" : "guitar"} size="xs" framed={false} className="size-3" />{r ? "Run" : "Lesson"}</span>
+                        <span className="flex items-center gap-1"><HobbyIcon value={r ? "running" : "guitar"} size="xs" framed={false} className="size-3" />{r ? t("Run") : t("Lesson")}</span>
                       </motion.div>
                     ) : (
                       <div key={r} className="h-10 rounded-lg bg-surface-2" />
@@ -214,19 +242,19 @@ function HeroMock() {
               <div className="flex items-center gap-2">
                 <FlameIcon size={30} />
                 <span className="text-[34px] font-bold tracking-[-0.04em] text-ink">18</span>
-                <span className="text-[13px] text-muted">day streak</span>
+                <span className="text-[13px] text-muted">{t("day streak")}</span>
               </div>
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-wash">
                 <motion.div className="h-full rounded-full bg-accent" initial={{ width: "10%" }} whileInView={{ width: "72%" }} viewport={{ once: true }} transition={{ duration: 1.4, ease }} />
               </div>
-              <div className="mt-2 text-[12px] text-faint">Level 5 · 66 XP to level 6</div>
+              <div className="mt-2 text-[12px] text-faint">{t("Level 5 · 66 XP to level 6")}</div>
             </div>
             <div className="rounded-[22px] border border-line p-4">
               <div className="flex items-center gap-2 text-[13px] font-semibold text-ink">
                 <span className="orb grid size-6 place-items-center rounded-full">
                   <Sparkles className="size-3 text-white" />
                 </span>
-                Assistant
+                {t("Assistant")}
               </div>
               <div className="mt-3 rounded-2xl rounded-br-md bg-ink px-3 py-2 text-[12.5px] text-on-ink">
                 {typed}
@@ -236,9 +264,9 @@ function HeroMock() {
                 {done && (
                   <motion.div initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-2 space-y-1.5">
                     <span className="inline-flex items-center gap-1 rounded-full bg-accent-wash px-2 py-0.5 text-[11px] font-medium text-accent-deep">
-                      <Check className="size-3" /> Moved to Fri 19:00
+                      <Check className="size-3" /> {t("Moved to Fri 19:00")}
                     </span>
-                    <p className="text-[12.5px] text-body">Done, and I bumped the drill to 90 bpm. Google Calendar is updated too.</p>
+                    <p className="text-[12.5px] text-body">{t("Done, and I bumped the drill to 90 bpm. Google Calendar is updated too.")}</p>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -253,7 +281,7 @@ function HeroMock() {
         { t: "Synced to Google", c: "right-[6%] bottom-[-14px]", d: 2, icon: Check },
       ].map((f) => (
         <motion.div key={f.t} className={cn("absolute hidden rounded-full border border-line bg-surface px-3.5 py-2 text-[13px] font-medium text-ink shadow-[var(--shadow-float)] md:block", f.c)} animate={{ y: [0, -8, 0] }} transition={{ duration: 3.5, repeat: Infinity, delay: f.d * 0.6 }}>
-          <span className="flex items-center gap-1.5"><f.icon className="size-3.5 text-muted" aria-hidden />{f.t}</span>
+          <span className="flex items-center gap-1.5"><f.icon className="size-3.5 text-muted" aria-hidden />{t(f.t)}</span>
         </motion.div>
       ))}
     </motion.div>
@@ -263,13 +291,14 @@ function HeroMock() {
 /* ---------------------------------------------------------------- Marquee */
 
 function Marquee() {
+  const t = usePublicT();
   const items = [...HOBBIES, ...HOBBIES];
   return (
     <div className="relative border-y border-line py-5 [mask-image:linear-gradient(90deg,transparent,black_12%,black_88%,transparent)]">
       <motion.div className="flex w-max gap-3" animate={{ x: ["0%", "-50%"] }} transition={{ duration: 30, repeat: Infinity, ease: "linear" }}>
         {items.map((h, k) => (
           <span key={k} className="flex items-center gap-2 rounded-full border border-line bg-surface px-4 py-2 text-[14px] text-ink">
-            <HobbyIcon value={h.icon} size="sm" framed={false} className="text-muted" /> {h.name}
+            <HobbyIcon value={h.icon} size="sm" framed={false} className="text-muted" /> {t(h.name)}
           </span>
         ))}
       </motion.div>
@@ -292,12 +321,13 @@ const STORY = [
  * once as it scrolls into view; with reduced motion they are simply there.
  */
 function Story() {
+  const t = usePublicT();
   const reduce = useReducedMotion();
   return (
     <section id="how" aria-labelledby="how-title" className="mx-auto max-w-[1240px] px-5 py-24 sm:py-28">
       <div className="mx-auto max-w-2xl text-center">
-        <div className="eyebrow">How it works</div>
-        <h2 id="how-title" className="title mt-3">From “I want to learn” to doing it every week.</h2>
+        <div className="eyebrow">{t("How it works")}</div>
+        <h2 id="how-title" className="title mt-3 text-balance">{t("From “I want to learn” to doing it every week.")}</h2>
       </div>
       <ol className="mt-14 space-y-16 sm:mt-20 sm:space-y-24">
         {STORY.map((x, i) => (
@@ -311,8 +341,8 @@ function Story() {
           >
             <div className={cn(i % 2 === 1 && "md:order-2")}>
               <div className="font-mono text-[13px] text-accent">{x.kicker} / 05</div>
-              <h3 className="mt-2 text-[30px] font-semibold leading-[1.05] tracking-[-0.045em] text-ink sm:text-[44px]">{x.title}</h3>
-              <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted sm:text-[18px]">{x.body}</p>
+              <h3 className="mt-2 text-[30px] font-semibold leading-[1.05] tracking-[-0.045em] text-ink sm:text-[44px]">{t(x.title)}</h3>
+              <p className="mt-4 max-w-md text-[17px] leading-relaxed text-muted sm:text-[18px]">{t(x.body)}</p>
             </div>
             <div aria-hidden className={cn("min-w-0", i % 2 === 1 && "md:order-1")}>
               <StoryVisual kind={x.visual} />
@@ -325,6 +355,8 @@ function Story() {
 }
 
 function StoryVisual({ kind }: { kind: string }) {
+  const t = usePublicT();
+  const { lang } = usePublicLang();
   const frame = "relative overflow-hidden rounded-[28px] border border-line bg-surface p-6 shadow-[0_30px_80px_-40px_rgb(0_0_0/35%)] min-h-[300px]";
   if (kind === "hobby")
     return (
@@ -339,7 +371,7 @@ function StoryVisual({ kind }: { kind: string }) {
               className={cn("flex flex-col items-center gap-2 rounded-2xl border p-3 text-[13px] font-medium", k === 0 ? "border-ink bg-ink text-on-ink" : "border-line text-ink")}
             >
               <HobbyIcon value={h.icon} size="md" className={k === 0 ? "border-on-ink/20 bg-on-ink/10 text-on-ink" : undefined} />
-              {h.name}
+              {t(h.name)}
             </motion.div>
           ))}
         </div>
@@ -350,12 +382,12 @@ function StoryVisual({ kind }: { kind: string }) {
       <div className={frame}>
         <div className="grid grid-cols-[auto_repeat(7,1fr)] items-center gap-1.5 text-[11px] text-faint">
           <span />
-          {["M", "T", "W", "T", "F", "S", "S"].map((d, i) => (
+          {(lang === "ru" ? ["П", "В", "С", "Ч", "П", "С", "В"] : ["M", "T", "W", "T", "F", "S", "S"]).map((d, i) => (
             <span key={i} className="text-center">{d}</span>
           ))}
           {["Morning", "Midday", "Evening"].map((part, r) => (
             <React.Fragment key={part}>
-              <span className="pr-2">{part}</span>
+              <span className="pr-2">{t(part)}</span>
               {Array.from({ length: 7 }).map((_, d) => {
                 const on = (r === 2 && (d === 0 || d === 2 || d === 4)) || (r === 0 && d === 5);
                 return (
@@ -371,7 +403,7 @@ function StoryVisual({ kind }: { kind: string }) {
             </React.Fragment>
           ))}
         </div>
-        <p className="mt-5 text-[14px] text-muted">4 free blocks a week. Sessions only go there, never on top of each other.</p>
+        <p className="mt-5 text-[14px] text-muted">{t("4 free blocks a week. Sessions only go there, never on top of each other.")}</p>
       </div>
     );
   if (kind === "calendar")
@@ -380,7 +412,7 @@ function StoryVisual({ kind }: { kind: string }) {
         <div className="grid grid-cols-5 gap-2">
           {["Mon", "Tue", "Wed", "Thu", "Fri"].map((d, k) => (
             <div key={d}>
-              <div className="mb-2 text-center text-[12px] text-faint">{d}</div>
+              <div className="mb-2 text-center text-[12px] text-faint">{t(d)}</div>
               <div className="relative h-56 rounded-2xl bg-surface-2">
                 {k % 2 === 0 && (
                   <motion.div initial={{ y: -40, opacity: 0 }} whileInView={{ y: 0, opacity: 1 }} viewport={{ once: true }} transition={{ type: "spring", stiffness: 200, damping: 14, delay: 0.2 + k * 0.12 }} className="absolute inset-x-1.5 top-24 rounded-xl border-l-[3px] border-accent bg-accent-wash p-2 text-[11px] font-semibold text-ink">
@@ -392,7 +424,7 @@ function StoryVisual({ kind }: { kind: string }) {
           ))}
         </div>
         <motion.div initial={{ opacity: 0, y: 8 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 1 }} className="mt-4 flex items-center gap-2 rounded-full bg-green-bg px-3 py-1.5 text-[13px] font-medium text-green">
-          <Check className="size-4" /> In your free time · Google Calendar too
+          <Check className="size-4" /> {t("In your free time · Google Calendar too")}
         </motion.div>
       </div>
     );
@@ -401,10 +433,10 @@ function StoryVisual({ kind }: { kind: string }) {
       <div className={cn(frame, "bg-[#0a0a0a] text-white")}>
         <motion.div className="absolute left-1/2 top-1/2 size-72 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/30 blur-3xl" animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 4, repeat: Infinity }} />
         <div className="relative flex flex-col items-center py-4">
-          <div className="text-[12px] uppercase tracking-[0.14em] text-white/50">Step 2 of 4</div>
-          <div className="mt-2 text-[22px] font-bold">One-minute chord changes</div>
+          <div className="text-[12px] uppercase tracking-[0.14em] text-white/50">{t("Step 2 of 4")}</div>
+          <div className="mt-2 text-[22px] font-bold">{t("One-minute chord changes")}</div>
           <LiveTimer />
-          <div className="mt-5 text-[13px] text-white/60">Tip: lift all fingers together, land them together.</div>
+          <div className="mt-5 text-[13px] text-white/60">{t("Tip: lift all fingers together, land them together.")}</div>
         </div>
       </div>
     );
@@ -414,7 +446,7 @@ function StoryVisual({ kind }: { kind: string }) {
         <FlameIcon size={64} />
         <div>
           <div className="text-[56px] font-bold leading-none tracking-[-0.05em] text-ink">18</div>
-          <div className="text-[14px] text-muted">days in a row</div>
+          <div className="text-[14px] text-muted">{t("days in a row")}</div>
         </div>
       </div>
       <div className="mt-6 grid grid-flow-col grid-rows-7 gap-1">
@@ -442,12 +474,13 @@ const FEATURES = [
 ];
 
 function Features() {
+  const t = usePublicT();
   return (
     <section id="features" className="border-t border-line bg-surface-2 px-5 py-28">
       <div className="mx-auto max-w-[1240px]">
         <div className="max-w-2xl">
-          <div className="eyebrow">Features</div>
-          <h2 className="title mt-3">Everything a hobby needs. Nothing it does not.</h2>
+          <div className="eyebrow">{t("Features")}</div>
+          <h2 className="title mt-3 text-balance">{t("Everything a hobby needs. Nothing it does not.")}</h2>
         </div>
         <div className="mt-14 grid gap-4 md:grid-cols-4">
           {FEATURES.map((f, k) => (
@@ -464,8 +497,8 @@ function Features() {
               <motion.div className="grid size-11 place-items-center rounded-2xl bg-ink text-on-ink" whileHover={{ rotate: [0, -10, 10, 0] }}>
                 <f.icon className="size-5" />
               </motion.div>
-              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em]">{f.title}</h3>
-              <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{f.body}</p>
+              <h3 className="mt-5 text-[18px] font-semibold tracking-[-0.02em]">{t(f.title)}</h3>
+              <p className="mt-1.5 text-[14px] leading-relaxed text-muted">{t(f.body)}</p>
               <div className="pointer-events-none absolute -bottom-16 -right-16 size-40 rounded-full bg-accent/0 blur-2xl transition duration-500 group-hover:bg-accent/25" />
             </motion.div>
           ))}
@@ -493,20 +526,22 @@ const ROWS: [string, boolean | string, boolean | string, boolean | string][] = [
 ];
 
 function Cell({ v }: { v: boolean | string }) {
-  if (v === true) return <Check className="mx-auto size-5 text-green" />;
-  if (v === false) return <Minus className="mx-auto size-5 text-faint" />;
-  return <span className="text-[12px] text-muted">{v}</span>;
+  const t = usePublicT();
+  if (v === true) return <Check className="mx-auto size-5 text-green" role="img" aria-label={t("yes")} />;
+  if (v === false) return <Minus className="mx-auto size-5 text-faint" role="img" aria-label={t("no")} />;
+  return <span className="text-[12px] text-muted">{t(v)}</span>;
 }
 
 function Compare() {
+  const t = usePublicT();
   return (
     <section id="compare" className="px-5 py-28">
       <div className="mx-auto max-w-[1000px]">
         <div className="text-center">
-          <div className="eyebrow">Compare</div>
-          <h2 className="title mt-3">TickTick organises tasks. Voiset finds time.<br />Hobby Lifestyle teaches you the hobby.</h2>
+          <div className="eyebrow">{t("Compare")}</div>
+          <h2 className="title mt-3 text-balance">{t("TickTick organises tasks. Voiset finds time.")}<br />{t("Hobby Lifestyle teaches you the hobby.")}</h2>
         </div>
-        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease }} tabIndex={0} role="region" aria-label="Comparison table" className="card mt-14 overflow-x-auto p-0">
+        <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ duration: 0.6, ease }} tabIndex={0} role="region" aria-label={t("Comparison table")} className="card mt-14 overflow-x-auto p-0">
           <table className="w-full min-w-[620px] text-[14px]">
             <thead>
               <tr className="border-b border-line">
@@ -519,7 +554,7 @@ function Compare() {
             <tbody>
               {ROWS.map(([label, a, b, c], k) => (
                 <motion.tr key={label} initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true }} transition={{ delay: k * 0.03 }} className="border-b border-line last:border-0">
-                  <td className="px-5 py-3.5 text-ink">{label}</td>
+                  <td className="px-5 py-3.5 text-ink">{t(label)}</td>
                   <td className="px-3 py-3.5 text-center"><Cell v={a} /></td>
                   <td className="px-3 py-3.5 text-center"><Cell v={b} /></td>
                   <td className="bg-accent-wash/50 px-3 py-3.5 text-center"><Cell v={c} /></td>
@@ -536,6 +571,7 @@ function Compare() {
 /* ---------------------------------------------------------------- CTA and footer */
 
 function Cta({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof useDemo> }) {
+  const t = usePublicT();
   return (
     <section className="px-5 pb-24">
       <div className="relative mx-auto max-w-[1240px] overflow-hidden rounded-[36px] bg-ink px-6 py-20 text-center text-on-ink">
@@ -543,16 +579,16 @@ function Cta({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof us
         <motion.div className="absolute left-1/2 top-1/2 size-[520px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent/40 blur-[100px]" animate={{ scale: [1, 1.15, 1] }} transition={{ duration: 6, repeat: Infinity }} />
         <div className="relative">
           <Target className="mx-auto size-10 text-accent" />
-          <h2 className="mx-auto mt-6 max-w-2xl text-[40px] font-bold leading-[1.02] tracking-[-0.04em] text-on-ink sm:text-[56px]">Your hobby deserves a plan.</h2>
-          <p className="mx-auto mt-4 max-w-md text-[17px] text-on-ink/70">Two minutes to set up. Your first lesson can be tonight.</p>
+          <h2 className="mx-auto mt-6 max-w-2xl text-balance text-[40px] font-bold leading-[1.02] tracking-[-0.04em] text-on-ink sm:text-[56px]">{t("Your hobby deserves a plan.")}</h2>
+          <p className="mx-auto mt-4 max-w-md text-[17px] text-on-ink/70">{t("Two minutes to set up. Your first lesson can be tonight.")}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild size="xl" variant="accent">
               <Link href={signedIn ? "/today" : "/login?mode=signup"}>
-                Start free <ArrowRight />
+                {t("Start free")} <ArrowRight />
               </Link>
             </Button>
             <Button size="xl" className="bg-white/10 text-on-ink hover:bg-white/15" loading={demo.busy} onClick={demo.start}>
-              <Play className="fill-current" /> Live demo
+              <Play className="fill-current" /> {t("Live demo")}
             </Button>
           </div>
         </div>
@@ -562,6 +598,7 @@ function Cta({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof us
 }
 
 function Footer() {
+  const t = usePublicT();
   return (
     <footer className="relative overflow-hidden border-t border-line pt-16">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-start justify-between gap-8 px-5">
@@ -570,30 +607,31 @@ function Footer() {
             <Logo size={30} animate={false} />
             <span className="font-semibold text-ink">{BRAND.name}</span>
           </div>
-          <p className="mt-3 max-w-xs text-[14px] text-muted">{BRAND.tagline}</p>
+          <p className="mt-3 max-w-xs text-[14px] text-muted">{t(BRAND.tagline)}</p>
           <ChromeCredit className="mt-5" />
+          <LangSwitch className="-ml-2.5 mt-3 flex" />
         </div>
         <div className="flex gap-12 text-[14px]">
           <div className="space-y-2">
-            <div className="font-medium text-ink">Product</div>
-            <a href="#how" className="block py-1 text-muted hover:text-ink">How it works</a>
-            <a href="#features" className="block py-1 text-muted hover:text-ink">Features</a>
-            <Link href="/login" className="block py-1 text-muted hover:text-ink">Sign in</Link>
+            <div className="font-medium text-ink">{t("Product")}</div>
+            <a href="#how" className="block py-1 text-muted hover:text-ink">{t("How it works")}</a>
+            <a href="#features" className="block py-1 text-muted hover:text-ink">{t("Features")}</a>
+            <Link href="/login" className="block py-1 text-muted hover:text-ink">{t("Sign in")}</Link>
           </div>
           <div className="space-y-2">
-            <div className="font-medium text-ink">Legal</div>
-            <Link href="/privacy" className="block py-1 text-muted hover:text-ink">Privacy</Link>
-            <Link href="/terms" className="block py-1 text-muted hover:text-ink">Terms</Link>
+            <div className="font-medium text-ink">{t("Legal")}</div>
+            <Link href="/privacy" hrefLang="en" className="block py-1 text-muted hover:text-ink">{t("Privacy")}</Link>
+            <Link href="/terms" hrefLang="en" className="block py-1 text-muted hover:text-ink">{t("Terms")}</Link>
           </div>
         </div>
       </div>
       {/* The overflowing chrome signature */}
-      <a href={BRAND.author.url} target="_blank" rel="noreferrer" aria-label="Developed by daan1k" className="mt-16 block select-none">
+      <a href={BRAND.author.url} target="_blank" rel="noreferrer" aria-label={t("Developed by daan1k")} className="mt-16 block select-none">
         <div className="chrome-text -mx-[6vw] whitespace-nowrap text-center text-[clamp(150px,36vw,640px)] font-black leading-[0.78] tracking-[-0.075em]" style={{ marginBottom: "-0.14em" }}>
           daan1k
         </div>
       </a>
-      <div className="relative border-t border-line py-5 text-center text-[12px] text-faint">© {new Date().getFullYear()} {BRAND.name} · Developed by <a href={BRAND.author.url} className="tap inline-block underline underline-offset-2">daan1k.xyz</a></div>
+      <div className="relative border-t border-line py-5 text-center text-[12px] text-faint">© {new Date().getFullYear()} {BRAND.name} · {t("Developed by")} <a href={BRAND.author.url} className="tap inline-block underline underline-offset-2">daan1k.xyz</a></div>
     </footer>
   );
 }

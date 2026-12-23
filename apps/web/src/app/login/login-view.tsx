@@ -14,9 +14,27 @@ import { Logo } from "@/components/shell/logo";
 import { ease } from "@/lib/motion";
 import { useClientValue } from "@/lib/hooks";
 import { HobbyIcon } from "@/components/ui/hobby-icon";
+import { PublicLangProvider, usePublicLang, usePublicT } from "@/lib/public-lang";
+import { PUBLIC_RU } from "@/lib/i18n-public";
+import { LangSwitch } from "@/components/shell/lang-switch";
+import type { Lang } from "@/lib/i18n";
 
-export function LoginView({ google, initialMode, error }: { google: boolean; initialMode: "signin" | "signup"; error: string }) {
+type Props = { google: boolean; initialMode: "signin" | "signup"; error: string };
+
+export function LoginView({ lang, ...props }: Props & { lang: Lang }) {
+  return (
+    <PublicLangProvider lang={lang}>
+      <SignIn {...props} />
+    </PublicLangProvider>
+  );
+}
+
+function SignIn({ google, initialMode, error }: Props) {
   const router = useRouter();
+  const t = usePublicT();
+  const { lang } = usePublicLang();
+  // Kept in English and translated when drawn, so a problem on screen follows the language switch.
+  const known = (message: string | undefined, otherwise: string) => (message && (lang === "en" || message in PUBLIC_RU) ? message : otherwise);
   const [mode, setMode] = React.useState<"signin" | "signup">(initialMode);
   const [name, setName] = React.useState("");
   const [email, setEmail] = React.useState("");
@@ -56,7 +74,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
           ? "That email and password do not match."
           : r.error.code === "USER_ALREADY_EXISTS" || r.error.code === "USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL"
             ? "There is already an account with this email. Sign in instead."
-            : (r.error.message ?? "Could not sign in."),
+            : known(r.error.message, mode === "signup" ? "Could not create the account. Try again." : "Could not sign in."),
       );
       return;
     }
@@ -71,7 +89,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
     if (!r.ok) {
       setBusy(null);
       if (r.limited) setMode("signup");
-      toast.error(r.message);
+      toast.error(t(r.message));
       return;
     }
     router.push("/today");
@@ -87,13 +105,13 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
     }
     setBusy("create-passkey");
     const r = await authClient.passkey.addPasskey({
-      name: deviceLabel(),
+      name: t(deviceLabel()),
       context: JSON.stringify({ name: name.trim() }),
       createSession: true,
     });
     setBusy(null);
     if (r?.error) {
-      setProblem(/cancel|not allowed|timed out|abort/i.test(r.error.message ?? "") ? "The passkey was not created. Try again, or use email below." : (r.error.message ?? "Could not create the passkey."));
+      setProblem(/cancel|not allowed|timed out|abort/i.test(r.error.message ?? "") ? "The passkey was not created. Try again, or use email below." : known(r.error.message, "Could not create the passkey."));
       return;
     }
     if (oauth) return;
@@ -104,11 +122,11 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
   const emailForm = (
     <form onSubmit={submit} className="grid gap-3">
       <div>
-        <Label htmlFor="email">Email</Label>
+        <Label htmlFor="email">{t("Email")}</Label>
         <Input id="email" type="email" autoComplete={mode === "signup" ? "email" : "username"} required value={email} onChange={(e) => setEmail(e.target.value)} />
       </div>
       <div>
-        <Label htmlFor="password">Password</Label>
+        <Label htmlFor="password">{t("Password")}</Label>
         <Input
           id="password"
           type="password"
@@ -120,26 +138,29 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
         />
       </div>
       <Button type="submit" size="lg" variant={mode === "signup" ? "outline" : "primary"} loading={busy === "email"}>
-        {mode === "signup" ? "Create account with email" : "Sign in"}
+        {mode === "signup" ? t("Create account with email") : t("Sign in")}
       </Button>
     </form>
   );
 
   return (
-    <div className="grid h-dvh overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
+    <div lang={lang} className="grid h-dvh overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.05fr)]">
       <div className="flex h-dvh min-h-0 flex-col px-6 pb-[max(1rem,env(safe-area-inset-bottom))] pt-5 sm:px-12 sm:pt-7">
-        <Link href="/" className="flex shrink-0 items-center gap-2.5">
-          <Logo size={32} />
-          <span className="text-[16px] font-semibold text-ink">{BRAND.name}</span>
-        </Link>
+        <div className="flex shrink-0 items-center justify-between gap-3">
+          <Link href="/" className="flex items-center gap-2.5">
+            <Logo size={32} />
+            <span className="text-[16px] font-semibold text-ink">{BRAND.name}</span>
+          </Link>
+          <LangSwitch className="-mr-2.5" />
+        </div>
         {/* Auto margins centre it, and on short phones it scrolls from the top instead of being clipped. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-5">
           <div className="m-auto w-full max-w-[400px]">
-            <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.04em] text-ink sm:text-[44px]">{mode === "signup" ? "Start your hobby" : "Welcome back"}</h1>
-            <p className="mt-2 text-muted">{mode === "signup" ? "Free. A plan that fits your free time." : "Your sessions are waiting."}</p>
+            <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.04em] text-ink sm:text-[44px]">{mode === "signup" ? t("Start your hobby") : t("Welcome back")}</h1>
+            <p className="mt-2 text-muted">{mode === "signup" ? t("Free. A plan that fits your free time.") : t("Your sessions are waiting.")}</p>
             {oauth && (
               <p className="mt-4 rounded-2xl bg-accent-wash px-4 py-3 text-[14px] text-accent-deep">
-                Sign in to connect <b>{appName || "your AI app"}</b> to Hobby Lifestyle. You will be asked to allow it next.
+                {t("Sign in to connect")} <b>{appName || t("your AI app")}</b> {t("to Hobby Lifestyle. You will be asked to allow it next.")}
               </p>
             )}
             <Segmented
@@ -152,8 +173,8 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
                 setEmailOpen(false);
               }}
               options={[
-                { value: "signin", label: "Sign in" },
-                { value: "signup", label: "Create account" },
+                { value: "signin", label: t("Sign in") },
+                { value: "signup", label: t("Create account") },
               ]}
               layoutId="auth-mode"
             />
@@ -169,7 +190,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
                     await signIn.social({ provider: "google", callbackURL: "/today", newUserCallbackURL: "/new", errorCallbackURL: "/login?error=google" });
                   }}
                 >
-                  <GoogleMark /> Continue with Google
+                  <GoogleMark /> {t("Continue with Google")}
                 </Button>
               )}
               {mode === "signin" && (
@@ -189,7 +210,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
                     }
                   }}
                 >
-                  <Fingerprint /> Sign in with a passkey
+                  <Fingerprint /> {t("Sign in with a passkey")}
                 </Button>
               )}
             </div>
@@ -198,23 +219,23 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
               {mode === "signup" ? (
                 <motion.div key="signup" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease }}>
                   <form onSubmit={createWithPasskey} className="mt-2.5 grid gap-2.5">
-                    <Input aria-label="Your name" placeholder="Your name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="h-12 text-center text-[15px]" />
+                    <Input aria-label={t("Your name")} placeholder={t("Your name")} autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} className="h-12 text-center text-[15px]" />
                     <Button type="submit" size="lg" loading={busy === "create-passkey"}>
-                      <Fingerprint /> Create passkey
+                      <Fingerprint /> {t("Create passkey")}
                     </Button>
-                    <p className="text-center text-[12px] text-faint">No password to remember: Face ID, Touch ID or your phone.</p>
+                    <p className="text-center text-[12px] text-faint">{t("No password to remember: Face ID, Touch ID or your phone.")}</p>
                   </form>
                   <div className="mt-4">
                     {emailOpen ? (
                       <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="overflow-hidden">
                         <div className="mb-3 flex items-center gap-3 text-[12px] text-faint">
-                          <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
+                          <span className="h-px flex-1 bg-line" /> {t("or with email")} <span className="h-px flex-1 bg-line" />
                         </div>
                         {emailForm}
                       </motion.div>
                     ) : (
                       <button type="button" onClick={() => setEmailOpen(true)} className="w-full py-2.5 text-center text-[13px] text-muted transition hover:text-ink">
-                        Use email and password instead
+                        {t("Use email and password instead")}
                       </button>
                     )}
                   </div>
@@ -222,7 +243,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
               ) : (
                 <motion.div key="signin" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease }}>
                   <div className="my-5 flex items-center gap-3 text-[12px] text-faint">
-                    <span className="h-px flex-1 bg-line" /> or with email <span className="h-px flex-1 bg-line" />
+                    <span className="h-px flex-1 bg-line" /> {t("or with email")} <span className="h-px flex-1 bg-line" />
                   </div>
                   {emailForm}
                 </motion.div>
@@ -232,7 +253,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
             <AnimatePresence>
               {problem && (
                 <motion.p role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 rounded-2xl bg-red-bg px-4 py-2.5 text-[14px] text-red">
-                  {problem}
+                  {t(problem)}
                 </motion.p>
               )}
             </AnimatePresence>
@@ -241,12 +262,12 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
               <span className="grid size-7 place-items-center rounded-full bg-accent-wash transition group-hover:bg-accent group-hover:text-on-accent">
                 {busy === "demo" ? <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Play className="size-3 fill-current" />}
               </span>
-              Just look around: open a demo account
+              {t("Just look around: open a demo account")}
             </button>
           </div>
         </div>
         <p className="shrink-0 text-center text-[12px] text-faint">
-          By continuing you agree to the <Link href="/terms" className="underline">terms</Link> and <Link href="/privacy" className="underline">privacy policy</Link>.
+          {t("By continuing you agree to the")} <Link href="/terms" hrefLang="en" className="underline">{t("terms")}</Link> {t("and")} <Link href="/privacy" hrefLang="en" className="underline">{t("privacy policy")}</Link>.
         </p>
       </div>
       <AuthArt />
@@ -274,6 +295,7 @@ function deviceLabel(): string {
 }
 
 function AuthArt() {
+  const t = usePublicT();
   return (
     <div className="relative hidden overflow-hidden bg-ink lg:block">
       <div className="grain absolute inset-0" />
@@ -315,9 +337,9 @@ function AuthArt() {
       </div>
       <div className="absolute inset-x-0 bottom-0 p-12">
         <p className="max-w-md text-[26px] font-semibold leading-tight tracking-[-0.03em] text-white">
-          “It tells me exactly what to practise tonight, and it is already in my calendar.”
+          {t("“It tells me exactly what to practise tonight, and it is already in my calendar.”")}
         </p>
-        <p className="mt-3 text-[14px] text-white/60">How Hobby Lifestyle should feel, every evening.</p>
+        <p className="mt-3 text-[14px] text-white/60">{t("How Hobby Lifestyle should feel, every evening.")}</p>
       </div>
     </div>
   );

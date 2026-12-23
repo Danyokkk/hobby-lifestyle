@@ -2,16 +2,19 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { plural, RU, translate } from "@/lib/i18n";
+import { PUBLIC_RU } from "@/lib/i18n-public";
 
 const SRC = path.join(__dirname, "../src");
-function literals(): Set<string> {
+/** The home and sign-in pages use their own small dictionary; every other file uses the app's. */
+function literals(pages: "app" | "public"): Set<string> {
   const keys = new Set<string>();
   const walk = (dir: string) => {
     for (const f of fs.readdirSync(dir)) {
       const p = path.join(dir, f);
       if (fs.statSync(p).isDirectory()) walk(p);
-      else if (/\.tsx?$/.test(f) && !p.endsWith("i18n-client.tsx")) {
+      else if (/\.tsx?$/.test(f) && !/(i18n-client|public-lang)\.tsx$/.test(p)) {
         const s = fs.readFileSync(p, "utf8");
+        if (s.includes("usePublicT(") !== (pages === "public")) continue;
         for (const m of s.matchAll(/\b(?:t|tr|translate)\(\s*("(?:[^"\\]|\\.)*")/g)) keys.add(JSON.parse(m[1]!));
       }
     }
@@ -22,8 +25,11 @@ function literals(): Set<string> {
 
 describe("Russian interface", () => {
   it("has a Russian text for every t(\"…\") in the code", () => {
-    const missing = [...literals()].filter((k) => !(k in RU));
+    const missing = [...literals("app")].filter((k) => !(k in RU));
     expect(missing).toEqual([]);
+    const open = literals("public");
+    expect(open.size).toBeGreaterThan(50);
+    expect([...open].filter((k) => !(k in PUBLIC_RU))).toEqual([]);
   });
   it("keeps placeholders in both languages", () => {
     for (const [en, ru] of Object.entries(RU)) {

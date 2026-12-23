@@ -10,6 +10,7 @@ import type { NotifyKind, NotifyPrefs } from "@hobby/db";
 import { authClient } from "@/lib/auth-client";
 import { updateNotifyPrefsAction, updateProfileAction } from "@/app/actions";
 import { useLocale } from "@/lib/i18n-client";
+import { rememberLang } from "@/lib/visitor-lang";
 import { PageHeader, useTheme } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented, Switch } from "@/components/ui/primitives";
@@ -153,6 +154,7 @@ export function SettingsView({
             layoutId="lang"
             onChange={async (v) => {
               setLang(v);
+              rememberLang(v === "ru" ? "ru" : "en"); // the home and sign-in pages too, after signing out
               await updateProfileAction({ lang: v });
               toast(v === "ru" ? "Интерфейс и ассистент теперь на русском" : "The app and the assistant are now in English");
             }}
