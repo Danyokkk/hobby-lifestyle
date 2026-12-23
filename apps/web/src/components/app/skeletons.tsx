@@ -1,42 +1,62 @@
+"use client";
+import { useT } from "@/lib/i18n-client";
+
 /** Placeholders shown while a page loads: the same shapes as the real page, so nothing jumps. */
-export function PageSkeleton({ hero = true }: { hero?: boolean }) {
+const Bone = ({ className }: { className: string }) => <div className={`skeleton ${className}`} />;
+
+function Loading({ children }: { children: React.ReactNode }) {
+  const t = useT();
   return (
-    <div aria-busy="true" aria-label="Loading">
-      <div className="mb-8 space-y-3">
-        <div className="skeleton h-3 w-32" />
-        <div className="skeleton h-9 w-72 max-w-full" />
-        <div className="skeleton h-4 w-96 max-w-full" />
-      </div>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_380px]">
-        <div className="space-y-5">
-          {hero && <div className="skeleton h-64 rounded-[28px]" />}
-          <div className="skeleton h-44 rounded-[24px]" />
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="skeleton h-48 rounded-[24px]" />
-            <div className="skeleton h-48 rounded-[24px]" />
-          </div>
-        </div>
-        <div className="space-y-5">
-          <div className="skeleton h-56 rounded-[24px]" />
-          <div className="skeleton h-40 rounded-[24px]" />
-        </div>
-      </div>
+    <div role="status" aria-busy="true" aria-label={t("Loading…")}>
+      {children}
     </div>
+  );
+}
+
+/** Today: the centred headline with its two buttons, then the week. */
+export function TodaySkeleton() {
+  return (
+    <Loading>
+      <div className="flex flex-col items-center py-8 sm:py-16">
+        <Bone className="h-5 w-56 max-w-full rounded-full" />
+        <Bone className="mt-4 h-12 w-80 max-w-full rounded-2xl sm:h-16 sm:w-[460px]" />
+        <Bone className="mt-5 h-5 w-96 max-w-full rounded-full" />
+        <div className="mt-8 flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
+          <Bone className="h-14 w-full rounded-full sm:w-48" />
+          <Bone className="h-14 w-full rounded-full sm:w-60" />
+        </div>
+      </div>
+      <Bone className="mt-8 h-60 rounded-[28px]" />
+    </Loading>
+  );
+}
+
+/** A title, then panels (Hobbies, Progress). */
+export function PanelsSkeleton({ panels = ["h-32", "h-32"] }: { panels?: string[] }) {
+  return (
+    <Loading>
+      <Bone className="mb-9 h-10 w-64 max-w-full rounded-2xl" />
+      <div className="grid gap-4">
+        {panels.map((h, i) => (
+          <Bone key={i} className={`${h} rounded-[28px]`} />
+        ))}
+      </div>
+    </Loading>
   );
 }
 
 export function PlannerSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="space-y-3">
-          <div className="skeleton h-3 w-24" />
-          <div className="skeleton h-9 w-64 max-w-full" />
-        </div>
-        <div className="skeleton h-10 w-72 max-w-full rounded-full" />
+    <Loading>
+      <div className="mb-9 flex items-center justify-between gap-4">
+        <Bone className="h-10 w-40 rounded-2xl" />
+        <Bone className="h-10 w-40 rounded-full" />
       </div>
-      <div className="skeleton mb-4 h-12 rounded-full" />
-      <div className="skeleton h-[60vh] rounded-[24px]" />
-    </div>
+      <div className="mb-4 flex items-center justify-between gap-4">
+        <Bone className="h-6 w-52 rounded-full" />
+        <Bone className="hidden h-10 w-48 rounded-full sm:block" />
+      </div>
+      <Bone className="h-[64vh] rounded-[24px]" />
+    </Loading>
   );
 }

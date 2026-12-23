@@ -11,9 +11,9 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
   const m = mod();
   const groups: [string, [string[], string][]][] = [
     [t("Everywhere"), [[[m, "K"], t("Search, commands and quick actions")], [[m, "J"], t("Open the coach")], [[m, "/"], t("Keyboard shortcuts")], [["Esc"], t("Close a window or panel")]]],
-    [t("Adding a practice"), [[["Enter"], t("Add it (“Guitar tomorrow 7pm 30 min”)")], [["Esc"], t("Clear the line")]]],
-    [t("In the planner"), [[["Enter"], t("Open a session to change its day or time")], [["Alt", "↑ ↓"], t("Move a session 15 minutes")], [["Alt", "← →"], t("Move a session a day")]]],
-    [t("In a lesson"), [[["Space"], t("Pause or resume the timer")]]],
+    [t("Adding a session"), [[["Enter"], t("Add it (“Guitar tomorrow 7pm 30 min”)")], [["Esc"], t("Clear the line")]]],
+    [t("In the plan"), [[["Enter"], t("Open a session to change its day or time")], [["Alt", "↑ ↓"], t("Move a session 15 minutes")], [["Alt", "← →"], t("Move a session a day")]]],
+    [t("In a session"), [[["Space"], t("Pause or resume the timer")]]],
     [t("Coach"), [[["Enter"], t("Send")], [["Shift", "Enter"], t("New line")]]],
   ];
   return (
@@ -30,7 +30,7 @@ export function ShortcutsSheet({ open, onOpenChange }: { open: boolean; onOpenCh
           <D.Description className="mt-1 text-[14px] text-muted">{t("Everything also works with a mouse or touch.")}</D.Description>
           {groups.map(([title, rows]) => (
             <section key={title} className="mt-5">
-              <h3 className="eyebrow">{title}</h3>
+              <h3 className="text-[14px] font-medium text-muted">{title}</h3>
               <dl className="mt-2 divide-y divide-line">
                 {rows.map(([keys, what]) => (
                   <div key={what} className="flex items-center justify-between gap-4 py-2.5 text-[14px]">

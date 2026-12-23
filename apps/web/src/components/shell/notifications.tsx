@@ -94,7 +94,8 @@ export function NotificationBell({
   const [open, setOpen] = React.useState(false);
   const router = useRouter();
   const lang = useLang();
-  const items = React.useSyncExternalStore(subscribe, snapshot, () => null);
+  const live = React.useSyncExternalStore(subscribe, snapshot, () => null);
+  const items = React.useMemo(() => live?.filter((n) => n.kind !== "xp") ?? null, [live]);
   const updates = React.useSyncExternalStore(subscribe, snapshotUpdates, () => EMPTY);
   const unreadUpdates = React.useSyncExternalStore(subscribe, snapshotUnread, () => 0);
   const seen = React.useSyncExternalStore(subscribe, () => Number(localStorage.getItem(SEEN) ?? 0), () => 0);
@@ -125,7 +126,9 @@ export function NotificationBell({
     };
   }, [lang, router, t]);
 
-  const unread = (items ?? []).filter((n) => Date.parse(n.at) > seen).length + unreadUpdates;
+  // The number is for news: today's session and habits are on Today already, so they never count as unread.
+  const isNew = (n: Notice) => (n.kind === "calendar" || n.kind === "deadline") && Date.parse(n.at) > seen;
+  const unread = (items ?? []).filter(isNew).length + unreadUpdates;
   const nothing = items !== null && items.length === 0 && updates.length === 0;
 
   return (
@@ -173,7 +176,7 @@ export function NotificationBell({
           align={align}
           sideOffset={10}
           collisionPadding={12}
-          className="z-[70] w-[min(380px,calc(100vw-24px))] overflow-hidden rounded-[22px] border border-line bg-surface shadow-[var(--shadow-float)] outline-none"
+          className="z-[70] w-[380px] max-w-[var(--radix-popover-content-available-width)] overflow-hidden rounded-[22px] border border-line bg-surface shadow-[var(--shadow-float)] outline-none"
         >
           <div className="flex items-center justify-between border-b border-line px-4 py-3">
             <span className="text-[15px] font-semibold text-ink">{t("Notifications")}</span>
@@ -196,7 +199,7 @@ export function NotificationBell({
               <>
                 {items.length > 0 && updates.length > 0 && <GroupLabel>{t("Now")}</GroupLabel>}
                 {items.map((n, i) => (
-                  <Row key={n.id} n={n} fresh={Date.parse(n.at) > seen} i={i} onGo={() => setOpen(false)} />
+                  <Row key={n.id} n={n} fresh={isNew(n)} i={i} onGo={() => setOpen(false)} />
                 ))}
                 {updates.length > 0 && <GroupLabel>{t("Updates")}</GroupLabel>}
                 {updates.slice(0, 12).map((n, i) => (
@@ -243,18 +246,18 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
       icon = <CalendarClock className="size-[18px]" />;
       tone = "bg-accent-wash text-accent-deep";
       title = n.today ? t("{title} at {time}", { title: n.title, time: n.start }) : t("Next: {title}", { title: n.title });
-      body = `${t(n.hobby)} · ${n.today ? t("Today") : day(n.date)}, ${n.start}`;
+      body = `${t(n.hobby)}, ${n.today ? t("today") : day(n.date)}, ${n.start}`;
       break;
     case "streak":
       icon = <Flame className="size-[18px]" />;
       tone = "bg-accent-wash text-accent-deep";
-      title = t("Keep your streak alive");
-      body = t("Practise today to keep your {n}-day streak.", { n: n.days });
+      title = t("Keep your days in a row");
+      body = t("Practise today and it is {n} days and counting.", { n: n.days });
       break;
     case "habits":
       icon = <ListChecks className="size-[18px]" />;
       title = `${n.left} ${plural(n.left, lang, ["habit left today", "habits left today"], ["привычка на сегодня", "привычки на сегодня", "привычек на сегодня"])}`;
-      body = t("A tick takes a second and keeps the streak going.");
+      body = t("A tick takes a second.");
       break;
     case "deadline":
       icon = <Target className="size-[18px]" />;
@@ -272,7 +275,7 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
       icon = <CalendarX2 className="size-[18px]" />;
       tone = "bg-red-bg text-red";
       title = t("Google Calendar needs you");
-      body = t("Reconnect it so your sessions stay in sync.");
+      body = t("Reconnect it so your sessions stay up to date there.");
       break;
   }
   return (
@@ -292,7 +295,7 @@ function Row({ n, fresh, i, onGo }: { n: Notice; fresh: boolean; i: number; onGo
 const EMPTY: StoredNotice[] = [];
 
 function GroupLabel({ children }: { children: React.ReactNode }) {
-  return <div className="px-2.5 pb-1 pt-2.5 text-[12px] font-semibold uppercase tracking-wide text-muted">{children}</div>;
+  return <div className="px-2.5 pb-1 pt-2.5 text-[13px] font-medium text-muted">{children}</div>;
 }
 
 /** The look of a stored notification, by kind. */
@@ -365,7 +368,7 @@ function PushOffer() {
       ) : (
         <button onClick={() => void go()} disabled={pwa.busy || pwa.push === "denied"} className="flex w-full items-center gap-2.5 text-left text-[13px] font-medium text-accent-deep disabled:opacity-60">
           <BellRing className="size-4" />
-          {pwa.push === "denied" ? t("Notifications are blocked for this site. Allow them in the browser settings.") : t("Remind me 15 minutes before each lesson")}
+          {pwa.push === "denied" ? t("Notifications are blocked for this site. Allow them in the browser settings.") : t("Remind me 15 minutes before each session")}
         </button>
       )}
     </div>

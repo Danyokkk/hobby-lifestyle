@@ -5,11 +5,14 @@ import { useRouter } from "next/navigation";
 import { Command, defaultFilter } from "cmdk";
 import { Dialog as D } from "radix-ui";
 import { AnimatePresence, motion } from "motion/react";
-import { AudioLines, CalendarRange, GraduationCap, Keyboard, Moon, Play, Plus, Search, Sparkles, Timer } from "lucide-react";
-import { NAV } from "./nav";
-import { useTheme } from "./shell";
+import { AudioLines, CalendarRange, GraduationCap, Keyboard, Moon, Play, Plus, Repeat, Search, Sparkles, Timer } from "lucide-react";
+import { MENU, PLACES } from "./nav";
+import { useTheme } from "./theme";
 import { openAssistant } from "@/components/assistant/bus";
 import { startTour } from "@/components/tour/bus";
+
+/** Habits live inside Progress, but people look for them by name. */
+const HABITS = { href: "/habits", label: "Small habits", icon: Repeat };
 
 /** "Ask the assistant" always shows, but below any page or action that matches: Enter on "habits" opens Habits. */
 const ASK = "__ask_assistant__";
@@ -48,19 +51,19 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
               >
                 <D.Title className="sr-only">{t("Search and commands")}</D.Title>
                 <D.Description className="sr-only">{t("Jump anywhere or run a command")}</D.Description>
-                <Command loop filter={rank} className="[&_[cmdk-group-heading]]:eyebrow [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-3">
+                <Command loop filter={rank} className="[&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:text-muted [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:pb-1.5 [&_[cmdk-group-heading]]:pt-3">
                   <div className="flex items-center gap-3 border-b border-line px-5">
                     <Search className="size-[18px] text-faint" />
                     <Command.Input
                       value={query}
                       onValueChange={setQuery}
-                      placeholder={t("Search, jump, or ask the assistant…")}
+                      placeholder={t("Search, or ask your coach…")}
                       className="h-14 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-faint"
                     />
                   </div>
                   <Command.List className="max-h-[52vh] overflow-y-auto p-2">
                     <Command.Empty className="px-3 py-6 text-center text-[14px] text-muted">
-                      {t("Press Enter to ask the assistant.")}</Command.Empty>
+                      {t("Press Enter to ask your coach.")}</Command.Empty>
                     <Command.Group heading={t("Practise")}>
                       <Item icon={<Play className="size-4" />} onSelect={() => run(() => router.push("/lesson/next"))}>
                         {t("Start my next session")}</Item>
@@ -72,7 +75,7 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
                         {t("Talk with your coach")}</Item>
                     </Command.Group>
                     <Command.Group heading={t("Go to")}>
-                      {NAV.map((n) => (
+                      {[...PLACES, HABITS, ...MENU].map((n) => (
                         <Item key={n.href} icon={<n.icon className="size-4" />} onSelect={() => run(() => router.push(n.href))}>
                           {t(n.label)}
                         </Item>
@@ -82,9 +85,9 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
                       <Item icon={<Plus className="size-4" />} onSelect={() => run(() => router.push("/new"))}>
                         {t("New goal")}</Item>
                       <Item icon={<Sparkles className="size-4" />} onSelect={() => run(() => openAssistant())}>
-                        {t("Open the assistant")}</Item>
+                        {t("Open the coach")}</Item>
                       <Item icon={<GraduationCap className="size-4" />} onSelect={() => run(() => startTour("app"))}>
-                        {t("Show me around (live tutorial)")}</Item>
+                        {t("Show me around")}</Item>
                       <Item icon={<Moon className="size-4" />} onSelect={() => run(toggle)}>
                         {t("Toggle dark theme")}</Item>
                       {onShortcuts && (
@@ -93,7 +96,7 @@ export function CommandPalette({ open, onOpenChange, onShortcuts }: { open: bool
                       )}
                     </Command.Group>
                     {query.trim().length > 2 && (
-                      <Command.Group heading={t("Assistant")}>
+                      <Command.Group heading={t("Coach")}>
                         <Item value={ASK} icon={<Sparkles className="size-4 text-accent" />} onSelect={() => run(() => openAssistant(query))}>
                           <span className="min-w-0 truncate">{t("Ask: “")}{query}”</span>
                         </Item>

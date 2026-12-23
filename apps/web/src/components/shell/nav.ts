@@ -1,33 +1,27 @@
-import {
-  BarChart3,
-  CalendarDays,
-  Flame,
-  Home,
-  Plug,
-  Sparkles,
-  Target,
-  Trophy,
-  type LucideIcon,
-} from "lucide-react";
+import { ChartNoAxesColumn, CalendarDays, Plug, Settings, Sun, Shapes, type LucideIcon } from "lucide-react";
 
-export type NavItem = {
+export type Place = {
   href: string;
   label: string;
   icon: LucideIcon;
-  /** How the icon moves on hover (see AnimatedIcon). */
-  motion: "bounce" | "wiggle" | "spin" | "pulse" | "rise" | "tilt";
-  mobile?: boolean;
-  tour?: string;
+  /** The coach and its guides point at a place by this name. */
+  id: string;
+  /** Pages that belong to this place: it stays marked while one of them is open. */
+  also?: string[];
 };
 
-export const NAV: NavItem[] = [
-  { href: "/today", label: "Today", icon: Home, motion: "bounce", mobile: true, tour: "nav-today" },
-  { href: "/calendar", label: "Calendar", icon: CalendarDays, motion: "tilt", mobile: true, tour: "nav-calendar" },
-  { href: "/goals", label: "Goals", icon: Target, motion: "pulse", mobile: true, tour: "nav-goals" },
-  { href: "/habits", label: "Habits", icon: Flame, motion: "wiggle", mobile: true, tour: "nav-habits" },
-  { href: "/stats", label: "Stats", icon: BarChart3, motion: "rise", tour: "nav-stats" },
-  { href: "/community", label: "Community", icon: Trophy, motion: "bounce" },
-  { href: "/connections", label: "Connections", icon: Plug, motion: "wiggle", tour: "nav-connections" },
+/** The four places, each answering one question: what now, when, where to, is it working (docs/product-strategy.md). */
+export const PLACES: Place[] = [
+  { href: "/today", label: "Today", icon: Sun, id: "nav-today" },
+  { href: "/calendar", label: "Plan", icon: CalendarDays, id: "nav-calendar" },
+  { href: "/goals", label: "Hobbies", icon: Shapes, id: "nav-goals", also: ["/new"] },
+  { href: "/stats", label: "Progress", icon: ChartNoAxesColumn, id: "nav-stats", also: ["/habits", "/community"] },
 ];
 
-export const NEW_GOAL = { href: "/new", label: "New goal", icon: Sparkles };
+/** Behind the person's picture: set once, rarely needed. */
+export const MENU: Omit<Place, "also">[] = [
+  { href: "/settings", label: "Settings", icon: Settings, id: "nav-settings" },
+  { href: "/connections", label: "Connected apps", icon: Plug, id: "nav-connections" },
+];
+
+export const isPlace = (p: Place, pathname: string) => [p.href, ...(p.also ?? [])].some((h) => pathname === h || pathname.startsWith(`${h}/`));

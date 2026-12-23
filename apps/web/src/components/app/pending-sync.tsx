@@ -47,7 +47,7 @@ export function PendingSync() {
       }
       busy = false;
       if (sent) {
-        toast(t("Your offline practice is saved"), { description: t("XP and your streak are up to date.") });
+        toast(t("Your offline session is saved"), { description: t("Your progress is up to date.") });
         router.refresh();
       }
     };
