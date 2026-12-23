@@ -39,7 +39,7 @@ and keeps you going with streaks, XP and tiny daily habits.
 - **Notifications.** A bell lists what needs you now: today's lesson, a streak at risk, habits left,
   close deadlines, a calendar to reconnect, and recent XP.
 - **Habits, streaks, XP and levels**, a skill board per goal, stats, and a community leaderboard.
-- **English and Russian.** The language switch in Settings changes the whole app and the assistant.
+- **English and Russian.** The home and sign-in pages follow the browser's language, with a switch at the top; the language switch in Settings changes the whole app and the assistant.
 - **Your AI, any AI.** An MCP server for ChatGPT, Claude, Gemini, Cursor and OpenClaw, a REST API,
   and the `hobby` command line. Setups are on the Connections page.
 

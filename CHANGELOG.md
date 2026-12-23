@@ -61,6 +61,18 @@
 - **Performance:** the landing and sign-in headlines are visible from the first paint (no fade-in on the largest element); the code font is no longer preloaded.
 - New checks: `e2e/quality.spec.ts` (axe WCAG 2.1 AA on 14 screens at 390 and 1440, console errors and warnings, failed requests, sideways scrolling at 320/390/768/1440) and `e2e/keyboard.spec.ts`.
 
+### Russian on the home and sign-in pages
+- Both pages open in the browser's own language, English or Russian, already in the first response from the server. A switch at the top (and in the home page's footer) changes the language at once, keeps what was typed into the form, and is remembered.
+- A new account starts in the language the person signed up in. The demo opens in Russian for Russian readers, with its goals, lessons, notes and habits in Russian too. Existing accounts keep their language.
+- Every sign-in problem has a Russian text. The tab title, shared links and search results follow the language, and `/?lang=ru` is a link that is always Russian.
+- Fixed on the way, in English too: on small phones the headline changed its height with every new hobby word, so the page below jumped; the "+70 XP" badge covered the first letter of the lesson title; the area for short messages had an English name for screen readers in the Russian app.
+- The terms and the privacy policy are still in English.
+- Tests: `e2e/russian.spec.ts` looks for any English word left on these pages, checks widths from 320 to 1440 px, the switch, sign-up, the demo and shared links; `test/visitor-lang.test.ts` covers choosing the language and the demo's lessons.
+
+### Coach chats: nothing is lost when an answer is cut off
+- Pressing Stop, reloading or losing the connection while the coach is answering now keeps everything it had said so far. Before, the unfinished answer disappeared from the saved chat.
+- The question is saved before anything else happens, so it is there even when the page reloads at once.
+
 ### Full check of the project: what was wrong, and what is better
 - **iPhone: a tap no longer throws you back.** Safari cancels files still loading when you leave a page; the self-repair took that for a broken page and reloaded it, which cancelled your tap. It now waits, and stands aside while another page is opening.
 - **"Guitar on Friday" stays on Friday.** Quick add and connected AI apps moved a session to the next day when Friday had no free time marked. A named day is kept now, and if it is really full you are told.

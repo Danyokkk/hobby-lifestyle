@@ -61,6 +61,23 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 11: Russian on the home and sign-in pages
+| Pri | Issue | Fix |
+| --- | --- | --- |
+| P1 | Visitors met English only, and a new account or demo always opened in English | Both pages, new accounts and the demo follow the visitor's language; a switch at the top |
+| P1 | An answer cut off by Stop, a reload or a lost connection was not saved; a question could be missing right after a reload | The question is saved first; the words already said are kept |
+| P2 | Small phones: the headline changed its height with each hobby word, so the page jumped (in English at 320 px too) | Every word gets its own line where the longest one does not fit |
+| P2 | A link in Russian followed by a quick tap on "Sign in" opened it in English | The language is kept before the first paint |
+| P2 | Tablets: the longer Russian menu pushed the start button off the screen | The menu shows from 1024 px in Russian |
+| P2 | Screen readers: "Notifications" in English in the Russian app; the switch's spoken name did not match its text | Both follow the language and the visible text |
+| P3 | The "+70 XP" badge covered the first letter of the lesson title | Moved to the bottom edge |
+
+Results, on a local production build:
+- Types and lint clean, 132 unit tests, iPhone sweep 5 of 5.
+- Full Chrome suite: 67 passed, 4 skipped, 3 failed. Two of the three were real (the switch's spoken name, the chat after a reload) and are fixed above; the third (keyboard focus in the calendar) ran out of time on a computer short of memory and passed when repeated.
+- After the fixes the home, sign-in, account, coach, lesson, keyboard and quality tests ran again: 45 of 47 passed in groups. The last two pass when run alone. Changing the password waited more than 12 seconds because checking one took 6.7 seconds on the busy computer (about half a second on the live server). The technique check pressed Enter while the last answer was still being saved; the test now presses it again, as a person would.
+- Cut-off answers were also checked with a slow stand-in for the AI: after 3 and after 12 words, exactly those words were in the saved chat, and the request to the AI stopped.
+
 ## Pass 10: the whole project, live and in code
 | Pri | Issue | Fix |
 | --- | --- | --- |
