@@ -25,7 +25,8 @@ test("the lesson screen fits every iPhone height", async ({ page }) => {
     });
     expect(m.overlap ?? 0).toBeLessThanOrEqual(0);
     // The coach's comments around the timer never cover the clock or the controls, and stay on screen.
-    await page.waitForTimeout(1800);
+    await page.locator('[data-ai-id="live-cue"]').first().waitFor({ timeout: 15_000 });
+    await page.waitForTimeout(900); // it slides into place
     const clash = await page.evaluate(() => {
       const r = (e: Element | null) => e?.getBoundingClientRect();
       const hit = (a?: DOMRect, b?: DOMRect) => !!a && !!b && a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
