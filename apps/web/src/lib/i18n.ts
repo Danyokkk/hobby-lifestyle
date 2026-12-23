@@ -261,6 +261,7 @@ export const RU: Record<string, string> = {
 
   // Stats
   "Your progress": "Ваш прогресс",
+  "{time} this week": "{time} на этой неделе",
   "Every minute you practise, counted.": "Каждая минута практики на счету.",
   "Minutes per week": "Минут в неделю",
   "last 12 weeks": "последние 12 недель",

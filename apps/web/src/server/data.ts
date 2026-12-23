@@ -271,7 +271,7 @@ export async function updateSession(
 export async function completeSession(
   userId: string,
   id: string,
-  opts: { focusSeconds?: number; note?: string; mood?: number } = {},
+  opts: { focusSeconds?: number; note?: string; mood?: number; minutes?: number } = {},
 ) {
   const [row] = await db()
     .update(practice)
@@ -293,6 +293,8 @@ export async function completeSession(
     .from(practice)
     .where(and(eq(practice.goalId, row.goalId), eq(practice.week, row.week), eq(practice.status, "planned")));
   let milestoneDone: string | null = null;
+      // The 10-minute version of a longer lesson counts as 10 minutes, never as more than was planned.
+      ...(opts.minutes ? { minutes: sql`least(${practice.minutes}, ${opts.minutes}::int)` } : {}),
   if ((weekLeft[0]?.n ?? 1) === 0) {
     const [m] = await db()
       .update(milestone)

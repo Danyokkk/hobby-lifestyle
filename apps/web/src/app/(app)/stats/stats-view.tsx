@@ -33,6 +33,28 @@ function Counter({ to, suffix = "" }: { to: number; suffix?: string }) {
   );
 }
 
+/** "35 min", then "4 h 35 min": never rounded up to an hour that was not practised. */
+function Practised({ minutes }: { minutes: number }) {
+  const ru = useLang() === "ru";
+  const small = "text-[0.5em] font-semibold tracking-normal text-muted";
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return (
+    <span className="whitespace-nowrap">
+      {h > 0 && (
+        <>
+          <Counter to={h} /> <span className={small}>{ru ? "ч" : "h"}</span>{" "}
+        </>
+      )}
+      {(h === 0 || (m > 0 && h < 100)) && (
+        <>
+          <Counter to={m} /> <span className={small}>{ru ? "мин" : "min"}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
 export function StatsView({ s }: { s: S }) {
   const t = useT();
   const lang = useLang();
@@ -48,7 +70,7 @@ export function StatsView({ s }: { s: S }) {
       <PageHeader eyebrow={t("Stats")} title={t("Your progress")} subtitle={t("Every minute you practise, counted.")} />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[
-          { k: "Practised", v: <Counter to={Math.round(s.totalMinutes / 60)} suffix={lang === "ru" ? " ч" : " h"} />, sub: minutesLabel(s.totalMinutes, lang) },
+          { k: "Practised", v: <Practised minutes={s.totalMinutes} />, sub: t("{time} this week", { time: minutesLabel(s.weeks.at(-1)?.minutes ?? 0, lang) }) },
           { k: "Sessions done", v: <Counter to={s.sessionsDone} />, sub: t("{n}% of planned", { n: Math.round(s.completion * 100) }) },
           { k: "Current streak", v: <span className="flex items-center gap-2"><FlameIcon lit={s.streak.today} size={38} /><Counter to={s.streak.current} /></span>, sub: t("Best: {n}", { n: s.streak.best }) },
           { k: "Total XP", v: <Counter to={s.xp} />, sub: t("Level {n}", { n: s.level.level }) },

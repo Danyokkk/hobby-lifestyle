@@ -240,7 +240,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
     // Time away from the screen counts, within reason (up to twice the planned length).
     const focus = Math.max(60, Math.min(elapsed + awaySecs, plannedMinutes * 120));
     try {
-      const r = await completeSessionAction(s.id, { focusSeconds: focus, note });
+      const r = await completeSessionAction(s.id, { focusSeconds: focus, note, minutes: quick });
       localStorage.removeItem(storeKey);
       bigCelebration();
       setFinished({ points: r?.reward.points ?? 0, level: r?.reward.level ?? 1, levelUp: r?.reward.levelUp ?? false, milestone: r?.milestone ?? null, offline: false });
@@ -248,7 +248,7 @@ export function LessonMode({ row, quick, library = [], weeks = 1, insights = [] 
     } catch {
       if (!navigator.onLine) {
         // No connection: the practice still counts. It is kept on this device and sent when the app is online.
-        queueCompletion({ id: s.id, focusSeconds: focus, note });
+        queueCompletion({ id: s.id, focusSeconds: focus, note, minutes: quick });
         localStorage.removeItem(storeKey);
         bigCelebration();
         setFinished({ points: 0, level: 0, levelUp: false, milestone: null, offline: true });

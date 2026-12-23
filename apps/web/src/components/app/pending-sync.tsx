@@ -7,7 +7,7 @@ import { useT } from "@/lib/i18n-client";
 
 /** Lessons finished without a connection wait here, on this device, until the app is online again. */
 const KEY = "hl.pending";
-type Pending = { id: string; focusSeconds: number; note: string; at: number };
+type Pending = { id: string; focusSeconds: number; note: string; minutes?: number; at: number };
 
 function read(): Pending[] {
   try {
@@ -38,7 +38,7 @@ export function PendingSync() {
       let sent = 0;
       for (const p of list) {
         try {
-          await completeSessionAction(p.id, { focusSeconds: p.focusSeconds, note: p.note || undefined });
+          await completeSessionAction(p.id, { focusSeconds: p.focusSeconds, note: p.note || undefined, minutes: p.minutes });
           localStorage.setItem(KEY, JSON.stringify(read().filter((x) => x.id !== p.id)));
           sent++;
         } catch {

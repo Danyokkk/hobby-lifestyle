@@ -22,10 +22,11 @@ const completeOpts = z
     focusSeconds: z.number().int().min(0).max(4 * 3600).optional(),
     note: z.string().max(2000).optional(),
     mood: z.number().int().min(1).max(5).optional(),
+    minutes: z.number().int().min(5).max(240).optional(),
   })
   .default({});
 
-export async function completeSessionAction(sessionId: string, opts: { focusSeconds?: number; note?: string; mood?: number } = {}) {
+export async function completeSessionAction(sessionId: string, opts: { focusSeconds?: number; note?: string; mood?: number; minutes?: number } = {}) {
   const u = await requireUser();
   void logAction(u.id, "complete_session");
   const r = await data.completeSession(u.id, id.parse(sessionId), completeOpts.parse(opts));
