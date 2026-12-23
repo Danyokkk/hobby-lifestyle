@@ -187,15 +187,16 @@ export async function quickAddSessionAction(input: z.infer<typeof quickAdd>) {
   const u = await requireUser();
   void logAction(u.id, "quick_add_session");
   const v = quickAdd.parse(input);
-  const [{ slotContext }, { nextFreeSlot, slotNear }] = await Promise.all([import("@/server/reschedule"), import("@/lib/slots")]);
+  const [{ slotContext }, { nextFreeSlot, slotNear, slotOnDay }] = await Promise.all([import("@/server/reschedule"), import("@/lib/slots")]);
   const ctx = await slotContext(u.id);
   const date = v.date && v.date >= ctx.clock.date ? v.date : ctx.clock.date;
   let slot = v.start ? slotNear({ date, start: v.start, today: ctx.clock.date, nowMinutes: ctx.clock.minutes, minutes: v.minutes, free: ctx.free, taken: ctx.taken }) : null;
+  if (!v.start && v.date) slot = slotOnDay({ date, today: ctx.clock.date, nowMinutes: ctx.clock.minutes, minutes: v.minutes, free: ctx.free, taken: ctx.taken, preferStart: "18:30" });
   slot ??= nextFreeSlot({ from: date, nowMinutes: date === ctx.clock.date ? ctx.clock.minutes : 0, minutes: v.minutes, free: ctx.free, taken: ctx.taken, preferStart: v.start ?? "18:30" });
   if (!slot) return null;
   const row = await data.addSession(u.id, { goalId: v.goalId, minutes: v.minutes, title: v.title, ...slot }, "quick");
   revalidatePath("/", "layout");
-  return row ? { id: row.id, date: row.date, start: row.start, moved: Boolean(v.start && (row.start !== v.start || row.date !== date)) } : null;
+  return row ? { id: row.id, date: row.date, start: row.start, moved: Boolean(v.start ? row.start !== v.start || row.date !== date : v.date && row.date !== date) } : null;
 }
 
 /**

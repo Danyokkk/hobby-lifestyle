@@ -59,14 +59,14 @@ export function QuickAdd({
     if (!r) return void toast.error(t("Could not add it. Try again."));
     const when = `${r.date === today ? t("Today") : r.date === addDays(today, 1) ? t("Tomorrow") : parseIso(r.date).toLocaleDateString(locale, { weekday: "short", day: "numeric", month: "short" })}, ${r.start}`;
     toast(t("Added: {title}", { title }), {
-      description: r.moved ? t("{time} was taken, so {when}.", { time: start ?? "", when }) : `${t(goal.hobby)} · ${when} · ${minutes} ${t("min")}`,
+      description: r.moved ? (start ? t("{time} was taken, so {when}.", { time: start, when }) : t("That day is full, so {when}.", { when })) : `${t(goal.hobby)} · ${when} · ${minutes} ${t("min")}`,
       action: {
         label: t("Undo"),
         onClick: () => void applyCoachOpsAction([{ op: "delete", id: r.id, title }]).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))),
       },
     });
     setText("");
-    onAdded?.(date);
+    onAdded?.(r.date);
     router.refresh();
   };
 

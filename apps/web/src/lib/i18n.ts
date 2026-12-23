@@ -891,6 +891,7 @@ export const RU: Record<string, string> = {
   "Tune the guitar": "Настроить гитару",
   "2 minutes of scales": "2 минуты гамм",
   "Play one piece you know": "Сыграть одну знакомую пьесу",
+  "That day is full, so {when}.": "В этот день уже нет места, поэтому {when}.",
   "Sight-read 4 bars": "Прочитать с листа 4 такта",
   "Lay out running clothes": "Приготовить одежду для бега",
   "5-minute walk or jog": "5 минут ходьбы или бега",

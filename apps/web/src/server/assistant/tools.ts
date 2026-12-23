@@ -328,16 +328,19 @@ async function runToolUnchecked(
           hobby = d.goals[0]!.goal.hobby;
         }
       }
-      const [{ slotContext }, { nextFreeSlot, slotNear }] = await Promise.all([import("../reschedule"), import("@/lib/slots")]);
+      const [{ slotContext }, { nextFreeSlot, slotNear, slotOnDay }] = await Promise.all([import("../reschedule"), import("@/lib/slots")]);
       const ctx = await slotContext(userId);
       const date = s("date") && s("date") >= ctx.clock.date ? s("date") : ctx.clock.date;
       if (s("date") && s("date") < ctx.clock.date) return { result: "Error: that day has passed. Pick today or a later day." };
       const wanted = s("start");
       const slot = wanted
         ? slotNear({ date, start: wanted, today: ctx.clock.date, nowMinutes: ctx.clock.minutes, minutes, free: ctx.free, taken: ctx.taken })
-        : nextFreeSlot({ from: date, nowMinutes: date === ctx.clock.date ? ctx.clock.minutes : 0, minutes, free: ctx.free, taken: ctx.taken, preferStart: "18:30" });
+        : s("date")
+          ? slotOnDay({ date, today: ctx.clock.date, nowMinutes: ctx.clock.minutes, minutes, free: ctx.free, taken: ctx.taken, preferStart: "18:30" })
+          : nextFreeSlot({ from: date, nowMinutes: ctx.clock.minutes, minutes, free: ctx.free, taken: ctx.taken, preferStart: "18:30" });
       if (!slot) return { result: "Error: no free time on or after that day. Ask them for a time." };
       if (wanted && (slot.date !== date || slot.start !== wanted)) note += ` ${wanted} was taken by another session, so it went to the nearest free time.`;
+      if (!wanted && s("date") && slot.date !== date) note += ` Nothing fits on ${date} any more, so it went to the next free time.`;
       const title = (s("title").trim() || hobby || "Practice").slice(0, 120);
       const r = await data.addSession(userId, { goalId, date: slot.date, start: slot.start, minutes, title }, "coach");
       if (!r) return { result: "Error: no such goal. Call get_overview for ids, or give the hobby name instead." };

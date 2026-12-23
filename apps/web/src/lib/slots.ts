@@ -64,6 +64,22 @@ export function nextFreeSlot(opts: {
 }
 
 /**
+ * A day someone named without a time ("guitar on Friday"): their free time that day, else `preferStart` or the
+ * nearest gap around it. The day is theirs, so it only changes when nothing fits in it any more.
+ */
+export function slotOnDay(opts: { date: string; today: string; nowMinutes: number; minutes: number; free: FreeWindow[]; taken: Taken[]; preferStart: string }): { date: string; start: string } | null {
+  const { date, today, minutes, free, taken, preferStart } = opts;
+  const nowMinutes = date === today ? opts.nowMinutes : -30;
+  const planned = nextFreeSlot({ from: date, nowMinutes, minutes, free, taken, preferStart, days: 1 });
+  if (planned) return planned;
+  const fits = (m: number) => m >= nowMinutes + 30 && m + minutes <= 23 * 60 + 59 && !overlapsAny(date, minutesToTime(m), minutes, taken);
+  const wish = timeToMinutes(preferStart);
+  for (let m = wish; m < 24 * 60; m += 15) if (fits(m)) return { date, start: minutesToTime(m) };
+  for (let m = wish - 15; m >= 8 * 60; m -= 15) if (fits(m)) return { date, start: minutesToTime(m) };
+  return nextFreeSlot({ from: addDays(date, 1), nowMinutes: -30, minutes, free, taken, preferStart });
+}
+
+/**
  * A time someone asked for that is taken: the nearest free start after it that day (in 15-minute steps),
  * otherwise the next free time from that day on. Never earlier than now.
  */

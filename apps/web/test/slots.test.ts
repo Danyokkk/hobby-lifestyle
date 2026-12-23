@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { insideFreeTime, nextFreeSlot, overlapsAny, slotNear } from "@/lib/slots";
+import { insideFreeTime, nextFreeSlot, overlapsAny, slotNear, slotOnDay } from "@/lib/slots";
 import { levelOfWeek, phaseOf, quickSteps } from "@/lib/lesson";
 import { localNow } from "@/lib/time";
 
@@ -79,6 +79,23 @@ describe("the person's own day", () => {
     expect(localNow("UTC", at).date).toBe("2026-12-11");
     expect(localNow("Asia/Nicosia", at)).toEqual({ date: "2026-12-12", minutes: 41 });
     expect(localNow("Not/AZone", at).date).toBe("2026-12-11");
+  });
+});
+
+describe("slotOnDay: a day named without a time stays that day", () => {
+  const base = { today: "2026-12-12", nowMinutes: 8 * 60, minutes: 60, free: evenings, preferStart: "18:30" };
+  it("uses their free time when that day has some", () => {
+    expect(slotOnDay({ ...base, date: "2026-12-14", taken: [] })).toEqual({ date: "2026-12-14", start: "18:30" });
+  });
+  it("a Tuesday with no free time marked is still Tuesday, not Wednesday", () => {
+    expect(slotOnDay({ ...base, date: "2026-12-15", taken: [] })).toEqual({ date: "2026-12-15", start: "18:30" });
+  });
+  it("finds a gap around what is planned, later first and then earlier", () => {
+    expect(slotOnDay({ ...base, date: "2026-12-15", taken: [{ date: "2026-12-15", start: "18:00", minutes: 60 }] })).toEqual({ date: "2026-12-15", start: "19:00" });
+    expect(slotOnDay({ ...base, date: "2026-12-15", taken: [{ date: "2026-12-15", start: "18:00", minutes: 359 }] })).toEqual({ date: "2026-12-15", start: "17:00" });
+  });
+  it("moves on only when the day is over", () => {
+    expect(slotOnDay({ ...base, nowMinutes: 23 * 60, date: "2026-12-12", taken: [] })).toEqual({ date: "2026-12-14", start: "18:30" });
   });
 });
 
