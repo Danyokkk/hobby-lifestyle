@@ -1,5 +1,48 @@
 # Changelog
 
+## 3.0: the rebuild (23 December 2026)
+
+Why and how: [docs/product-strategy.md](docs/product-strategy.md), decisions 69 to 91 in [DECISIONS.md](DECISIONS.md).
+Addresses, accounts, plans, connected apps and calendars all keep working. No database change.
+
+### New structure and look
+- **Four places and one coach**, the same on phone and computer: Today, Plan (was Calendar), Hobbies (was Goals) and Progress (Habits, Stats and Community as tabs). Search, settings, connected apps, theme and sign out are behind your picture.
+- **The app looks like the home page:** warm light, big headlines, one black stage for what comes next, one orange button per screen. Light and dark.
+- **One word per thing** in English and Russian: hobby, goal, plan, session, step, small habit, coach. Browser tab titles are in your language too.
+
+### First visit
+- **See your first week before you sign up** (`/start`): pick a hobby, a goal and your free times, and get the real first week. "Keep this plan" asks for the account and then builds the plan without asking again. It works with e-mail, passkey and Google.
+- Demo visitors who keep a plan change nothing in the demo.
+- New people get three first steps on Today. The tour starts only when you ask for it.
+
+### Every screen
+- **Today:** one answer to "what now?" with Start session and Only have 10 minutes. The week in one panel, small habits, at most one note from the coach.
+- **Plan:** list, week and month; one Add session sheet; rare things in a menu. The week opens where your sessions are.
+- **Hobbies:** the next session on top, then The path, Skills, and Videos and courses. Archived hobbies can be brought back.
+- **Session:** Play is the main button, Next step turns into Finish session at the end. The phone's screen stays on while the timer runs.
+- **Progress:** no empty charts, no zeros.
+- **Settings:** five groups with their own address; Connected apps leads with sign-in, tokens are for those who need them.
+
+### Plans
+- **Own built-in lessons for all ten hobbies**, in English and Russian. Before, six of them started with the same general text.
+- **Sessions stay inside the times you marked**, also with a custom date or a busy calendar. When the time runs short, lessons are thinned out evenly and the last one always stays.
+- A plan made today no longer starts at an hour that has passed.
+- Plans made from ChatGPT or Claude and ten-minute sessions follow the language of your account.
+
+### Fixed
+- On phones the tab bar covered the coach's Send button.
+- Settings jumped back to the first group after every save.
+- A save that failed left the switch looking saved. Now it goes back and says so (habits, notes, language, free time, privacy, connected apps, admin).
+- Ticking a habit and leaving at once no longer raises an error in Safari.
+- A coach comment touched the clock on the smallest phones.
+- On phones the week view opened with tonight's session hidden behind the tab bar.
+- An interval run was announced as a warm-up on the session screen.
+- Finished sessions were too pale to read in the week view.
+- "Page not found", "Something went wrong" and the level-up message were in English only.
+
+### Tests
+- All browser tests follow the new app, with new ones for the first visit, the four places, settings, failed saves, archive and restore, and every screen in Russian. New unit tests for the kept answers, past hours, free times and the lessons of all ten hobbies.
+
 ## Unreleased: premium upgrade
 
 ### 1. Tutorials never overflow the screen

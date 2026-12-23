@@ -61,6 +61,37 @@ the coach used its quick actions). P0 = broken, P1 = confusing or slow, P2 = pol
 
 No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 
+## Pass 12: the rebuild (version 3)
+Before: every screen of the old app was measured on phone and desktop (see [docs/product-strategy.md](docs/product-strategy.md)).
+Today had 47 to 53 things to tap and was almost four phone screens long.
+
+| Pri | Issue found while testing the new app | Fix |
+| --- | --- | --- |
+| P0 | On phones the tab bar covered the coach's Send button | Floating layers live beside the page, not inside it |
+| P1 | Settings jumped back to the first group after every save | Groups have their own address, kept through a save |
+| P1 | After keeping a plan and signing up, the questions came back once the plan was built | The answers are held until the page is left |
+| P1 | Sessions could land on days nobody marked (custom date, busy calendar), although the page says they never do | The marked times are kept; lessons are thinned out evenly instead |
+| P1 | A save that failed left the switch looking saved | It goes back and says so |
+| P1 | Six of the ten hobbies on the first screen began with the same general text; only two had Russian lessons | Own lessons for all ten, in both languages |
+| P1 | The phone's screen went dark in the middle of a session | It stays on while the timer runs |
+| P2 | An interval run was announced as a warm-up | The second of four steps is always the practice |
+| P2 | Ten-minute sessions and plans made from other AI apps were in English in a Russian account | They follow the account's language |
+| P2 | Week view: finished sessions too pale; day names read twice by screen readers | Own background; one spoken name per day |
+| P2 | Safari: an unhandled error when a habit was ticked and the page left at once | Caught, and put back if it was not saved |
+| P2 | Phones: the week opened with tonight's session behind the tab bar | It opens where the session can be seen; new test |
+| P2 | iPhone SE: a coach comment touched the clock | Its label is hidden on short screens |
+| P2 | Browser tab titles, the error pages and the level-up message were English in the Russian app | Translated; a test now fails on any pop-up message that skips the translation |
+
+Results, on a local production build with its own database:
+- Types and lint clean, 142 unit tests.
+- Full Chrome suite: 81 tests. In the last full run 79 passed; two ran out of time while the computer was busy with other programs, and passed 3 of 3 when repeated alone. In the full run before it, all passed.
+- After the last change (where the week opens on a phone) the plan, flow, phone and layout tests ran again: 18 of 18.
+- iPhone sweep in WebKit, strict: 5 of 5, no findings, no console errors.
+- Every screen was also looked at in English and Russian, light and dark, on a phone and on a computer.
+
+Not checked: Google sign-in and passkeys (they need a person), the real AI (no key here), sound and voice on real
+devices.
+
 ## Pass 11: Russian on the home and sign-in pages
 | Pri | Issue | Fix |
 | --- | --- | --- |
@@ -166,15 +197,15 @@ Sweep after the fixes: iPhone SE, 15 and 15 Pro Max: **0** findings, **0** conso
 WebKit sweep after the fixes: iPhone SE, 15 and 15 Pro Max, 19 screens each: **0** sideways scrolling, **0** small fields,
 **0** tap targets under 24 px, **0** console errors. Chrome suite: 39 passed. Screenshots in `docs/screenshots/iphone/`.
 
-## Taps for common tasks (from Today)
+## Taps for common tasks (from Today, version 3)
 | Task | Taps |
 | --- | --- |
-| Start today's session | **1** (Start today's session) |
+| Start today's session | **1** (Start session) |
 | Only 10 minutes | **1** (Only have 10 minutes) |
-| Mark a session done | 1 in the lesson (Finish), or 2 from the planner |
-| Move a session | 1 drag in the planner, or ask the coach + Confirm (2) |
-| Add a practice | type one line + Enter in quick add on Today (2) |
-| Plan the week | ask the coach + Confirm (2) |
-| Talk with the coach | **1** (Talk) |
-| Start a new hobby (onboarding, judged by time) | 6: New goal, pick a hobby, then Continue, Continue, Skip, Build my plan; first plan in seconds |
-| Add a habit | 1 (a tiny idea chip) |
+| Finish a session | 1 on its last step |
+| Move a session | 1 drag in Plan, or ask the coach and confirm (2) |
+| Add a session | 3: Plan, Add session, Add session; day and time are picked from your free time |
+| Plan the week | ask the coach and confirm (2) |
+| Tick a small habit | **1** |
+| See your first week as a visitor | 4 from the home page: Start free, a hobby, Continue, Build my plan |
+| Add another hobby | 5: Hobbies, New hobby, a hobby, Continue, Build my plan |

@@ -1,48 +1,52 @@
 # Hobby Lifestyle
 
-Learn any hobby with a coach that plans every session. Say what you want to reach ("Play five
-songs around a campfire by March"), and Hobby Lifestyle writes a week-by-week curriculum, puts
-every lesson into your free time and your Google Calendar, coaches you through each session live,
-and keeps you going with streaks, XP and tiny daily habits.
+**You always know what to practise next, and it fits the time you really have.**
 
-**Live app:** <https://hobby.daan1k.xyz> (press **Try the live demo**) ·
+Say what you want to reach ("Play five songs around a campfire") and when you are free. Hobby Lifestyle writes a
+plan, puts every session into your free time and your Google Calendar, runs the session with you step by step, and
+moves it when life gets in the way.
+
+**Live app:** <https://hobby.daan1k.xyz> (see your first week without an account, or press **Try the live demo**) ·
 **Backup address** (for networks that block daan1k.xyz): <https://hobby-lifestyle.pages.dev>
 
-![Landing page](docs/screenshots/v2-landing.jpg)
+![Home page](docs/screenshots/v3-home.jpg)
 
 <p>
-  <img src="docs/screenshots/v2-today.jpg" width="49%" alt="Today with the first-visit live tutorial">
-  <img src="docs/screenshots/v2-lesson.jpg" width="49%" alt="Lesson mode with a step timer">
+  <img src="docs/screenshots/v3-today.jpg" width="49%" alt="Today: tonight's session with Start session and Only have 10 minutes">
+  <img src="docs/screenshots/v3-session.jpg" width="49%" alt="A session with its steps and timer">
 </p>
 <p>
-  <img src="docs/screenshots/v2-calendar.jpg" width="49%" alt="Week calendar with drag to reschedule">
-  <img src="docs/screenshots/v2-admin.jpg" width="49%" alt="Assistant control room for admins">
+  <img src="docs/screenshots/v3-plan.jpg" width="49%" alt="Plan: the week with sessions in the free times">
+  <img src="docs/screenshots/v3-hobby.jpg" width="49%" alt="A hobby: the next session and the path to the goal">
+</p>
+<p align="center">
+  <img src="docs/screenshots/v3-phone.jpg" width="80%" alt="On a phone: first week before an account, Today, Plan and a session">
 </p>
 
 ## What it does
 
-- **AI curriculum, streamed live.** Weekly milestones and a lesson for every session (steps,
-  minutes, coaching tips, real tutorials) appear week by week in a few seconds. Without AI, a
-  built-in plan for any hobby is ready instantly.
-- **Lesson mode.** Every session opens as a timed lesson: a ring timer per step, a chime between
-  steps, tutorials, voice notes, and a celebration with XP at the end.
-- **Calendar.** Day, week, month and agenda views; drag a session to move it.
-- **Google Calendar, both ways.** One click creates a calendar called "Hobby Lifestyle". Moving or
-  deleting an event in Google changes the plan too. Only that calendar is ever touched.
-- **Hobby Lifestyle Assistant.** Ask by typing or by voice, and hear the answer. It acts in the app
-  (move, finish, skip or add sessions, add habits, open pages, start tutorials). It learns from
-  conversations: a reviewer job turns them into FAQ answers, coaching tips and corrections, and
-  admins watch and steer that in the control room, which shows when the loop last ran. Voice is
-  transcribed by the AI in the app's language, so it works in every browser. Learning is on by default, disclosed, and can
-  be switched off in Settings.
-- **Live tutorials.** Guided tours spotlight the real screen; the assistant starts them on request.
-- **Notifications.** A bell lists what needs you now: today's lesson, a streak at risk, habits left,
-  close deadlines, a calendar to reconnect, and recent XP.
-- **Habits, streaks, XP and levels**, a skill board per goal, stats, and a community leaderboard.
-- **English and Russian.** The home and sign-in pages follow the browser's language, with a switch at the top; the language switch in Settings changes the whole app and the assistant.
-- **Your AI, any AI.** An MCP server for ChatGPT, Claude, Gemini, Cursor and OpenClaw, a REST API,
-  and the `hobby` command line. Setups are on the Connections page.
+Four places and one coach, the same on a phone and on a computer:
 
+| Place | The question it answers |
+| --- | --- |
+| **Today** | What do I do now? One session, with **Start session** and **Only have 10 minutes**. |
+| **Plan** | When? List, week and month; drag a session to move it. |
+| **Hobbies** | Where am I going? The next session, the path week by week, skills, videos and courses. |
+| **Progress** | Is it working? Your numbers, small habits and the leaderboard. |
+| **Coach** | Anything else: ask by typing or by voice; it acts in the app, you confirm, and everything can be undone. |
+
+- **Your first week before an account.** Three questions on `/start`, then the real first week. Keep it with an account.
+- **A plan for every hobby.** The AI coach writes it week by week while you watch. Without AI there are built-in
+  lessons for ten hobbies and general ones for any other, in English and Russian.
+- **Sessions that run themselves.** A timer per step, tips, videos, notes, and comments from the coach around the timer.
+- **Missing one is normal.** A missed session moves to your next free time and says so once.
+- **Google Calendar, both ways.** One click creates a calendar called "Hobby Lifestyle". Moving or deleting an event in
+  Google changes the plan too. Only that calendar is ever touched.
+- **English and Russian** everywhere, in the browser's language at first and changeable at any time.
+- **Any AI app.** An MCP server for ChatGPT, Claude, Gemini, Cursor and OpenClaw, a REST API, and the `hobby` command
+  line. Setups are under your picture, in Connected apps.
+
+Why it is built this way: [docs/product-strategy.md](docs/product-strategy.md).
 How it compares with TickTick and Voiset, and why: [docs/research/competitors.md](docs/research/competitors.md).
 
 ## Stack
@@ -83,7 +87,7 @@ Checks: `pnpm -r typecheck`, `pnpm --filter web lint`, `pnpm -r test`, and with 
 
 ## Connect an AI or automate
 
-Create a token on **Connections**, then:
+Create a token in **Connected apps** (under your picture), then:
 
 ```bash
 claude mcp add --transport http hobby-lifestyle https://hobby.daan1k.xyz/api/mcp --header "Authorization: Bearer hl_…"
