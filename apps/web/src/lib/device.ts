@@ -1,5 +1,8 @@
 /** Small, pure helpers for the activity log (unit-tested). */
 
+/** Demo accounts get an address on a domain that does not exist; the server marks them as demos by it. */
+export const DEMO_DOMAIN = "@demo.hobby.local";
+
 /** "Chrome on Windows", "Safari on iPhone": enough to recognise a device, nothing more. */
 export function deviceOf(userAgent: string | null | undefined): string {
   const ua = userAgent ?? "";
@@ -56,7 +59,7 @@ export function shortIp(ip: string | null | undefined): string | null {
 
 /** How a sign-in happened, from the auth endpoint that opened the session. */
 export function methodOf(path: string | null | undefined, provider: string | null | undefined, email: string | null | undefined): string {
-  if (email?.endsWith("@demo.hobby.local")) return "demo";
+  if (email?.endsWith(DEMO_DOMAIN)) return "demo";
   const p = path ?? "";
   if (p.startsWith("/callback") || p.startsWith("/oauth2/callback") || p.startsWith("/one-tap")) return (provider ?? "google").toLowerCase();
   if (p.startsWith("/passkey")) return "passkey";

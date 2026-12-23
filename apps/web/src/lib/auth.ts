@@ -10,7 +10,7 @@ import { jwt } from "better-auth/plugins";
 import { mcp } from "@better-auth/mcp";
 import { BRAND } from "@hobby/config";
 import { PASSKEY_EMAIL_DOMAIN } from "@/lib/utils";
-import { methodOf } from "@/lib/device";
+import { DEMO_DOMAIN, methodOf } from "@/lib/device";
 import { eq } from "drizzle-orm";
 import { env, features } from "@hobby/config/env";
 import {
@@ -147,13 +147,16 @@ function createAuth() {
             return { data: { ...s, signInMethod: methodOf(ctx?.path, provider, who?.email) } };
           },
           after: async (s) => {
+            // Not awaited: nobody should wait for the log to be written before they are signed in.
             const { recordSignIn } = await import("@/server/activity");
-            await recordSignIn(s).catch((err: unknown) => console.warn("[activity] sign-in:", err instanceof Error ? err.message : err));
+            void recordSignIn(s).catch((err: unknown) => console.warn("[activity] sign-in:", err instanceof Error ? err.message : err));
           },
         },
       },
       user: {
         create: {
+          // Known as a demo from its first moment, so its session cookie says so too (no second sign-in needed).
+          before: async (u) => (u.email.endsWith(DEMO_DOMAIN) ? { data: { ...u, isDemo: true, emailVerified: true } } : undefined),
           after: async (created) => {
             await db().insert(profile).values({ userId: created.id }).onConflictDoNothing();
           },

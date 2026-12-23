@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db, user } from "@hobby/db";
 import { auth } from "@/lib/auth";
+import { DEMO_DOMAIN } from "@/lib/device";
 import { seedDemo } from "@/server/demo";
 import { allow, clientIp } from "@/server/rate-limit";
 
@@ -17,7 +18,7 @@ export async function POST(req: Request) {
   if (!allow(`demo:${clientIp(req.headers)}`, cap, 60 * 60_000))
     return Response.json({ error: "Too many demo accounts from this network. Try again later." }, { status: 429 });
   const name = NAMES[Math.floor(Math.random() * NAMES.length)]!;
-  const email = `demo-${randomBytes(6).toString("hex")}@demo.hobby.local`;
+  const email = `demo-${randomBytes(6).toString("hex")}${DEMO_DOMAIN}`;
   const password = randomBytes(18).toString("base64url");
   let id: string | undefined;
   try {
@@ -30,12 +31,9 @@ export async function POST(req: Request) {
     const json = (await res.clone().json()) as { user?: { id: string } };
     id = json.user?.id;
     if (!id) return Response.json({ error: "Could not create the demo." }, { status: 500 });
-    await db().update(user).set({ isDemo: true, emailVerified: true }).where(eq(user.id, id));
     await seedDemo(id);
-    // Sign in again so the session cookie already knows this is a demo account.
-    const fresh = await auth().api.signInEmail({ body: { email, password }, headers: req.headers, asResponse: true });
     const out = Response.json({ ok: true, redirect: "/today" });
-    for (const c of (fresh.ok ? fresh : res).headers.getSetCookie()) out.headers.append("set-cookie", c);
+    for (const c of res.headers.getSetCookie()) out.headers.append("set-cookie", c);
     return out;
   } catch (err) {
     console.error("[demo] could not create a demo account:", err instanceof Error ? err.message : err);

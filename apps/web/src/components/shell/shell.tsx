@@ -203,7 +203,7 @@ export function Shell({ user, children }: { user: ShellUser; children: React.Rea
         {user.isDemo && (
           <div className="border-b border-accent-line bg-accent-wash px-4 py-2 text-center text-[13px] text-accent-deep">
             {t("You are exploring a demo account: everything works, and it is removed after 7 days.")}{" "}
-            <Link href="/login?mode=signup" className="tap inline-block font-semibold underline underline-offset-2">
+            <Link href="/login?mode=signup" prefetch={false} className="tap inline-block font-semibold underline underline-offset-2">
               {t("Create your own")}</Link>
           </div>
         )}

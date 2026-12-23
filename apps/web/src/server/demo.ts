@@ -105,38 +105,43 @@ export async function seedDemo(userId: string) {
     });
   }
 
+  const h1 = newId("hb");
+  const h2 = newId("hb");
+  const logs: { habitId: string; date: string }[] = [];
+  for (let d = 1; d <= 18; d++) {
+    const date = addDays(today, -d);
+    logs.push({ habitId: h1, date });
+    if (d % 3 !== 0) logs.push({ habitId: h2, date });
+  }
+  const doneCount = rows.filter((r) => r.status === "done").length;
+  const xp = doneCount * (XP.session + 28) + logs.length * XP.habit + 50;
+
+  // Sent together over one connection, in this order (rows before the rows that point at them): the visitor is
+  // waiting, and a separate trip to the database for each insert adds up.
   await db().transaction(async (tx) => {
-    await tx.insert(goal).values([
-      { id: goalId, userId, hobby: "Guitar", emoji: "guitar", color: "#EE6A35", target: input.target, level: input.level, startDate: start, deadline: input.deadline, weeks: 8, summary: draft.summary, source: "builtin" },
-      { id: runId, userId, hobby: "Running", emoji: "running", color: "#16A34A", target: "Run 5 km without stopping", level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
-    ]);
-    await tx.insert(milestone).values([
-      ...draft.weeks.map((w) => ({ id: newId("ms"), goalId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
-      ...runDraft.weeks.map((w) => ({ id: newId("ms"), goalId: runId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
-    ]);
-    await tx.insert(practice).values(rows);
-    await tx.insert(skill).values(
-      draft.skills.map((t, i) => ({ id: newId("sk"), userId, goalId, title: t, position: i, stage: i < 2 ? "mastered" : i < 4 ? "practicing" : "todo" })),
-    );
-    const h1 = newId("hb");
-    const h2 = newId("hb");
-    await tx.insert(habit).values([
-      { id: h1, userId, goalId, title: "Pick up the guitar for 5 minutes", emoji: "guitar", color: "#EE6A35", perWeek: 7 },
-      { id: h2, userId, title: "Stretch after work", emoji: "yoga", color: "#16A34A", perWeek: 5 },
-    ]);
-    const logs: { habitId: string; date: string }[] = [];
-    for (let d = 1; d <= 18; d++) {
-      const date = addDays(today, -d);
-      logs.push({ habitId: h1, date });
-      if (d % 3 !== 0) logs.push({ habitId: h2, date });
-    }
-    await tx.insert(habitLog).values(logs);
-    const doneCount = rows.filter((r) => r.status === "done").length;
-    const xp = doneCount * (XP.session + 28) + logs.length * XP.habit + 50;
-    await tx.update(profile).set({ xp, onboarded: true, sessionMinutes: 30, freeSlots: input.freeSlots, avatarColor: "#EE6A35" }).where(eq(profile.userId, userId));
-    await tx.insert(xpEvent).values([
-      { id: newId("xp"), userId, kind: "session", points: XP.session + 30, label: "Song practice" },
-      { id: newId("xp"), userId, kind: "habit", points: XP.habit, label: "Pick up the guitar for 5 minutes" },
+    await Promise.all([
+      tx.insert(goal).values([
+        { id: goalId, userId, hobby: "Guitar", emoji: "guitar", color: "#EE6A35", target: input.target, level: input.level, startDate: start, deadline: input.deadline, weeks: 8, summary: draft.summary, source: "builtin" },
+        { id: runId, userId, hobby: "Running", emoji: "running", color: "#16A34A", target: "Run 5 km without stopping", level: "Beginner", startDate: start, deadline: input.deadline, weeks: 8, summary: runDraft.summary, source: "builtin" },
+      ]),
+      tx.insert(milestone).values([
+        ...draft.weeks.map((w) => ({ id: newId("ms"), goalId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
+        ...runDraft.weeks.map((w) => ({ id: newId("ms"), goalId: runId, week: w.week, title: w.milestone.title, detail: w.milestone.detail, done: addDays(start, w.week * 7) <= today })),
+      ]),
+      tx.insert(practice).values(rows),
+      tx.insert(skill).values(
+        draft.skills.map((t, i) => ({ id: newId("sk"), userId, goalId, title: t, position: i, stage: i < 2 ? "mastered" : i < 4 ? "practicing" : "todo" })),
+      ),
+      tx.insert(habit).values([
+        { id: h1, userId, goalId, title: "Pick up the guitar for 5 minutes", emoji: "guitar", color: "#EE6A35", perWeek: 7 },
+        { id: h2, userId, title: "Stretch after work", emoji: "yoga", color: "#16A34A", perWeek: 5 },
+      ]),
+      tx.insert(habitLog).values(logs),
+      tx.update(profile).set({ xp, onboarded: true, sessionMinutes: 30, freeSlots: input.freeSlots, avatarColor: "#EE6A35" }).where(eq(profile.userId, userId)),
+      tx.insert(xpEvent).values([
+        { id: newId("xp"), userId, kind: "session", points: XP.session + 30, label: "Song practice" },
+        { id: newId("xp"), userId, kind: "habit", points: XP.habit, label: "Pick up the guitar for 5 minutes" },
+      ]),
     ]);
   });
 }
