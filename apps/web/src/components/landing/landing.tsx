@@ -248,7 +248,7 @@ function HeroMock() {
       </div>
       {/* Floating chips */}
       {[
-        { t: "+70 XP", c: "left-[-12px] top-[30%]", d: 0, icon: Sparkles },
+        { t: "+70 XP", c: "left-[6%] bottom-[-14px]", d: 0, icon: Sparkles },
         { t: "Milestone: Song 1", c: "right-[-18px] top-[12%]", d: 1, icon: Flag },
         { t: "Synced to Google", c: "right-[6%] bottom-[-14px]", d: 2, icon: Check },
       ].map((f) => (
