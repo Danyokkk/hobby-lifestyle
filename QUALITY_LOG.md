@@ -77,7 +77,9 @@ No P0 or P1 on live. Passes 2 and 3 are the two consecutive clean passes.
 | P2 | The deploy check passed on the old version, and the uptime check failed on one bad connection | Waits for the new build; retries for 5 minutes |
 | Open | Outside checks sometimes cannot open a secure connection since 14 December | Needs the server's logs (BLOCKERS 9) |
 
-Checks on the production build: type check and lint clean; unit tests 126/126; Chrome suite 62 of 63 on the full run, and the last one (chat history, a 6-second limit while the computer was at full load) 3 of 3 when repeated; iPhone sweep 5/5. Deleting an account left no rows behind in any table. Demo creation on this computer: about 0.15 s.
+Checks on the production build: type check and lint clean; unit tests 126/126; Chrome suite 62 of 63 on the full run, and the last one (chat history, a 6-second limit while the computer was at full load) 3 of 3 when repeated; iPhone sweep 5/5. Deleting an account left no rows behind in any table. 
+
+On the live site after the deploy: the new tests 7/7; security headers, site map and share picture in place; statistics filled in from the first paint; no photos of other people on the leaderboard. A demo is made in about 1.5 s (2.8 s before), 8 visits to Today at once finish in 1.7 s (2.4 s before), and single pages answer in 0.3 to 0.5 s, about as before.
 
 ## Pass 9: "the coach doesn't answer, or takes very long" (reported after pass 8)
 | Pri | Issue | Fix |
