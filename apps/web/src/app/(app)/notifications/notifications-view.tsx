@@ -2,8 +2,8 @@
 import * as React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { BellOff, CheckCheck, Settings2 } from "lucide-react";
-import { PageHeader } from "@/components/shell/shell";
+import { CheckCheck, Settings2 } from "lucide-react";
+import { PageHeader } from "@/components/app/page";
 import { updateLook, useAgo } from "@/components/shell/notifications";
 import { Button } from "@/components/ui/button";
 import { noticeText, type StoredNotice } from "@/lib/notices";
@@ -13,10 +13,6 @@ import { cn } from "@/lib/utils";
 const FILTERS = [
   ["all", "All"],
   ["unread", "Unread"],
-  ["security", "Security"],
-  ["achievement", "Achievements"],
-  ["coach", "Coach"],
-  ["announcement", "News"],
 ] as const;
 
 /** Every stored notification, newest first: filter, mark read, load older ones. */
@@ -30,7 +26,7 @@ export function NotificationsView({ initial }: { initial: StoredNotice[] }) {
   const [more, setMore] = React.useState(initial.length >= 40);
   const [loading, setLoading] = React.useState(false);
   const unread = items.filter((n) => !n.readAt).length;
-  const shown = items.filter((n) => (filter === "all" ? true : filter === "unread" ? !n.readAt : n.kind === filter));
+  const shown = items.filter((n) => (filter === "all" ? true : !n.readAt));
 
   const read = async (ids: string[] | "all") => {
     const now = new Date().toISOString();
@@ -53,21 +49,22 @@ export function NotificationsView({ initial }: { initial: StoredNotice[] }) {
   };
 
   return (
-    <div className="max-w-3xl">
+    <div className="mx-auto max-w-3xl">
       <PageHeader
-        eyebrow={t("Notifications")}
         title={t("Notifications")}
         actions={
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" asChild>
-              <Link href="/settings#notifications">
-                <Settings2 /> {t("Settings")}
+          <>
+            {unread > 0 && (
+              <Button variant="soft" onClick={() => void read("all")}>
+                <CheckCheck /> {t("Mark all read")}
+              </Button>
+            )}
+            <Button variant="outline" size="icon" asChild>
+              <Link href="/settings#notifications" aria-label={t("Choose what reaches you")} title={t("Choose what reaches you")}>
+                <Settings2 />
               </Link>
             </Button>
-            <Button variant="soft" size="sm" disabled={!unread} onClick={() => void read("all")}>
-              <CheckCheck /> {t("Mark all read")}
-            </Button>
-          </div>
+          </>
         }
       />
       <div className="mb-4 flex flex-wrap gap-1.5" role="tablist" aria-label={t("Filter")}>
@@ -85,13 +82,12 @@ export function NotificationsView({ initial }: { initial: StoredNotice[] }) {
         ))}
       </div>
       {shown.length === 0 ? (
-        <div className="card grid place-items-center gap-2 px-6 py-14 text-center">
-          <BellOff className="size-6 text-muted" />
-          <p className="text-[15px] font-medium text-ink">{t("Nothing here yet")}</p>
-          <p className="max-w-sm text-[14px] text-muted">{t("Sign-ins from new devices, achievements and news from the team will show up here.")}</p>
+        <div className="panel px-6 py-14 text-center">
+          <p className="text-[20px] font-semibold tracking-[-0.02em] text-ink">{t("Nothing new")}</p>
+          <p className="mx-auto mt-1.5 max-w-sm text-[15px] leading-relaxed text-muted">{t("Sign-ins from new devices, achievements and news from the team will show up here.")}</p>
         </div>
       ) : (
-        <ul className="card divide-y divide-line overflow-hidden p-0">
+        <ul className="panel divide-y divide-line overflow-hidden p-0">
           {shown.map((n) => {
             const text = noticeText(n, lang);
             const look = updateLook(n);

@@ -76,7 +76,7 @@ export function ConsentView({ clientId, who }: { clientId: string; scope: string
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-[13px] text-muted">{t("It cannot see your password or passkeys. Disconnect any time in Connections.")}</p>
+        <p className="mt-4 text-[13px] text-muted">{t("It cannot see your password or passkeys. Disconnect any time in Connected apps.")}</p>
         <div className="mt-5 flex items-center gap-3 rounded-2xl bg-wash p-3">
           <Avatar name={who.name} size={32} />
           <div className="min-w-0 flex-1 text-[13px]">

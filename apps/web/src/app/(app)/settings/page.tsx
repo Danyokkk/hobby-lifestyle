@@ -1,9 +1,10 @@
 import { requireUser, currentProfile } from "@/lib/session";
+import { pageTitle } from "@/lib/page-title";
 import { SettingsView } from "./settings-view";
 import { signInWays } from "@/server/account";
 import { recentSignIns } from "@/server/activity";
 
-export const metadata = { title: "Settings" };
+export const generateMetadata = pageTitle("Settings");
 
 export default async function SettingsPage() {
   const user = await requireUser();

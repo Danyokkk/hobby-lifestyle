@@ -34,7 +34,7 @@ export function noticeText(n: Pick<StoredNotice, "kind" | "title" | "body" | "da
   if (d.type === "milestone") return { title: t("Milestone done: {title}", { title: String(d.title ?? "") }), body: t("A whole week of your plan, finished.") };
   if (d.type === "streak") {
     const days = Number(d.days);
-    return { title: t("{days} {word} in a row", { days, word: plural(days, lang, ["day", "days"], ["день", "дня", "дней"]) }), body: t("Your streak is growing. Practise today to keep it.") };
+    return { title: t("{days} {word} in a row", { days, word: plural(days, lang, ["day", "days"], ["день", "дня", "дней"]) }), body: t("Practise today and it keeps growing.") };
   }
   if (d.type === "rescheduled") {
     const count = Number(d.count);
