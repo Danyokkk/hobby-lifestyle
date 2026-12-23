@@ -81,7 +81,7 @@ export function SessionSheet({
   };
 
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} title={s.title} description={`${t(row.g.hobby)} · ${t("week {n}", { n: s.week })}`}>
+    <Sheet open={open} onOpenChange={onOpenChange} title={s.title} description={`${t(row.g.hobby)}, ${t("week {n}", { n: s.week })}`}>
       <div className="space-y-6">
         <div className="flex flex-wrap items-center gap-2">
           <Badge tone="neutral">
@@ -95,64 +95,12 @@ export function SessionSheet({
 
         {s.detail && <p className="break-words text-[15px] text-body">{s.detail}</p>}
 
-        {s.steps.length > 0 && (
-          <div>
-            <div className="eyebrow mb-3">{t("Lesson plan")}</div>
-            <ol className="space-y-2">
-              {s.steps.map((st, i) => (
-                <motion.li
-                  key={i}
-                  initial={{ opacity: 0, x: 8 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: i * 0.05 }}
-                  className="flex gap-3 rounded-2xl border border-line p-3"
-                >
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-wash text-[13px] font-semibold text-ink">
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="min-w-0 break-words font-medium text-ink">{st.title}</span>
-                      <span className="tabular shrink-0 text-[13px] text-faint">{st.minutes} {t("min")}</span>
-                    </div>
-                    {st.tip && <p className="mt-0.5 text-[13px] text-muted">{st.tip}</p>}
-                  </div>
-                </motion.li>
-              ))}
-            </ol>
-          </div>
-        )}
-
-        {s.resources.length > 0 && (
-          <div>
-            <div className="eyebrow mb-3">{t("Tutorials")}</div>
-            {/* grid-cols-1 (minmax(0,1fr)) + min-w-0: a long title truncates instead of widening the whole sheet. */}
-            <div className="grid grid-cols-1 gap-2">
-              {s.resources.map((r, i) => (
-                <a
-                  key={i}
-                  href={r.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong hover:bg-surface-2"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="line-clamp-2 font-medium leading-snug text-ink wrap-anywhere" title={r.title}>{r.title}</span>
-                    <span className="mt-0.5 block truncate text-[13px] text-muted">{resourceMeta(r, t)}</span>
-                  </span>
-                  <ExternalLink className="size-4 shrink-0 text-faint transition group-hover:text-ink" />
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
-
         <div className="flex flex-wrap gap-2">
           {s.status !== "done" ? (
             <>
               <Button asChild variant="accent" size="lg">
                 <Link href={`/lesson/${s.id}`}>
-                  <Play className="fill-current" /> {t("Start lesson")}</Link>
+                  <Play className="fill-current" /> {t("Start session")}</Link>
               </Button>
               <Button
                 variant="outline"
@@ -164,7 +112,7 @@ export function SessionSheet({
                     const r = await completeSessionAction(s.id);
                     const rect = el.getBoundingClientRect();
                     burst({ x: (rect.left + rect.width / 2) / innerWidth, y: rect.top / innerHeight });
-                    rewardToast(r?.reward, r?.milestone ? t("Milestone: {name}", { name: r.milestone }) : s.title, {
+                    rewardToast(t, r?.reward, r?.milestone ? t("Milestone: {name}", { name: r.milestone }) : s.title, {
                       label: t("Undo"),
                       run: () => void reopenSessionAction(s.id).then(() => router.refresh(), () => toast.error(t("Could not undo. Try again."))),
                     });
@@ -195,6 +143,58 @@ export function SessionSheet({
           )}
         </div>
 
+        {s.steps.length > 0 && (
+          <div>
+            <div className="mb-3 text-[16px] font-semibold tracking-[-0.02em] text-ink">{t("Steps")}</div>
+            <ol className="space-y-2">
+              {s.steps.map((st, i) => (
+                <motion.li
+                  key={i}
+                  initial={{ opacity: 0, x: 8 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  transition={{ delay: i * 0.05 }}
+                  className="flex gap-3 rounded-2xl border border-line p-3"
+                >
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-wash text-[13px] font-semibold text-ink">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="min-w-0 break-words font-medium text-ink">{st.title}</span>
+                      <span className="tabular shrink-0 text-[13px] text-muted">{st.minutes} {t("min")}</span>
+                    </div>
+                    {st.tip && <p className="mt-0.5 text-[13px] text-muted">{st.tip}</p>}
+                  </div>
+                </motion.li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {s.resources.length > 0 && (
+          <div>
+            <div className="mb-3 text-[16px] font-semibold tracking-[-0.02em] text-ink">{t("Videos and reading")}</div>
+            {/* grid-cols-1 (minmax(0,1fr)) + min-w-0: a long title truncates instead of widening the whole sheet. */}
+            <div className="grid grid-cols-1 gap-2">
+              {s.resources.map((r, i) => (
+                <a
+                  key={i}
+                  href={r.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="group flex min-w-0 items-center justify-between gap-3 rounded-2xl border border-line p-3 transition hover:border-line-strong hover:bg-surface-2"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="line-clamp-2 font-medium leading-snug text-ink wrap-anywhere" title={r.title}>{r.title}</span>
+                    <span className="mt-0.5 block truncate text-[13px] text-muted">{resourceMeta(r, t)}</span>
+                  </span>
+                  <ExternalLink className="size-4 shrink-0 text-faint transition group-hover:text-ink" />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
         <form
           className="rounded-2xl border border-line p-4"
           onSubmit={(e) => {
@@ -208,7 +208,7 @@ export function SessionSheet({
             );
           }}
         >
-          <div className="eyebrow mb-3">{t("Move it")}</div>
+          <div className="mb-3 text-[16px] font-semibold tracking-[-0.02em] text-ink">{t("Move to another time")}</div>
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label htmlFor="s-date">{t("Day")}</Label>
@@ -231,7 +231,7 @@ export function SessionSheet({
 
         <div>
           <div className="mb-2 flex items-center justify-between">
-            <div className="eyebrow">{t("Notes")}</div>
+            <div className="text-[16px] font-semibold tracking-[-0.02em] text-ink">{t("Notes")}</div>
             <VoiceButton size="sm" onText={(t) => setNote((n) => (n ? `${n} ${t}` : t))} />
           </div>
           <Textarea

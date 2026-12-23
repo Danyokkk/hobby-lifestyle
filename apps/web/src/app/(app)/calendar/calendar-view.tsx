@@ -5,14 +5,14 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { toast } from "sonner";
 import { useCoach } from "@/components/assistant/coach-store";
-import { ChevronLeft, ChevronRight, Download } from "lucide-react";
+import { Check, ChevronLeft, ChevronRight, Clock, Download, Play, Plug, Plus } from "lucide-react";
 import Link from "next/link";
-import { QuickAdd } from "@/components/app/quick-add";
-import { TenMinutes } from "@/components/app/ten-minutes";
+import { AddSession } from "@/components/app/add-session";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { insideFreeTime, nextFreeSlot, overlapsAny, type FreeWindow, type Taken } from "@/lib/slots";
 import type { SessionWithGoal } from "@/server/data";
 import { rescheduleSessionAction } from "@/app/actions";
-import { PageHeader } from "@/components/shell/shell";
+import { PageHeader } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/primitives";
 import { SessionSheet, formatDay } from "@/components/app/session-sheet";
@@ -22,7 +22,7 @@ import { HobbyIcon } from "@/components/ui/hobby-icon";
 import { useToday } from "@/lib/today-client";
 
 type View = "day" | "week" | "month" | "agenda";
-const HOUR_PX = 56;
+const HOUR_PX = 50;
 const START_H = 6;
 const END_H = 23;
 
@@ -66,7 +66,11 @@ export function CalendarView({
       ? parseIso(date).toLocaleDateString(locale, { month: "long", year: "numeric" })
       : view === "day"
         ? formatDay(date, locale)
-        : (() => {
+        : view === "agenda"
+          ? date === today
+            ? t("From today")
+            : t("From {day}", { day: parseIso(date).toLocaleDateString(locale, { day: "numeric", month: "long" }) })
+          : (() => {
             const ws = weekStart(date);
             const we = addDays(ws, 6);
             const a = parseIso(ws);
@@ -105,73 +109,65 @@ export function CalendarView({
       setLocal(rows);
     }
   };
-  const todayRow = local.find((r) => r.s.date === today && r.s.status === "planned");
+  const away = view === "month" ? date.slice(0, 7) !== today.slice(0, 7) : view === "week" ? weekStart(date) !== weekStart(today) : date !== today;
+
+  const [adding, setAdding] = React.useState(false);
 
   return (
     <div>
       <PageHeader
-        eyebrow={t("Calendar")}
-        title={title}
+        title={t("Your plan")}
         actions={
           <>
-            <div data-tour="cal-views">
-            <Segmented
-              value={view}
-              onChange={(v) => nav(date, v)}
-              layoutId="cal-view"
-              options={[
-                { value: "day", label: t("Day") },
-                { value: "week", label: t("Week") },
-                { value: "month", label: t("Month") },
-                { value: "agenda", label: t("Agenda") },
-              ]}
-            />
-            </div>
-            <div className="flex items-center gap-1" data-ai-id="planner-nav">
-              <Button variant="outline" size="icon" onClick={() => shift(-1)} aria-label={t("Previous")}>
-                <ChevronLeft />
+            {goals.length > 0 && (
+              <Button variant="accent" onClick={() => setAdding(true)} data-ai-id="add-session">
+                <Plus /> {t("Add session")}
               </Button>
-              <Button variant="outline" onClick={() => nav(today)}>
-                {t("Today")}</Button>
-              <Button variant="outline" size="icon" onClick={() => shift(1)} aria-label={t("Next")}>
-                <ChevronRight />
-              </Button>
-            </div>
+            )}
+            <Menu label={t("More")} guide="plan-more">
+              <MenuItem icon={Clock} href="/settings#time">
+                {t("Change your free time")}
+              </MenuItem>
+              <MenuItem icon={Plug} href="/connections">
+                {t("Connect Google Calendar")}
+              </MenuItem>
+              <MenuItem icon={Download} href="/api/calendar/ics" download id="export-ics">
+                {t("Download as a calendar file")}
+              </MenuItem>
+            </Menu>
           </>
         }
       />
 
-      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center">
-        {goals.length > 0 && (
-          <div className="min-w-0 flex-1" data-ai-id="planner-quick-add">
-            <QuickAdd goals={goals} defaultMinutes={minutes} onAdded={(d) => nav(d)} />
-          </div>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <TenMinutes sessionId={todayRow && todayRow.s.minutes > 10 ? todayRow.s.id : undefined} goalId={goals[0]?.id} variant="outline" />
-          <Button asChild variant="outline">
-            {/* Phones: icon only, so both buttons share one row and the week shows sooner. */}
-            <a href="/api/calendar/ics" download data-ai-id="export-ics" aria-label={t("Export .ics")} title={t("Export .ics")}>
-              <Download /> <span className="hidden sm:inline">{t("Export .ics")}</span>
-            </a>
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
+        <div className="flex min-w-0 items-center gap-1 max-sm:w-full" data-ai-id="planner-nav">
+          <Button variant="ghost" size="icon" onClick={() => shift(-1)} aria-label={t("Previous")} className="-ml-2">
+            <ChevronLeft />
           </Button>
+          <h2 className="min-w-0 truncate text-[17px] font-semibold tracking-[-0.02em] first-letter:uppercase max-sm:flex-1 max-sm:text-center">{title}</h2>
+          <Button variant="ghost" size="icon" onClick={() => shift(1)} aria-label={t("Next")} className="max-sm:-mr-2">
+            <ChevronRight />
+          </Button>
+          {away && (
+            <Button variant="soft" size="sm" onClick={() => nav(today)}>
+              {t("Today")}
+            </Button>
+          )}
+        </div>
+        <div data-tour="cal-views" className="max-sm:w-full">
+          <Segmented
+            value={view === "day" ? "week" : view}
+            onChange={(v) => nav(date, v)}
+            layoutId="cal-view"
+            className="max-sm:flex max-sm:w-full max-sm:[&>button]:flex-1"
+            options={[
+              { value: "agenda", label: t("List") },
+              { value: "week", label: t("Week") },
+              { value: "month", label: t("Month") },
+            ]}
+          />
         </div>
       </div>
-      {(view === "week" || view === "day") && (
-        <p className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
-          {free.length > 0 && (
-            <span className="inline-flex items-center gap-1.5">
-              <span className="free-block inline-block size-3 rounded-[4px]" aria-hidden /> {t("Your free time")}
-            </span>
-          )}
-          <span>{t("Drag a session to move it. Overlaps are caught for you.")}</span>
-          {!free.length && (
-            <Link href="/settings" className="text-ink underline underline-offset-4">
-              {t("Set your free time")}
-            </Link>
-          )}
-        </p>
-      )}
 
       <AnimatePresence mode="wait">
         <motion.div
@@ -185,10 +181,22 @@ export function CalendarView({
           {view === "week" && <TimeGrid days={7} start={weekStart(date)} rows={local} free={free} onOpen={setOpen} onMove={move} />}
           {view === "day" && <TimeGrid days={1} start={date} rows={local} free={free} onOpen={setOpen} onMove={move} />}
           {view === "month" && <Month date={date} rows={local} onOpen={setOpen} onDay={(d) => nav(d, "day")} />}
-          {view === "agenda" && <Agenda from={date} rows={local} onOpen={setOpen} />}
+          {view === "agenda" && <Agenda from={date} rows={local} hasHobby={goals.length > 0} onOpen={setOpen} onAdd={() => setAdding(true)} />}
         </motion.div>
       </AnimatePresence>
 
+      {(view === "week" || view === "day") && (
+        <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13px] text-muted">
+          {free.length > 0 && (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="free-block inline-block size-3 rounded-[4px]" aria-hidden /> {t("Your free time")}
+            </span>
+          )}
+          <span className="max-lg:hidden">{t("Drag a session to move it.")}</span>
+        </p>
+      )}
+
+      <AddSession open={adding} onOpenChange={setAdding} goals={goals} defaultMinutes={minutes} day={view === "day" ? date : undefined} onAdded={(d) => nav(d)} />
       <SessionSheet row={open} open={!!open} onOpenChange={(v) => !v && setOpen(null)} others={local} />
     </div>
   );
@@ -266,13 +274,34 @@ function TimeGrid({
   }, []);
   const height = (END_H - START_H) * HOUR_PX;
 
+  // Open where something is: the hour before the first session (or free time) of these days.
+  const scroller = React.useRef<HTMLDivElement>(null);
+  const first = Math.min(
+    ...rows.map((r) => timeToMinutes(r.s.start)),
+    ...(rows.length ? [] : free.filter((w) => cols.some((d) => (parseIso(d).getDay() + 6) % 7 === w.day)).map((w) => timeToMinutes(w.start))),
+  );
+  const last = Math.max(...rows.filter((r) => r.s.status === "planned" && r.s.date >= today).map((r) => timeToMinutes(r.s.start) + r.s.minutes));
+  React.useEffect(() => {
+    const el = scroller.current;
+    if (!el || !Number.isFinite(first)) return;
+    const y = (m: number) => ((m - START_H * 60) / 60) * HOUR_PX;
+    // Only what the screen really shows counts: on a phone the grid goes on behind the tab bar.
+    const bar = matchMedia("(min-width: 1024px)").matches ? 0 : 92;
+    const seen = window.innerHeight - el.getBoundingClientRect().top - bar;
+    const room = (seen > 240 ? Math.min(seen, el.clientHeight) : el.clientHeight) - 76; // the day header stays on top
+    const from = Math.max(0, y(first - 30));
+    // What is still to come matters most: when both do not fit, show the evening rather than a finished morning.
+    el.scrollTop = Number.isFinite(last) && y(last + 30) > from + room ? y(last + 30) - room : from;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- when the dates change, not when a session is dragged
+  }, [start, days]);
+
   return (
     // Phones: a narrower time column, so each day column (and every session in it) is easier to tap.
     // The day header scrolls with the grid (sticky), so both share one width and the column lines meet
     // whether or not the grid shows a scrollbar.
     <div className="card overflow-hidden p-0 [--gutter:40px] sm:[--gutter:56px]">
-      <div className="max-h-[68vh] overflow-y-auto" data-ai-id="planner-scroll">
-      <div className="sticky top-0 z-20 grid border-b border-line bg-surface" style={{ gridTemplateColumns: `var(--gutter) repeat(${days}, minmax(0,1fr))` }}>
+      <div ref={scroller} className="max-h-[72vh] overflow-y-auto" data-ai-id="planner-scroll">
+      <div className="sticky top-0 z-30 grid border-b border-line bg-surface" style={{ gridTemplateColumns: `var(--gutter) repeat(${days}, minmax(0,1fr))` }}>
         <div />
         {cols.map((d) => {
           const dd = parseIso(d);
@@ -364,7 +393,7 @@ function Block({
       onDragEnd={(_, info) => {
         const grid = gridRef.current;
         if (!grid) return;
-        const colW = (grid.clientWidth - 56) / cols.length;
+        const colW = (grid.clientWidth - (grid.firstElementChild?.clientWidth ?? 56)) / cols.length;
         const dCol = Math.round(info.offset.x / colW);
         const dMin = Math.round(((info.offset.y / HOUR_PX) * 60) / 15) * 15;
         const newCol = Math.min(cols.length - 1, Math.max(0, colIndex + dCol));
@@ -389,9 +418,9 @@ function Block({
       className="absolute inset-x-0.5 z-20 cursor-grab overflow-hidden rounded-xl border-l-[3px] border px-1 py-1 text-left sm:inset-x-1 sm:px-2"
       style={{ top, height: h, ...statusStyle(r) }}
     >
-      <div className={cn("flex min-w-0 items-center gap-1 text-[12px] font-semibold text-ink", r.s.status === "done" && "line-through decoration-1")}>
+      <div className="flex min-w-0 items-center gap-1 text-[12px] font-semibold text-ink">
         {/* A week on a phone leaves about 40 px a day: the hobby's icon is readable there, one letter of the title is not. */}
-        <HobbyIcon name={r.g.hobby} value={r.g.emoji} size="xs" framed={false} className={cn("size-3 opacity-80", cols.length > 1 && "max-sm:mx-auto max-sm:size-4")} />
+        {r.s.status === "done" ? <Check className={cn("size-3 shrink-0", cols.length > 1 && "max-sm:mx-auto max-sm:size-4")} strokeWidth={3} aria-hidden /> : <HobbyIcon name={r.g.hobby} value={r.g.emoji} size="xs" framed={false} className={cn("size-3 opacity-80", cols.length > 1 && "max-sm:mx-auto max-sm:size-4")} />}
         <span className={cn("truncate", cols.length > 1 && "max-sm:hidden")}>{r.s.title}</span>
       </div>
       {h > 40 && (
@@ -435,12 +464,18 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: i * 0.006 }}
-                className={cn("min-h-[104px] border-b border-l border-line p-1.5 first:border-l-0 [&:nth-child(7n+1)]:border-l-0", !inMonth && "bg-surface-2/60")}
+                className={cn("min-h-[68px] md:min-h-[104px] border-b border-l border-line p-1.5 max-md:text-center first:border-l-0 [&:nth-child(7n+1)]:border-l-0", !inMonth && "bg-surface-2/60")}
               >
-                <button onClick={() => onDay(d)} className={cn("mb-1 grid size-7 place-items-center rounded-full text-[13px] transition hover:bg-wash", d === today ? "bg-accent font-semibold text-on-accent hover:bg-accent" : inMonth ? "text-ink" : "text-faint")}>
+                <button onClick={() => onDay(d)} className={cn("mb-1 grid size-7 place-items-center rounded-full text-[13px] max-md:mx-auto md:min-h-7 transition hover:bg-wash", d === today ? "bg-accent font-semibold text-on-accent hover:bg-accent" : inMonth ? "text-ink" : "text-faint")}>
                   {parseIso(d).getDate()}
                 </button>
-                <div className="space-y-1">
+                {/* Phones: 50 px a day is too narrow for words, so a mark per session; the day opens on tap. */}
+                <button onClick={() => onDay(d)} tabIndex={-1} aria-hidden className="flex w-full flex-wrap justify-center gap-1 md:hidden">
+                  {items.map((r) => (
+                    <span key={r.s.id} className={cn("size-2.5 rounded-full border-2", r.s.status === "skipped" && "opacity-30")} style={{ borderColor: r.g.color, background: r.s.status === "done" ? r.g.color : undefined }} />
+                  ))}
+                </button>
+                <div className="hidden space-y-1 md:block">
                   {items.slice(0, 3).map((r) => (
                     <button key={r.s.id} onClick={() => onOpen(r)} className="flex min-h-6 w-full items-center gap-1 truncate rounded-md border px-1.5 py-0.5 text-left text-[11px] text-ink" style={statusStyle(r)}>
                       <span className="size-1.5 shrink-0 rounded-full" style={{ background: r.g.color }} />
@@ -458,42 +493,69 @@ function Month({ date, rows, onOpen, onDay }: { date: string; rows: SessionWithG
   );
 }
 
-function Agenda({ from, rows, onOpen }: { from: string; rows: SessionWithGoal[]; onOpen: (r: SessionWithGoal) => void }) {
+/** What is coming, day by day: the easiest view to read, and the first one on a phone. */
+function Agenda({ from, rows, hasHobby, onOpen, onAdd }: { from: string; rows: SessionWithGoal[]; hasHobby: boolean; onOpen: (r: SessionWithGoal) => void; onAdd: () => void }) {
   const today = useToday();
   const locale = useLocale();
   const t = useT();
-  const upcoming = rows.filter((r) => r.s.date >= from);
   const groups = new Map<string, SessionWithGoal[]>();
-  for (const r of upcoming) groups.set(r.s.date, [...(groups.get(r.s.date) ?? []), r]);
-  if (!groups.size) return <p className="text-muted">{t("Nothing planned from this day on.")}</p>;
+  for (const r of rows) if (r.s.date >= from) groups.set(r.s.date, [...(groups.get(r.s.date) ?? []), r]);
+  if (!groups.size)
+    return (
+      <div className="panel px-6 py-14 text-center">
+        <p className="mx-auto max-w-sm text-[17px] text-muted">{hasHobby ? t("Nothing is planned from here on.") : t("Your sessions will show up here once you have a hobby.")}</p>
+        {hasHobby ? (
+          <Button className="mt-5" variant="outline" onClick={onAdd}>
+            <Plus /> {t("Add session")}
+          </Button>
+        ) : (
+          <Button asChild className="mt-5" variant="accent">
+            <Link href="/new">{t("Build my plan")}</Link>
+          </Button>
+        )}
+      </div>
+    );
   return (
-    <div className="space-y-6">
-      {[...groups.entries()].slice(0, 21).map(([d, items], gi) => (
-        <motion.div key={d} initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: gi * 0.03 }}>
-          <div className="mb-2 flex items-baseline gap-3">
-            <span className="text-[15px] font-semibold text-ink">{formatDay(d, locale)}</span>
-            {d === today && <span className="text-[12px] font-medium text-accent">{t("Today")}</span>}
-          </div>
-          <div className="space-y-2">
+    <ol className="panel divide-y divide-line px-4 sm:px-7">
+      {[...groups.entries()].slice(0, 21).map(([d, items]) => (
+        <li key={d} className="grid gap-x-6 py-4 sm:py-5 md:grid-cols-[210px_minmax(0,1fr)]">
+          <h3 className="text-[15px] font-semibold text-ink first-letter:uppercase md:pt-3">
+            {d === today ? <span className="text-accent-deep">{t("Today")}</span> : d === addDays(today, 1) ? t("Tomorrow") : parseIso(d).toLocaleDateString(locale, { weekday: "long" })}
+            <span className="ml-2 font-normal text-muted">{parseIso(d).toLocaleDateString(locale, { day: "numeric", month: "long" })}</span>
+          </h3>
+          <ul className="min-w-0">
             {items.map((r) => (
-              <button key={r.s.id} onClick={() => onOpen(r)} className="card flex w-full items-center gap-4 p-4 text-left transition hover:border-line-strong">
-                <span className="tabular w-24 shrink-0 text-[14px] text-muted">
-                  {r.s.start}–{minutesToTime(timeToMinutes(r.s.start) + r.s.minutes)}
-                </span>
-                <span className="h-9 w-1 shrink-0 rounded-full" style={{ background: r.g.color }} />
-                <span className="min-w-0 flex-1">
-                  <span className={cn("block truncate font-medium text-ink", r.s.status === "done" && "line-through")}>{r.s.title}</span>
-                  <span className="flex items-center gap-1.5 text-[13px] text-muted">
-                    <HobbyIcon name={r.g.hobby} value={r.g.emoji} size="xs" framed={false} className="size-3.5" />
-                    {t(r.g.hobby)} {t("· week")}{" "}{r.s.week}
+              <li key={r.s.id} className="relative flex items-center gap-2">
+                <button onClick={() => onOpen(r)} className="-mx-2 flex min-h-14 min-w-0 flex-1 items-center gap-3.5 rounded-2xl px-2 py-2 text-left transition hover:bg-wash/60">
+                  <HobbyIcon name={r.g.hobby} value={r.g.emoji} size="sm" />
+                  <span className="min-w-0 flex-1">
+                    <span className={cn("block truncate text-[15px] font-medium text-ink", r.s.status === "skipped" && "text-faint line-through")}>{r.s.title}</span>
+                    <span className="block truncate text-[13px] text-muted">
+                      <span className="tabular">
+                        {r.s.start}–{minutesToTime(timeToMinutes(r.s.start) + r.s.minutes)}
+                      </span>
+                      , {t(r.g.hobby)}
+                    </span>
                   </span>
-                </span>
-                {r.s.status !== "planned" && <span className="text-[12px] capitalize text-faint">{r.s.status}</span>}
-              </button>
+                  {r.s.status === "done" && (
+                    <span className="inline-flex items-center gap-1 text-[13px] font-medium text-green">
+                      <Check className="size-4" aria-hidden /> {t("Done")}
+                    </span>
+                  )}
+                  {r.s.status === "skipped" && <span className="text-[13px] text-muted">{t("Skipped")}</span>}
+                </button>
+                {d === today && r.s.status === "planned" && (
+                  <Button asChild size="sm" variant="accent">
+                    <Link href={`/lesson/${r.s.id}`}>
+                      <Play className="fill-current" /> {t("Start")}
+                    </Link>
+                  </Button>
+                )}
+              </li>
             ))}
-          </div>
-        </motion.div>
+          </ul>
+        </li>
       ))}
-    </div>
+    </ol>
   );
 }

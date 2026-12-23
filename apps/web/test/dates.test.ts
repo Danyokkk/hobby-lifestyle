@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { addDays, daysBetween, minutesToTime, timeToMinutes, weekStart } from "@/lib/utils";
-import { streakOf } from "@/app/(app)/habits/streak";
+import { streakOf } from "@/app/(app)/(progress)/habits/streak";
 
 describe("dates", () => {
   it("adds days across months, years and clock changes", () => {
