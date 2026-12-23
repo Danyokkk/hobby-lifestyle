@@ -1,9 +1,10 @@
-name: Keep awake
+name: Uptime check
 
-# Render's free plan puts the app to sleep after 15 minutes without a visit, and the
-# next visitor then waits about a minute for it to start. A light request every
-# 10 minutes keeps it ready. Runs only where the repository variable APP_URL is set
-# (the same one the Deploy workflow checks).
+# Asks the live app whether it answers, a few times a day (GitHub starts scheduled runs when it has room).
+# One attempt says little: since 14 December 2026 some single connections from GitHub's machines stop during the
+# secure handshake while the next one works. So this tries for about five minutes, prints how far each attempt got,
+# and fails (GitHub then emails the owner) only when none worked.
+# Runs only where the repository variable APP_URL is set.
 on:
   schedule:
     - cron: "*/10 * * * *"
@@ -11,13 +12,37 @@ on:
 
 permissions: {}
 
+concurrency:
+  group: uptime
+  cancel-in-progress: false
+
 jobs:
   ping:
     if: vars.APP_URL != ''
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 10
     steps:
-      - name: Ping the live app
+      - name: Ask the live app
         env:
           APP_URL: ${{ vars.APP_URL }}
-        run: curl --fail --silent --show-error --max-time 90 --retry 2 -o /dev/null "${APP_URL%/}/ping"
+        run: |
+          url="${APP_URL%/}/ping"
+          failed=0
+          for i in 1 2 3 4 5 6 7 8; do
+            if out=$(curl --fail --silent --show-error --max-time 20 -o /dev/null \
+              -w 'status %{http_code}, connected %{time_connect}s, secure %{time_appconnect}s, total %{time_total}s' "$url" 2>&1); then
+              echo "Try $i: $out"
+              if [ "$failed" -gt 0 ]; then
+                echo "::warning::The app answered on try $i; $failed earlier tries did not get through."
+              fi
+              exit 0
+            fi
+            failed=$((failed + 1))
+            echo "Try $i failed: $out"
+            sleep 20
+          done
+          # Down, or only unreachable over https from this machine? Port 80 tells the two apart.
+          host=$(printf '%s' "$APP_URL" | sed -E 's#^https?://##; s#/.*##')
+          echo "Port 80: $(curl --silent --show-error --max-time 15 -o /dev/null -w 'status %{http_code} in %{time_total}s' "http://$host/ping" 2>&1)"
+          echo "::error::$url did not answer in $failed tries over about five minutes."
+          exit 1

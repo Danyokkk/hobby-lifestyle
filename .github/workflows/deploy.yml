@@ -1,13 +1,13 @@
 name: Deploy
 
 # Runs after CI passes on main: starts a deploy through a deploy hook (if one is set),
-# then checks that the live app answers.
+# then waits until the live app answers with a new build.
 #
 # The VPS deploys main by itself once CI passes (a timer on the server pulls, builds
 # apps/web/Dockerfile and rolls back if the new version does not answer), so leave
 # RENDER_DEPLOY_HOOK_URL unset. A host that needs a push can use a deploy hook instead:
 # put the hook URL in the repository secret RENDER_DEPLOY_HOOK_URL.
-# Set the repository variable APP_URL to the live address to get the "app answers" check.
+# Set the repository variable APP_URL to the live address to get the "new version is live" check.
 on:
   workflow_run:
     workflows: [CI]
@@ -30,6 +30,17 @@ jobs:
     runs-on: ubuntu-latest
     environment: production
     steps:
+      - name: Which build is live now
+        id: before
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+        run: |
+          build=""
+          if [ -n "$APP_URL" ]; then
+            build=$(curl -sf --max-time 20 --retry 3 --retry-all-errors -D - -o /dev/null "${APP_URL%/}/ping" | tr -d '\r' | sed -n 's/^x-build: //Ip' || true)
+          fi
+          echo "build=$build" >> "$GITHUB_OUTPUT"
+          echo "Live now: ${build:-unknown}"
       - name: Start the deploy
         env:
           HOOK: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
@@ -43,11 +54,13 @@ jobs:
       - name: Wait until the new version answers
         env:
           APP_URL: ${{ vars.APP_URL }}
+          BEFORE: ${{ steps.before.outputs.build }}
         run: |
           if [ -z "$APP_URL" ]; then exit 0; fi
-          sleep 90  # the host builds and starts the new version first
-          for i in $(seq 1 40); do
-            if curl -sf "${APP_URL%/}/ping" >/dev/null; then echo "Live app answers."; exit 0; fi
+          # The old version keeps answering while the host builds, so "it answers" is not enough: wait for another build.
+          for i in $(seq 1 60); do
+            now=$(curl -sf --max-time 15 -D - -o /dev/null "${APP_URL%/}/ping" | tr -d '\r' | sed -n 's/^x-build: //Ip' || true)
+            if [ -n "$now" ] && [ "$now" != "$BEFORE" ]; then echo "The new version is live (built $now)."; exit 0; fi
             sleep 15
           done
-          echo "::warning::The app did not answer at $APP_URL/ping within 10 minutes. Check the host's logs."
+          echo "::warning::No new version at $APP_URL after 15 minutes (still ${now:-not answering}). Check the host's deploy log."
