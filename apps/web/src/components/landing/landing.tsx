@@ -32,7 +32,7 @@ function useDemo() {
     const r = await startDemo();
     if (r.ok) return router.push("/today");
     setBusy(false);
-    toast.error(t(r.message), r.limited ? { action: { label: t("Create account"), onClick: () => router.push("/login?mode=signup") } } : undefined);
+    toast.error(t(r.message), r.limited ? { action: { label: t("Build my plan"), onClick: () => router.push("/start") } } : undefined);
   };
   return { busy, start };
 }
@@ -98,7 +98,7 @@ function Nav({ signedIn }: { signedIn: boolean }) {
               </Button>
               <Button asChild>
                 {/* The full Russian text does not fit beside the name on a phone. */}
-                <Link href="/login?mode=signup">{lang === "ru" ? "Начать" : "Start free"}</Link>
+                <Link href="/start">{lang === "ru" ? "Начать" : "Start free"}</Link>
               </Button>
             </>
           )}
@@ -160,7 +160,7 @@ function Hero({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof u
         {/* Visible from the first paint (a slow phone may run scripts late): a small rise only. */}
         <motion.div className="mt-9 flex flex-wrap justify-center gap-3" initial={{ y: 8 }} animate={{ y: 0 }} transition={{ delay: 0.25, duration: 0.5, ease }}>
           <Button asChild size="xl" variant="accent">
-            <Link href={signedIn ? "/today" : "/login?mode=signup"}>
+            <Link href={signedIn ? "/today" : "/start"}>
               {signedIn ? t("Open the app") : t("Start free")} <ArrowRight />
             </Link>
           </Button>
@@ -216,7 +216,7 @@ function HeroMock() {
                   ))}
                 </div>
                 <div className="mt-5 inline-flex items-center gap-2 rounded-full bg-accent px-4 py-2 text-[14px] font-medium text-on-accent">
-                  <Play className="size-4 fill-current" /> {t("Start lesson")}
+                  <Play className="size-4 fill-current" /> {t("Start session")}
                 </div>
               </div>
             </div>
@@ -227,7 +227,7 @@ function HeroMock() {
                   {[0, 1].map((r) =>
                     (k + r) % 3 === 0 ? (
                       <motion.div key={r} initial={{ opacity: 0, y: -10 }} whileInView={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 + k * 0.08 + r * 0.1 }} viewport={{ once: true }} className="h-10 rounded-lg border-l-[3px] px-1.5 py-1 text-[10px] font-medium text-ink" style={{ borderColor: r ? "#16A34A" : "#EE6A35", background: r ? "rgb(22 163 74 / 10%)" : "rgb(238 106 53 / 12%)" }}>
-                        <span className="flex items-center gap-1"><HobbyIcon value={r ? "running" : "guitar"} size="xs" framed={false} className="size-3" />{r ? t("Run") : t("Lesson")}</span>
+                        <span className="flex items-center gap-1"><HobbyIcon value={r ? "running" : "guitar"} size="xs" framed={false} className="size-3" />{r ? t("Run") : t("Session")}</span>
                       </motion.div>
                     ) : (
                       <div key={r} className="h-10 rounded-lg bg-surface-2" />
@@ -254,7 +254,7 @@ function HeroMock() {
                 <span className="orb grid size-6 place-items-center rounded-full">
                   <Sparkles className="size-3 text-white" />
                 </span>
-                {t("Assistant")}
+                {t("Coach")}
               </div>
               <div className="mt-3 rounded-2xl rounded-br-md bg-ink px-3 py-2 text-[12.5px] text-on-ink">
                 {typed}
@@ -311,7 +311,7 @@ function Marquee() {
 const STORY = [
   { kicker: "01", title: "Pick a hobby.", body: "Guitar, running, drawing, or one of your own. One tap.", visual: "hobby" },
   { kicker: "02", title: "Tell us your free time.", body: "Tap the evenings and mornings that usually work. Sessions only ever go there.", visual: "free" },
-  { kicker: "03", title: "Get your weekly plan.", body: "A lesson for every session, placed in your free time and your calendar. Missed one? It moves itself.", visual: "calendar" },
+  { kicker: "03", title: "Get your weekly plan.", body: "Every session has its steps and a place in your free time. Missed one? It moves itself.", visual: "calendar" },
   { kicker: "04", title: "Practise with your AI coach.", body: "Warm-up, practice, check, reflect, with a timer. Ask by voice; it points at the right button.", visual: "lesson" },
   { kicker: "05", title: "Track progress.", body: "Streaks, minutes and milestones. Ten minutes still counts.", visual: "streak" },
 ] as const;
@@ -462,14 +462,14 @@ function StoryVisual({ kind }: { kind: string }) {
 
 const FEATURES = [
   { icon: Sparkles, title: "AI curriculum", body: "Milestones, drills and tutorials for any hobby, written in seconds and streamed live.", span: "md:col-span-2" },
-  { icon: Timer, title: "Lesson mode", body: "Timed steps, coaching tips, focus timer, voice notes." },
+  { icon: Timer, title: "Guided sessions", body: "Timed steps, coaching tips, focus timer, voice notes." },
   { icon: CalendarCheck2, title: "Two-way Google Calendar", body: "Its own calendar. Move or delete in Google, the plan follows." },
   { icon: Mic, title: "Voice everywhere", body: "Dictate goals, notes and questions. Ask by voice, hear the answer." },
-  { icon: Bot, title: "An assistant that learns", body: "It acts in the app and improves from every conversation, with a human in the loop.", span: "md:col-span-2" },
-  { icon: GraduationCap, title: "Live tutorials", body: "Guided tours on the real screen. Just say “show me”." },
-  { icon: LayoutGrid, title: "Skill board", body: "To learn → Practising → Mastered, for every goal." },
-  { icon: Flame, title: "Habits and streaks", body: "Tiny daily habits, heatmaps, XP and levels." },
-  { icon: TrendingUp, title: "Stats", body: "Minutes per week, completion, per-hobby breakdown." },
+  { icon: Bot, title: "A coach that learns", body: "It acts in the app and improves from every conversation, with a human in the loop.", span: "md:col-span-2" },
+  { icon: GraduationCap, title: "Shows you the way", body: "Guided tours on the real screen. Just say “show me”." },
+  { icon: LayoutGrid, title: "Skills", body: "Not yet → Practising → I can do it, for every hobby." },
+  { icon: Flame, title: "Small habits", body: "Two minutes a day, days in a row, XP and levels." },
+  { icon: TrendingUp, title: "Progress", body: "Minutes per week, completion, per-hobby breakdown." },
   { icon: Terminal, title: "MCP, CLI and API", body: "ChatGPT, Claude, Gemini, Cursor, OpenClaw, your terminal.", id: "ai" },
 ];
 
@@ -515,11 +515,11 @@ const ROWS: [string, boolean | string, boolean | string, boolean | string][] = [
   ["Week-by-week milestones to a real goal", false, false, true],
   ["Plans around your free time", "manual", true, true],
   ["Two-way Google Calendar", true, false, true],
-  ["Live lesson mode with tutorials", false, false, true],
+  ["Guided sessions with a timer and videos", false, false, true],
   ["Voice input", true, true, true],
-  ["Assistant that acts in the app", true, false, true],
-  ["Assistant that learns from every chat", false, false, true],
-  ["Interactive in-app tutorials", false, false, true],
+  ["Coach that acts in the app", true, false, true],
+  ["Coach that learns from every chat", false, false, true],
+  ["Shows you around on the real screen", false, false, true],
   ["XP, levels, streaks, celebrations", "habits only", false, true],
   ["MCP for ChatGPT, Claude, Gemini", "Premium", false, true],
   ["Core features free", "limited", "limited", true],
@@ -580,10 +580,10 @@ function Cta({ signedIn, demo }: { signedIn: boolean; demo: ReturnType<typeof us
         <div className="relative">
           <Target className="mx-auto size-10 text-accent" />
           <h2 className="mx-auto mt-6 max-w-2xl text-balance text-[40px] font-bold leading-[1.02] tracking-[-0.04em] text-on-ink sm:text-[56px]">{t("Your hobby deserves a plan.")}</h2>
-          <p className="mx-auto mt-4 max-w-md text-[17px] text-on-ink/70">{t("Two minutes to set up. Your first lesson can be tonight.")}</p>
+          <p className="mx-auto mt-4 max-w-md text-[17px] text-on-ink/70">{t("Two minutes to set up. Your first session can be tonight.")}</p>
           <div className="mt-8 flex flex-wrap justify-center gap-3">
             <Button asChild size="xl" variant="accent">
-              <Link href={signedIn ? "/today" : "/login?mode=signup"}>
+              <Link href={signedIn ? "/today" : "/start"}>
                 {t("Start free")} <ArrowRight />
               </Link>
             </Button>
