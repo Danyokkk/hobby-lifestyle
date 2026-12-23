@@ -1,6 +1,7 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { translate } from "@/lib/i18n";
 import { currentProfile, requireUser } from "@/lib/session";
 import { goalDetail } from "@/server/data";
 import { withEssentials } from "@/server/coach/essentials";
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const user = await requireUser();
   const { id } = await params;
   const detail = await loadGoal(user.id, id);
-  return { title: detail ? detail.goal.hobby : "Goal" };
+  return { title: translate(detail ? detail.goal.hobby : "Hobby", (await currentProfile(user.id)).lang) };
 }
 
 export default async function GoalPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ new?: string; calendar?: string }> }) {
@@ -27,5 +28,5 @@ export default async function GoalPage({ params, searchParams }: { params: Promi
   if (!detail) notFound();
   // The checked go-to resources (Lichess for chess…) lead the library, also for plans made before they existed.
   if (detail.goal.libraryAt) detail.goal.library = withEssentials(detail.goal.hobby, detail.goal.library, profile.lang);
-  return <GoalView detail={detail} fresh={sp.new === "1"} calendarJustConnected={sp.calendar === "1"} google={google} />;
+  return <GoalView detail={detail} fresh={sp.new === "1"} openCalendar={sp.calendar === "1" || sp.calendar === "open"} google={google} />;
 }

@@ -1,5 +1,5 @@
-import { PageSkeleton } from "@/components/app/skeletons";
+import { PanelsSkeleton } from "@/components/app/skeletons";
 
 export default function Loading() {
-  return <PageSkeleton hero={false} />;
+  return <PanelsSkeleton />;
 }

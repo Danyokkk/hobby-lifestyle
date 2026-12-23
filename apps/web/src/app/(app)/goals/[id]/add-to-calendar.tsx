@@ -16,14 +16,14 @@ export function AddToCalendar({ open, onOpenChange, goalId, lessons, google }: {
   const [busy, setBusy] = React.useState(false);
   const [pushNote, setPushNote] = React.useState("");
   return (
-    <Sheet open={open} onOpenChange={onOpenChange} side="center" title={t("Put your plan in your calendar")} description={t("{n} lessons, each with a reminder 15 minutes before.", { n: lessons })}>
+    <Sheet open={open} onOpenChange={onOpenChange} side="center" title={t("Put your plan in your calendar")} description={t("{n} sessions, each with a reminder 15 minutes before.", { n: lessons })}>
       <div className="grid gap-2.5">
         {google ? (
           <div className="flex items-center gap-3 rounded-2xl bg-green-bg p-4 text-green">
             <CalendarCheck2 className="size-5 shrink-0" />
             <div className="text-[14px]">
               <div className="font-semibold">{t("Already in your Google Calendar")}</div>
-              <div className="opacity-80">{t("Planned around your busy times. Move a lesson there and the plan follows.")}</div>
+              <div className="opacity-80">{t("Planned around your busy times. Move a session there and your plan follows.")}</div>
             </div>
           </div>
         ) : (
@@ -43,7 +43,7 @@ export function AddToCalendar({ open, onOpenChange, goalId, lessons, google }: {
             <GoogleCal />
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold text-ink">{t("Google Calendar")}</span>
-              <span className="block text-[13px] text-muted">{t("Two-way sync, and future plans fit around your busy times.")}</span>
+              <span className="block text-[13px] text-muted">{t("Changes go both ways, and new plans fit around your busy times.")}</span>
             </span>
             <span className="rounded-full bg-ink px-3 py-1.5 text-[12px] font-medium text-on-ink">{busy ? "…" : t("Connect")}</span>
           </button>
@@ -54,7 +54,7 @@ export function AddToCalendar({ open, onOpenChange, goalId, lessons, google }: {
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-[15px] font-semibold text-ink">{t("Apple Calendar, Outlook and others")}</span>
-            <span className="block text-[13px] text-muted">{t("Download the lessons as a calendar file (.ics).")}</span>
+            <span className="block text-[13px] text-muted">{t("Download your sessions as a calendar file (.ics).")}</span>
           </span>
         </a>
         {pwa.push !== "on" && pwa.push !== "unknown" && pwa.push !== "unsupported" && (
@@ -71,7 +71,7 @@ export function AddToCalendar({ open, onOpenChange, goalId, lessons, google }: {
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold text-ink">{t("Reminders on this device")}</span>
-              <span className="block text-[13px] text-muted">{pushNote || t("A notification 15 minutes before each lesson.")}</span>
+              <span className="block text-[13px] text-muted">{pushNote || t("A notification 15 minutes before each session.")}</span>
             </span>
           </button>
         )}
