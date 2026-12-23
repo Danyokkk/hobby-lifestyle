@@ -7,7 +7,7 @@ import { Brain, Check, Eye, Lock, Mic, Pause, Play, Plus, RefreshCw, ThumbsDown,
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis } from "recharts";
 import type { adminOverview,
   goalMetrics, aiAdminSettings, knowledgeList, liveConversations, recentUsers, reviewerHeartbeat, reviews } from "@/server/admin-data";
-import { PageHeader } from "@/components/shell/shell";
+import { PageHeader } from "@/components/app/page";
 import { Button } from "@/components/ui/button";
 import { Badge, Input, Label, Segmented, Textarea } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
@@ -16,11 +16,13 @@ import { knowledgeDeleteAction, knowledgeSaveAction, knowledgeStatusAction, live
 
 import type { AppStatistics, FeedRow, Insight } from "@/server/admin-stats";
 import { ActivityTab, InsightsTab, NotifyTab, StatsTab } from "./admin-tabs";
+import { useSave } from "@/lib/use-save";
 
 type Live = Awaited<ReturnType<typeof liveConversations>>;
 type Knowledge = Awaited<ReturnType<typeof knowledgeList>>;
 
 export function AdminUnlock() {
+  const save = useSave();
   const router = useRouter();
   const [pw, setPw] = React.useState("");
   const [bad, setBad] = React.useState(false);
@@ -35,9 +37,11 @@ export function AdminUnlock() {
         className="mt-6 flex gap-2"
         onSubmit={async (e) => {
           e.preventDefault();
-          const ok = await unlockAdminAction(pw);
-          setBad(!ok);
-          if (ok) router.refresh();
+          await save(async () => {
+            const ok = await unlockAdminAction(pw);
+            setBad(!ok);
+            if (ok) router.refresh();
+          });
         }}
       >
         <Input type="password" value={pw} onChange={(e) => setPw(e.target.value)} autoComplete="current-password" />
@@ -106,7 +110,6 @@ export function AdminView({
   return (
     <div>
       <PageHeader
-        eyebrow="Admin"
         title="Admin"
         subtitle="The whole app: statistics, everything people do, what to improve, notifications, and the coach's conversations, learning and settings."
         actions={
@@ -151,10 +154,11 @@ export function AdminView({
             <h2 id="goal-metrics" className="text-[17px] font-semibold text-ink">Is the goal met? Last 7 days</h2>
             <span className="text-[12px] text-muted">Anonymous events: no user ids, names or text.</span>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
             {[
-              ["Onboarding finished", metrics.onboarding, metrics.onboarding ? `${metrics.onboardingSeconds} s to build a plan · ${metrics.onboardingSkipped} steps skipped on average` : "no plans built yet"],
-              ["Planned vs practised", `${metrics.done} / ${metrics.planned}`, metrics.rate === null ? "no sessions were due" : `${metrics.rate}% of due sessions practised`],
+              ["First week seen", metrics.previews, metrics.previews ? `before an account · ${metrics.kept} kept it with one` : "no visitor on /start yet"],
+              ["Plans built", metrics.onboarding, metrics.onboarding ? `${metrics.onboardingSeconds} s each on average` : "no plans built yet"],
+              ["Planned and practised", `${metrics.done} / ${metrics.planned}`, metrics.rate === null ? "no sessions were due" : `${metrics.rate}% of due sessions practised`],
               ["Moved to a new slot", metrics.rescheduled, "missed sessions that rescheduled themselves"],
               ["Coach used", metrics.assistant, `${metrics.voice}% by voice · ${metrics.actions} actions in the app`],
             ].map(([k, v, sub]) => (
@@ -343,6 +347,7 @@ export function AdminView({
 }
 
 function KnowledgeTab({ knowledge }: { knowledge: Knowledge }) {
+  const save = useSave();
   const router = useRouter();
   const [filter, setFilter] = React.useState<"all" | "active" | "pending" | "disabled">("all");
   const [edit, setEdit] = React.useState<{ id?: string; kind: string; title: string; content: string } | null>(null);
@@ -364,10 +369,12 @@ function KnowledgeTab({ knowledge }: { knowledge: Knowledge }) {
             className="card mb-4 space-y-3 overflow-hidden p-5"
             onSubmit={async (e) => {
               e.preventDefault();
-              await knowledgeSaveAction(edit);
-              setEdit(null);
-              toast("Saved. The assistant uses it from the next answer.");
-              router.refresh();
+              await save(async () => {
+                await knowledgeSaveAction(edit);
+                setEdit(null);
+                toast("Saved. The coach uses it from the next answer.");
+                router.refresh();
+              });
             }}
           >
             <div className="grid gap-3 sm:grid-cols-[160px_minmax(0,1fr)]">
@@ -411,19 +418,19 @@ function KnowledgeTab({ knowledge }: { knowledge: Knowledge }) {
             <p className="mt-1 whitespace-pre-wrap text-[14px] text-body">{k.content}</p>
             <div className="mt-4 flex flex-wrap gap-1.5">
               {k.status !== "active" && (
-                <Button size="sm" variant="soft" onClick={async () => { await knowledgeStatusAction(k.id, "active"); router.refresh(); }}>
+                <Button size="sm" variant="soft" onClick={() => save(async () => { await knowledgeStatusAction(k.id, "active"); router.refresh(); })}>
                   <Check /> Approve
                 </Button>
               )}
               {k.status !== "disabled" && (
-                <Button size="sm" variant="ghost" onClick={async () => { await knowledgeStatusAction(k.id, "disabled"); router.refresh(); }}>
+                <Button size="sm" variant="ghost" onClick={() => save(async () => { await knowledgeStatusAction(k.id, "disabled"); router.refresh(); })}>
                   Disable
                 </Button>
               )}
               <Button size="sm" variant="ghost" onClick={() => setEdit({ id: k.id, kind: k.kind, title: k.title, content: k.content })}>
                 Edit
               </Button>
-              <Button size="sm" variant="ghost" className="text-faint" onClick={async () => { await knowledgeDeleteAction(k.id); router.refresh(); }}>
+              <Button size="sm" variant="ghost" className="text-faint" onClick={() => save(async () => { await knowledgeDeleteAction(k.id); router.refresh(); })}>
                 <Trash2 />
               </Button>
             </div>
@@ -436,6 +443,7 @@ function KnowledgeTab({ knowledge }: { knowledge: Knowledge }) {
 }
 
 function SettingsTab({ settings }: { settings: Awaited<ReturnType<typeof aiAdminSettings>> }) {
+  const save = useSave();
   const [s, setS] = React.useState(settings);
   const [saving, setSaving] = React.useState(false);
   const efforts = ["none", "minimal", "low", "medium", "high"];
@@ -445,9 +453,8 @@ function SettingsTab({ settings }: { settings: Awaited<ReturnType<typeof aiAdmin
       onSubmit={async (e) => {
         e.preventDefault();
         setSaving(true);
-        await saveAiSettingsAction(s);
+        if (await save(() => saveAiSettingsAction(s))) toast("Saved. Applies within 15 seconds.");
         setSaving(false);
-        toast("Saved. Applies within 15 seconds.");
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">

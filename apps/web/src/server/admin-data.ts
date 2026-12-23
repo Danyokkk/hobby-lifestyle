@@ -124,7 +124,7 @@ export async function goalMetrics() {
         n: sql<number>`count(*)::int`,
         sum: sql<number>`coalesce(sum((${event.props}->>'count')::int), 0)::int`,
         voice: sql<number>`count(*) filter (where ${event.props}->>'mode' = 'voice')::int`,
-        skipped: sql<number>`coalesce(avg((${event.props}->>'skipped')::numeric), 0)::float`,
+        kept: sql<number>`count(*) filter (where ${event.props}->>'kept' = 'true')::int`,
         ms: sql<number>`coalesce(avg((${event.props}->>'ms')::numeric), 0)::float`,
       })
       .from(event)
@@ -145,7 +145,8 @@ export async function goalMetrics() {
   return {
     onboarding: onboarding?.n ?? 0,
     onboardingSeconds: Math.round((onboarding?.ms ?? 0) / 1000),
-    onboardingSkipped: Math.round((onboarding?.skipped ?? 0) * 10) / 10,
+    previews: by("start_preview")?.n ?? 0,
+    kept: onboarding?.kept ?? 0,
     planned: p.planned,
     done: p.done,
     rate: p.planned ? Math.round((p.done / p.planned) * 100) : null,

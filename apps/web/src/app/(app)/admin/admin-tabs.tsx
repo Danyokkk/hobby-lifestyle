@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge, Input, Label, Segmented, Textarea } from "@/components/ui/primitives";
 import { cn } from "@/lib/utils";
 import { activityFeedAction, broadcastAction, teachCoachAction } from "./actions";
+import { useSave } from "@/lib/use-save";
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : "–");
 const when = (iso: string) => new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" });
@@ -349,6 +350,7 @@ const LEVEL = { high: "bg-red-bg text-red", medium: "bg-amber-bg text-amber", lo
 
 /** What to improve, from the logs. Coach findings can be taught to the coach with one click. */
 export function InsightsTab({ insights }: { insights: Insight[] }) {
+  const save = useSave();
   const [taught, setTaught] = React.useState<Set<string>>(new Set());
   return (
     <div className="space-y-3">
@@ -372,11 +374,12 @@ export function InsightsTab({ insights }: { insights: Insight[] }) {
                 variant={taught.has(i.id) ? "soft" : "outline"}
                 disabled={taught.has(i.id)}
                 onClick={async () => {
-                  const r = await teachCoachAction(i.teach!);
-                  if (r.ok) {
+                  await save(async () => {
+                    const r = await teachCoachAction(i.teach!);
+                    if (!r.ok) return;
                     setTaught((s) => new Set(s).add(i.id));
                     toast("already" in r ? "The coach already has this line." : "Added to the coach's instructions.");
-                  }
+                  });
                 }}
               >
                 <GraduationCap /> {taught.has(i.id) ? "Taught" : "Teach the coach"}
