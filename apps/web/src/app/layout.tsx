@@ -9,12 +9,16 @@ const onest = Onest({ subsets: ["latin", "cyrillic"], variable: "--font-onest", 
 // Code blocks only: never on the critical path.
 const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-jetbrains", display: "swap", preload: false });
 
+// The picture people see when the address is shared in a chat or a post.
+const SHARE = { url: "/share.png", width: 1200, height: 630, alt: "Hobby Lifestyle: learn any hobby in the free time you really have. Beside it, today's guitar lesson in the app." };
+
 export const metadata: Metadata = {
   metadataBase: new URL(BRAND.url),
   title: { default: `${BRAND.name}: learn any hobby with an AI coach`, template: `%s · ${BRAND.name}` },
   description: BRAND.tagline,
   applicationName: BRAND.name,
-  openGraph: { title: BRAND.name, description: BRAND.tagline, url: BRAND.url, siteName: BRAND.name, type: "website" },
+  openGraph: { title: BRAND.name, description: BRAND.tagline, url: BRAND.url, siteName: BRAND.name, type: "website", images: [SHARE] },
+  twitter: { card: "summary_large_image", title: BRAND.name, description: BRAND.tagline, images: [SHARE] },
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192" }], apple: "/apple-touch-icon.png" },
   appleWebApp: { capable: true, title: "Hobby", statusBarStyle: "black-translucent" },
   formatDetection: { telephone: false },
