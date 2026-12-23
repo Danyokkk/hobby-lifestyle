@@ -305,7 +305,7 @@ export const RU: Record<string, string> = {
   "Thanks! Your chats help the assistant learn.": "Спасибо! Ваши чаты помогают ассистенту учиться.",
   "Your chats are no longer used for learning.": "Ваши чаты больше не используются для обучения.",
   "Show me on the leaderboard": "Показывать меня в рейтинге",
-  "Others see your name and XP, nothing else.": "Другие видят только ваше имя и XP.",
+  "Others see your first name and XP, nothing else.": "Другие видят только ваше имя и XP.",
   "Download my data": "Скачать мои данные",
   "Sign-in": "Вход",
   "Passkeys use Face ID, Touch ID or your phone: no password to remember.": "Ключи доступа используют Face ID, Touch ID или телефон: пароль не нужен.",

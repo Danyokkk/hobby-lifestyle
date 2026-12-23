@@ -1,5 +1,6 @@
 import "server-only";
-import { and, asc, desc, eq, gte, lt, lte, or, sql } from "drizzle-orm";
+import { cache } from "react";
+import { and, asc, desc, eq, gt, gte, lt, lte, or, sql } from "drizzle-orm";
 import { XP, hobbyStyle, levelFor } from "@hobby/config";
 import {
   db,
@@ -17,7 +18,7 @@ import {
   googleLink,
   type NotifyPrefs,
 } from "@hobby/db";
-import { addDays, daysBetween, isoDate, parseIso, timeToMinutes, weekStart } from "@/lib/utils";
+import { addDays, daysBetween, isoDate, parseIso, publicName, timeToMinutes, weekStart } from "@/lib/utils";
 import type { GoalInput, PlanDraft, ScheduledSession } from "./planner";
 import { schedule, steps, weeksBetween } from "./planner";
 import { queueCalendarSync } from "./google/queue";
@@ -674,10 +675,14 @@ export async function stats(userId: string) {
   };
 }
 
-/** Real accounts that chose to be on the board, plus the person looking (a demo account sees itself too). */
+/**
+ * Real accounts that chose to be on the board and have earned something, plus the person looking (a demo
+ * account sees itself too). Anyone can open a demo and read this page, so other people appear as a first name
+ * and an initial, without their photo: what Settings promises ("your name and XP, nothing else").
+ */
 export async function leaderboard(limit = 20, viewerId?: string) {
-  const visible = and(eq(profile.showOnLeaderboard, true), eq(user.isDemo, false));
-  return db()
+  const visible = and(eq(profile.showOnLeaderboard, true), eq(user.isDemo, false), gt(profile.xp, 0));
+  const rows = await db()
     .select({ id: user.id, name: user.name, image: user.image, xp: profile.xp, color: profile.avatarColor })
     .from(profile)
     .innerJoin(user, eq(user.id, profile.userId))
@@ -696,6 +701,7 @@ export async function updateProfile(
     assistantLearning: boolean;
     learningNoticeSeen: boolean;
     lang: string;
+  return rows.map((r) => (r.id === viewerId ? r : { ...r, name: publicName(r.name), image: null }));
     city: string;
     toursSeen: string[];
     notifyPrefs: NotifyPrefs;

@@ -44,6 +44,14 @@ export function minutesLabel(min: number, lang = "en"): string {
   return m ? `${h} ${hr} ${m} ${mi}` : `${h} ${hr}`;
 }
 
+/** How a person appears to others: "Maria Ivanova" -> "Maria I.", and an address is never shown. */
+export function publicName(name: string): string {
+  const parts = name.split("@")[0]!.trim().split(/\s+/).filter(Boolean);
+  if (!parts.length) return "Friend";
+  const last = parts.length > 1 ? [...parts.at(-1)!][0] : undefined;
+  return last ? `${parts[0]} ${last.toUpperCase()}.` : parts[0]!;
+}
+
 export function timeToMinutes(hhmm: string): number {
   const [h, m] = hhmm.split(":").map(Number);
   return (h ?? 0) * 60 + (m ?? 0);

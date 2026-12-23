@@ -181,7 +181,7 @@ export function SettingsView({
           <label className="flex items-start justify-between gap-6 rounded-2xl border border-line p-4">
             <span>
               <span className="block font-medium text-ink">{t("Show me on the leaderboard")}</span>
-              <span className="mt-0.5 block text-[14px] text-muted">{t("Others see your name and XP, nothing else.")}</span>
+              <span className="mt-0.5 block text-[14px] text-muted">{t("Others see your first name and XP, nothing else.")}</span>
             </span>
             <Switch checked={board} label={t("Show me on the leaderboard")} onCheckedChange={async (v) => { setBoard(v); await updateProfileAction({ showOnLeaderboard: v }); }} />
           </label>
