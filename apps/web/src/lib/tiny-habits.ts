@@ -16,7 +16,7 @@ const BY_HOBBY: Record<string, [string, IconKey][]> = {
   chess: [["Solve one puzzle", "chess"], ["Review one game move", "chess"], ["Learn one opening move", "chess"]],
   pottery: [["Wedge clay for 3 minutes", "pottery"], ["Sketch one pot idea", "pottery"], ["Look at one maker's work", "pottery"]],
 };
-const ANY: [string, IconKey][] = [["Read one page", "reading"], ["2 minutes of practice", "check"], ["Write one line about today's practice", "check"]];
+const ANY: [string, IconKey][] = [["Read one page", "reading"], ["2 minutes of practice", "check"], ["Write one line about today's session", "check"]];
 
 export function tinyHabits(hobbies: string[], existing: string[], max = 4): { title: string; icon: IconKey }[] {
   const have = new Set(existing.map((x) => x.trim().toLowerCase()));

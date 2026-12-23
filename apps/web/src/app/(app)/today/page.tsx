@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { requireUser } from "@/lib/session";
+import { pageTitle } from "@/lib/page-title";
 import { dashboard } from "@/server/data";
 import { TodayView } from "./today-view";
 
-export const metadata = { title: "Today" };
+export const generateMetadata = pageTitle("Today");
 
 export default async function TodayPage() {
   const user = await requireUser();
