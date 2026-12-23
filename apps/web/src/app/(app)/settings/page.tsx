@@ -1,12 +1,13 @@
 import { requireUser, currentProfile } from "@/lib/session";
 import { SettingsView } from "./settings-view";
+import { signInWays } from "@/server/account";
 import { recentSignIns } from "@/server/activity";
 
 export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   const user = await requireUser();
-  const [profile, signIns] = await Promise.all([currentProfile(user.id), recentSignIns(user.id)]);
+  const [profile, signIns, ways] = await Promise.all([currentProfile(user.id), recentSignIns(user.id), signInWays(user.id)]);
   return (
     <SettingsView
       user={{ name: user.name, email: user.email, isDemo: user.isDemo }}
@@ -20,6 +21,7 @@ export default async function SettingsPage() {
         notifyPrefs: profile.notifyPrefs,
       }}
       signIns={signIns}
+      ways={ways}
     />
   );
 }

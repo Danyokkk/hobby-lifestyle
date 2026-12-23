@@ -11,6 +11,7 @@ import { ChevronsLeft, LogOut, Moon, Plus, Settings, Shield, Sparkles, Sun, type
 import { openAssistant } from "@/components/assistant/bus";
 import { BRAND } from "@hobby/config";
 import { signOut } from "@/lib/auth-client";
+import { forgetDevice } from "@/lib/device-data";
 import { logSignOutAction } from "@/app/actions";
 import { cn, shownEmail } from "@/lib/utils";
 import { AnimatedIcon, FlameIcon } from "@/components/ui/animated-icon";
@@ -354,9 +355,7 @@ function UserMenu({ user, collapsed, compact }: { user: ShellUser; collapsed: bo
             onSelect={async () => {
               await logSignOutAction().catch(() => {});
               await signOut();
-              // Forget the pages kept for offline use (Today, lessons) and any unsent offline lessons.
-              navigator.serviceWorker?.controller?.postMessage({ type: "clear-pages" });
-              localStorage.removeItem("hl.pending");
+              forgetDevice();
               router.push("/");
               router.refresh();
             }}

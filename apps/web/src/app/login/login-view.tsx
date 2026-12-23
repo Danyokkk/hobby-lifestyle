@@ -22,7 +22,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
   const [email, setEmail] = React.useState("");
   const [password, setPassword] = React.useState("");
   const [busy, setBusy] = React.useState<string | null>(null);
-  const [problem, setProblem] = React.useState(error ? "Google sign-in did not finish. Try again." : "");
+  const [problem, setProblem] = React.useState(googleProblem(error));
   const [emailOpen, setEmailOpen] = React.useState(false);
   // Opened by an AI app (ChatGPT, Claude…) to connect: show who is asking; signing in continues there.
   const oauth = useClientValue(() => /[?&]client_id=/.test(location.search) && /[?&]sig=/.test(location.search), false);
@@ -39,10 +39,15 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setProblem("");
+    // The name greets them and shows on the leaderboard: never make one out of their address.
+    if (mode === "signup" && !name.trim()) {
+      setProblem("Tell us your name first.");
+      return;
+    }
     setBusy("email");
     const r =
       mode === "signup"
-        ? await signUp.email({ name: name.trim() || email.split("@")[0]!, email: email.trim(), password })
+        ? await signUp.email({ name: name.trim(), email: email.trim(), password })
         : await signIn.email({ email: email.trim(), password });
     setBusy(null);
     if (r.error) {
@@ -226,7 +231,7 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
 
             <AnimatePresence>
               {problem && (
-                <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 rounded-2xl bg-red-bg px-4 py-2.5 text-[14px] text-red">
+                <motion.p role="alert" initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-3 rounded-2xl bg-red-bg px-4 py-2.5 text-[14px] text-red">
                   {problem}
                 </motion.p>
               )}
@@ -247,6 +252,14 @@ export function LoginView({ google, initialMode, error }: { google: boolean; ini
       <AuthArt />
     </div>
   );
+}
+
+/** What to do next, not just that it failed: an account made with a password is never opened by Google alone. */
+function googleProblem(error: string): string {
+  if (!error) return "";
+  if (/not_linked|unable_to_link/.test(error)) return "This email already has an account with a password. Sign in with the password; then you can connect Google in Connections.";
+  if (/access_denied/.test(error)) return "You closed the Google window before allowing it. Try again, or sign in another way.";
+  return "Google sign-in did not finish. Try again.";
 }
 
 /** A label for the passkey in the person's password manager. */

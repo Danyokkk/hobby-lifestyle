@@ -119,6 +119,14 @@ function createAuth() {
         role: { type: "string", input: false, defaultValue: "user" },
         isDemo: { type: "boolean", input: false, defaultValue: false },
       },
+      // Settings → Delete my account. Deleting the user removes everything they made (foreign keys cascade).
+      deleteUser: {
+        enabled: true,
+        beforeDelete: async (u) => {
+          const { revokeGoogle } = await import("@/server/account");
+          await revokeGoogle(u.id);
+        },
+      },
     },
     session: {
       expiresIn: 60 * 60 * 24 * 30,

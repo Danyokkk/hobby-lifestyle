@@ -4,7 +4,7 @@ export const metadata = { title: "Privacy" };
 
 export default function Privacy() {
   return (
-    <LegalPage title="Privacy policy" updated="12 December 2026">
+    <LegalPage title="Privacy policy" updated="23 December 2026">
       <p>Hobby Lifestyle helps you plan and practise hobbies. This page explains what we keep, why, and how you stay in control.</p>
       <h2>What we keep</h2>
       <ul>
@@ -27,7 +27,7 @@ export default function Privacy() {
         <li>We do not share your data except with the services needed to run the app (hosting, database, AI provider, Google when you connect it).</li>
       </ul>
       <h2>Your rights</h2>
-      <p>You can download everything we keep about you (Settings → Download my data), change it, or ask us to delete your account. Demo accounts are deleted automatically after 7 days.</p>
+      <p>You can download everything we keep about you (Settings → Download my data), change it, or delete your account and everything in it yourself (Settings → Delete my account). Demo accounts are deleted automatically after 7 days.</p>
       <h2>Contact</h2>
       <p>Questions: through <a className="underline" href="https://daan1k.xyz">daan1k.xyz</a>.</p>
     </LegalPage>

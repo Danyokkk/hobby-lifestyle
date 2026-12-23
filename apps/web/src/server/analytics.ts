@@ -9,6 +9,7 @@ import { db, event, newId } from "@hobby/db";
 export type EventName =
   | "onboarding_completed"
   | "session_planned"
+  | "account_deleted"
   | "session_completed"
   | "session_skipped"
   | "session_rescheduled"

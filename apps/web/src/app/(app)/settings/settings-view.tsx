@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input, Label, Segmented, Switch } from "@/components/ui/primitives";
 import { startTour } from "@/components/tour/bus";
 import { cn, DAY_NAMES, shownEmail } from "@/lib/utils";
+import { DeleteAccount, SignInSafety } from "./account";
 
 type Slot = { day: number; start: string; end: string };
 const PARTS = [
@@ -41,10 +42,12 @@ export function SettingsView({
   user,
   profile,
   signIns,
+  ways,
 }: {
   user: { name: string; email: string; isDemo: boolean };
   profile: { freeSlots: Slot[]; sessionMinutes: number; assistantLearning: boolean; showOnLeaderboard: boolean; lang: string; timezone: string; notifyPrefs: NotifyPrefs };
   signIns: SignIn[];
+  ways: { password: boolean; google: boolean };
 }) {
   const t = useT();
   const router = useRouter();
@@ -204,6 +207,7 @@ export function SettingsView({
           }}
         >
           <Fingerprint /> {t("Add a passkey")}</Button>
+        {!user.isDemo && <SignInSafety hasPassword={ways.password} />}
         <RecentSignIns rows={signIns} />
       </Section>
 
@@ -229,6 +233,13 @@ export function SettingsView({
           ))}
         </div>
       </Section>
+
+      {/* A demo removes itself after 7 days. */}
+      {!user.isDemo && (
+        <Section title={t("Delete account")} hint={t("Removes your account and everything in it, for good.")}>
+          <DeleteAccount hasPassword={ways.password} hasGoogle={ways.google} />
+        </Section>
+      )}
     </div>
   );
 }
