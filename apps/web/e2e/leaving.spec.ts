@@ -23,6 +23,18 @@ test("a file cancelled by leaving the page does not pull you back", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
+test("the welcome tour stays closed, even when the next page cuts off the save", async ({ page }) => {
+  await page.route("**/today", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
+  await page.goto("/today");
+  const tour = page.getByText(/Live tutorial/);
+  await expect(tour).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(tour).toBeHidden();
+  await page.goto("/today");
+  await page.waitForTimeout(3000);
+  await expect(tour).toBeHidden();
+});
+
 test("a file that is really missing still reloads the page, once", async ({ page }) => {
   let loads = 0;
   page.on("load", () => loads++);

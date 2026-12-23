@@ -46,6 +46,16 @@ function findTarget(name: string): HTMLElement | null {
   return all.find((el) => el.getClientRects().length > 0) ?? null;
 }
 
+/** Also remembered on this device: moving on right after closing the tour can cut off the save to the account. */
+const deviceKey = (name: string) => `hl.tour.${name}`;
+const closedHere = (name: string) => {
+  try {
+    return localStorage.getItem(deviceKey(name)) === "closed";
+  } catch {
+    return false;
+  }
+};
+
 export function TourHost({ seen }: { seen: string[] }) {
   const t = useT();
   const router = useRouter();
@@ -67,6 +77,11 @@ export function TourHost({ seen }: { seen: string[] }) {
   const appSeen = seen.includes("app");
   React.useEffect(() => {
     if (autoStarted.current || pathname !== "/today" || appSeen) return;
+    if (closedHere("app")) {
+      autoStarted.current = true;
+      markTourSeenAction("app").catch(() => {});
+      return;
+    }
     const t = setTimeout(() => {
       autoStarted.current = true;
       setTour({ name: "app", index: 0 });
@@ -115,8 +130,15 @@ export function TourHost({ seen }: { seen: string[] }) {
   }, [step, pathname, router]);
 
   const close = React.useCallback(() => {
-    // Best effort: if it does not save (say, the next page cut it off), the tour is offered again later.
-    if (tour) markTourSeenAction(tour.name).catch(() => {});
+    if (tour) {
+      try {
+        localStorage.setItem(deviceKey(tour.name), "closed");
+      } catch {
+        /* private mode: the account still remembers it */
+      }
+      // If the next page cuts this off, the device remembers and saves it again on the next visit to Today.
+      markTourSeenAction(tour.name).catch(() => {});
+    }
     setTour(null);
     setRect(null);
   }, [tour]);
