@@ -5,6 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ease } from "@/lib/motion";
+import { useT } from "@/lib/i18n-client";
 
 /* ------------------------------------------------------------ Inputs */
 
@@ -188,6 +189,7 @@ export function Sheet({
   side?: "right" | "center";
   className?: string;
 }) {
+  const t = useT();
   return (
     <D.Root open={open} onOpenChange={onOpenChange}>
       <AnimatePresence>
@@ -225,7 +227,7 @@ export function Sheet({
                       <D.Description className="sr-only">{title}</D.Description>
                     )}
                   </div>
-                  <D.Close aria-label="Close" className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-wash hover:text-ink">
+                  <D.Close aria-label={t("Close")} className="grid size-9 shrink-0 place-items-center rounded-full text-muted transition hover:bg-wash hover:text-ink">
                     <X className="size-[18px]" />
                   </D.Close>
                 </div>
@@ -310,7 +312,7 @@ export function Segmented<T extends string>({
           type="button"
           onClick={() => onChange(o.value)}
           className={cn(
-            "relative h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors",
+            "relative h-8 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors",
             fill && "h-10 flex-1 text-[14px]",
             value === o.value ? "text-on-ink" : "text-muted hover:text-ink",
           )}
