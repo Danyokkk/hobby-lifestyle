@@ -1,15 +1,21 @@
 "use client";
 import * as React from "react";
 import { Logo } from "@/components/shell/logo";
-import { reloadForChunkError } from "@/lib/chunk-reload";
+import { reloadCanFix, reloadForChunkError } from "@/lib/chunk-reload";
 
 /** Any page that crashes shows this instead of a blank screen; a missing code file just reloads. */
 export default function ErrorPage({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-  const reloading = React.useRef(false);
+  // About to reload by itself: no alarm for something that fixes itself in a moment.
+  const [healing] = React.useState(() => reloadCanFix(error));
   React.useEffect(() => {
-    reloading.current = reloadForChunkError(error);
-    if (!reloading.current) console.error(error);
+    if (!reloadForChunkError(error)) console.error(error);
   }, [error]);
+  if (healing)
+    return (
+      <main className="grid min-h-dvh place-items-center bg-surface" role="status" aria-label="Loading">
+        <Logo size={56} />
+      </main>
+    );
   return (
     <main className="grid min-h-dvh place-items-center bg-surface px-6 text-center">
       <div>
