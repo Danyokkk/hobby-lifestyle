@@ -15,7 +15,7 @@ function literals(pages: "app" | "public"): Set<string> {
       else if (/\.tsx?$/.test(f) && !/(i18n-client|public-lang)\.tsx$/.test(p)) {
         const s = fs.readFileSync(p, "utf8");
         if (s.includes("usePublicT(") !== (pages === "public")) continue;
-        for (const m of s.matchAll(/\b(?:t|tr|translate)\(\s*("(?:[^"\\]|\\.)*")/g)) keys.add(JSON.parse(m[1]!));
+        for (const m of s.matchAll(/\b(?:t|tr|translate|pageTitle)\(\s*("(?:[^"\\]|\\.)*")/g)) keys.add(JSON.parse(m[1]!));
       }
     }
   };
@@ -30,6 +30,19 @@ describe("Russian interface", () => {
     const open = literals("public");
     expect(open.size).toBeGreaterThan(50);
     expect([...open].filter((k) => !(k in PUBLIC_RU))).toEqual([]);
+  });
+  it("has no pop-up message that skips the translation (the admin page is English only)", () => {
+    const plain: string[] = [];
+    const walk = (dir: string) => {
+      for (const f of fs.readdirSync(dir)) {
+        const p = path.join(dir, f);
+        if (f === "admin") continue;
+        if (fs.statSync(p).isDirectory()) walk(p);
+        else if (/\.tsx?$/.test(f)) for (const m of fs.readFileSync(p, "utf8").matchAll(/toast(?:\.\w+)?\(\s*["'`][A-Za-z][^\n]{0,60}|description: ["'`][A-Z][^\n]{0,60}\.\.\.action/g)) plain.push(`${f}: ${m[0]}`);
+      }
+    };
+    walk(SRC);
+    expect(plain).toEqual([]);
   });
   it("keeps placeholders in both languages", () => {
     for (const [en, ru] of Object.entries(RU)) {
