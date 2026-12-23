@@ -18,6 +18,7 @@ import { PublicLangProvider, usePublicLang, usePublicT } from "@/lib/public-lang
 import { PUBLIC_RU } from "@/lib/i18n-public";
 import { LangSwitch } from "@/components/shell/lang-switch";
 import type { Lang } from "@/lib/i18n";
+import { parseChoices, rawChoices } from "@/lib/start-choices";
 
 type Props = { google: boolean; initialMode: "signin" | "signup"; error: string };
 
@@ -45,6 +46,10 @@ function SignIn({ google, initialMode, error }: Props) {
   // Opened by an AI app (ChatGPT, Claude…) to connect: show who is asking; signing in continues there.
   const oauth = useClientValue(() => /[?&]client_id=/.test(location.search) && /[?&]sig=/.test(location.search), false);
   const [appName, setAppName] = React.useState("");
+  // They built a plan on /start and pressed "Keep this plan": it is made right after they are in.
+  const raw = useClientValue(rawChoices, "");
+  const kept = React.useMemo(() => parseChoices(raw), [raw]);
+  const home = kept ? "/new" : "/today";
   React.useEffect(() => {
     if (!oauth) return;
     const id = new URLSearchParams(location.search).get("client_id") ?? "";
@@ -79,7 +84,7 @@ function SignIn({ google, initialMode, error }: Props) {
       return;
     }
     if (oauth) return; // the sign-in continues the AI app's connect flow (the auth client redirects)
-    router.push(mode === "signup" ? "/new" : "/today");
+    router.push(mode === "signup" ? "/new" : home);
     router.refresh();
   };
 
@@ -156,8 +161,19 @@ function SignIn({ google, initialMode, error }: Props) {
         {/* Auto margins centre it, and on short phones it scrolls from the top instead of being clipped. */}
         <div className="flex min-h-0 flex-1 flex-col overflow-y-auto py-5">
           <div className="m-auto w-full max-w-[400px]">
-            <h1 className="text-[34px] font-semibold leading-[1.05] tracking-[-0.04em] text-ink sm:text-[44px]">{mode === "signup" ? t("Start your hobby") : t("Welcome back")}</h1>
-            <p className="mt-2 text-muted">{mode === "signup" ? t("Free. A plan that fits your free time.") : t("Your sessions are waiting.")}</p>
+            <h1 className="title">{mode === "signup" ? (kept ? t("Keep your plan") : t("Create your account")) : t("Welcome back")}</h1>
+            <p className="mt-3 text-[16px] leading-relaxed text-muted">{mode === "signup" ? (kept ? t("One last step: an account, so your plan is here tomorrow too.") : t("Free. A plan that fits your free time.")) : t("Your sessions are waiting.")}</p>
+            {kept && !oauth && (
+              <div className="mt-6 flex items-center gap-3.5 rounded-[20px] border border-line bg-surface-2 p-4" data-ai-id="kept-plan">
+                <HobbyIcon name={kept.hobby} size="md" />
+                <span className="min-w-0">
+                  <span className="block break-words text-[15px] font-medium text-ink">{kept.target}</span>
+                  <span className="block text-[14px] text-muted">
+                    {t(kept.hobby)}, {kept.perWeek} × {kept.minutes} {t("min a week")}
+                  </span>
+                </span>
+              </div>
+            )}
             {oauth && (
               <p className="mt-4 rounded-2xl bg-accent-wash px-4 py-3 text-[14px] text-accent-deep">
                 {t("Sign in to connect")} <b>{appName || t("your AI app")}</b> {t("to Hobby Lifestyle. You will be asked to allow it next.")}
@@ -187,7 +203,7 @@ function SignIn({ google, initialMode, error }: Props) {
                   loading={busy === "google"}
                   onClick={async () => {
                     setBusy("google");
-                    await signIn.social({ provider: "google", callbackURL: "/today", newUserCallbackURL: "/new", errorCallbackURL: "/login?error=google" });
+                    await signIn.social({ provider: "google", callbackURL: home, newUserCallbackURL: "/new", errorCallbackURL: "/login?error=google" });
                   }}
                 >
                   <GoogleMark /> {t("Continue with Google")}
@@ -205,7 +221,7 @@ function SignIn({ google, initialMode, error }: Props) {
                     setBusy(null);
                     if (r?.error) setProblem("No passkey found for this device. Sign in another way, or create an account with a passkey.");
                     else if (!oauth) {
-                      router.push("/today");
+                      router.push(home);
                       router.refresh();
                     }
                   }}
@@ -223,18 +239,18 @@ function SignIn({ google, initialMode, error }: Props) {
                     <Button type="submit" size="lg" loading={busy === "create-passkey"}>
                       <Fingerprint /> {t("Create passkey")}
                     </Button>
-                    <p className="text-center text-[12px] text-faint">{t("No password to remember: Face ID, Touch ID or your phone.")}</p>
+                    <p className="text-center text-[13px] text-muted">{t("No password to remember: Face ID, Touch ID or your phone.")}</p>
                   </form>
                   <div className="mt-4">
                     {emailOpen ? (
                       <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} className="overflow-hidden">
-                        <div className="mb-3 flex items-center gap-3 text-[12px] text-faint">
+                        <div className="mb-3 flex items-center gap-3 text-[13px] text-muted">
                           <span className="h-px flex-1 bg-line" /> {t("or with email")} <span className="h-px flex-1 bg-line" />
                         </div>
                         {emailForm}
                       </motion.div>
                     ) : (
-                      <button type="button" onClick={() => setEmailOpen(true)} className="w-full py-2.5 text-center text-[13px] text-muted transition hover:text-ink">
+                      <button type="button" onClick={() => setEmailOpen(true)} className="w-full py-2.5 text-center text-[14px] text-muted transition hover:text-ink">
                         {t("Use email and password instead")}
                       </button>
                     )}
@@ -242,7 +258,7 @@ function SignIn({ google, initialMode, error }: Props) {
                 </motion.div>
               ) : (
                 <motion.div key="signin" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.25, ease }}>
-                  <div className="my-5 flex items-center gap-3 text-[12px] text-faint">
+                  <div className="my-5 flex items-center gap-3 text-[13px] text-muted">
                     <span className="h-px flex-1 bg-line" /> {t("or with email")} <span className="h-px flex-1 bg-line" />
                   </div>
                   {emailForm}
@@ -258,7 +274,7 @@ function SignIn({ google, initialMode, error }: Props) {
               )}
             </AnimatePresence>
 
-            <button onClick={demo} disabled={busy !== null} hidden={oauth} className="group mx-auto mt-5 flex items-center justify-center gap-2 text-[14px] font-medium text-accent-deep">
+            <button onClick={demo} disabled={busy !== null} hidden={oauth || Boolean(kept)} className="group mx-auto mt-5 flex items-center justify-center gap-2 text-[14px] font-medium text-accent-deep">
               <span className="grid size-7 place-items-center rounded-full bg-accent-wash transition group-hover:bg-accent group-hover:text-on-accent">
                 {busy === "demo" ? <span className="size-3 animate-spin rounded-full border-2 border-current border-t-transparent" /> : <Play className="size-3 fill-current" />}
               </span>
@@ -266,7 +282,7 @@ function SignIn({ google, initialMode, error }: Props) {
             </button>
           </div>
         </div>
-        <p className="shrink-0 text-center text-[12px] text-faint">
+        <p className="shrink-0 text-center text-[13px] text-muted">
           {t("By continuing you agree to the")} <Link href="/terms" hrefLang="en" className="underline">{t("terms")}</Link> {t("and")} <Link href="/privacy" hrefLang="en" className="underline">{t("privacy policy")}</Link>.
         </p>
       </div>
@@ -278,7 +294,7 @@ function SignIn({ google, initialMode, error }: Props) {
 /** What to do next, not just that it failed: an account made with a password is never opened by Google alone. */
 function googleProblem(error: string): string {
   if (!error) return "";
-  if (/not_linked|unable_to_link/.test(error)) return "This email already has an account with a password. Sign in with the password; then you can connect Google in Connections.";
+  if (/not_linked|unable_to_link/.test(error)) return "This email already has an account with a password. Sign in with the password; then you can connect Google in Connected apps.";
   if (/access_denied/.test(error)) return "You closed the Google window before allowing it. Try again, or sign in another way.";
   return "Google sign-in did not finish. Try again.";
 }
@@ -336,10 +352,7 @@ function AuthArt() {
         </div>
       </div>
       <div className="absolute inset-x-0 bottom-0 p-12">
-        <p className="max-w-md text-[26px] font-semibold leading-tight tracking-[-0.03em] text-white">
-          {t("“It tells me exactly what to practise tonight, and it is already in my calendar.”")}
-        </p>
-        <p className="mt-3 text-[14px] text-white/60">{t("How Hobby Lifestyle should feel, every evening.")}</p>
+        <p className="max-w-md text-balance text-[32px] font-semibold leading-[1.08] tracking-[-0.04em] text-white">{t("Open it, press start, practise. The planning is already done.")}</p>
       </div>
     </div>
   );

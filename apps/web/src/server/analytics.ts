@@ -7,6 +7,7 @@ import { db, event, newId } from "@hobby/db";
  * labels and small numbers. Fire and forget: analytics never slows down or breaks the app.
  */
 export type EventName =
+  | "start_preview"
   | "onboarding_completed"
   | "session_planned"
   | "account_deleted"
