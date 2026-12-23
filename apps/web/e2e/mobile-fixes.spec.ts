@@ -72,8 +72,8 @@ test("coach on a phone: when it opens a page, its reply stays readable, with Ope
   await panel.getByRole("button", { name: "Send" }).click();
   await page.waitForURL("**/habits");
   await expect(panel).toBeHidden();
-  const note = page.locator("[data-sonner-toast]", { hasText: "Your coach" });
-  await expect(note).toContainText("Opening it now.");
+  const note = page.locator("[data-sonner-toast]", { hasText: "Opening it now." });
+  await expect(note).toContainText("Your coach");
   await note.getByRole("button", { name: "Open chat" }).click();
   await expect(panel).toBeVisible();
   await expect(panel).toContainText("Opening it now.");

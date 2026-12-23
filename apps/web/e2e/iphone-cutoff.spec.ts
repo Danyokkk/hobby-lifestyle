@@ -7,7 +7,8 @@ test.use({ ...devices["iPhone 15"] });
 
 test("closing the tutorial and moving on at once leaves no unhandled error", async ({ page }) => {
   const errs: string[] = [];
-  page.on("pageerror", (e) => errs.push(e.message));
+  // "…due to access control checks" is how WebKit reports a page fetched ahead of time and cut off: not the app's.
+  page.on("pageerror", (e) => !/ due to access control checks\.$/.test(e.message) && errs.push(e.message));
   await page.goto("/");
   await page.getByRole("button", { name: /Try the live demo/ }).first().click();
   await page.waitForURL("**/today", { timeout: 60_000 });
