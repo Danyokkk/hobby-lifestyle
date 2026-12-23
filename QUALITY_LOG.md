@@ -83,7 +83,7 @@ Today had 47 to 53 things to tap and was almost four phone screens long.
 | P2 | Browser tab titles, the error pages and the level-up message were English in the Russian app | Translated; a test now fails on any pop-up message that skips the translation |
 
 Results, on a local production build with its own database:
-- Types and lint clean, 142 unit tests.
+- Types and lint clean, 144 unit tests.
 - Full Chrome suite: 81 tests. In the last full run 79 passed; two ran out of time while the computer was busy with other programs, and passed 3 of 3 when repeated alone. In the full run before it, all passed.
 - After the last change (where the week opens on a phone) the plan, flow, phone and layout tests ran again: 18 of 18.
 - iPhone sweep in WebKit, strict: 5 of 5, no findings, no console errors.

@@ -90,8 +90,17 @@ function midSentence(title: string, sentence: string): string {
   return title.charAt(0).toLowerCase() + title.slice(1);
 }
 
+/**
+ * The language a plan is written in: the app's own, also when the goal is an English song title in the Russian app.
+ * A goal written in Russian gets a Russian plan in the English app too.
+ */
+export function planLang(target: string, app: "en" | "ru"): "en" | "ru" {
+  return app === "ru" || /[а-яё]/i.test(target) ? "ru" : "en";
+}
+
 /** A complete plan from the built-in knowledge, in the person's language: instant, and works without the AI. */
-export function builtinDraft(input: GoalInput, weeks: number, lang: "en" | "ru" = "en"): PlanDraft {
+export function builtinDraft(input: GoalInput, weeks: number, app: "en" | "ru" = "en"): PlanDraft {
+  const lang = planLang(input.target, app);
   const name = builtinName(input.hobby);
   const entry = catalog.catalog[name] ?? null;
   const say = (en: string, ru: string) => (lang === "ru" ? ru : en);
@@ -203,13 +212,13 @@ function occurrences(slots: FreeSlot[], from: string, to: string): { date: strin
   return out.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
 }
 
-/** `n` items spread evenly over a list. */
 /** `n` of the list, evenly, always with the first and the last: a plan with too little time still reaches its goal. */
 function thin<T>(list: T[], n: number): T[] {
   if (n >= list.length) return list;
   if (n < 2) return list.slice(0, n);
   return Array.from({ length: n }, (_, i) => list[Math.round((i * (list.length - 1)) / (n - 1))]!);
 }
+/** `n` items spread evenly over a list. */
 function spread<T>(list: T[], n: number): T[] {
   if (n >= list.length) return list;
   return Array.from({ length: n }, (_, i) => list[Math.floor((i * list.length) / n)]!);
@@ -274,7 +283,7 @@ export function schedule(draft: PlanDraft, input: GoalInput, start: string, busy
 
 const PLANNER_INSTRUCTIONS = `You are the planner of Hobby Lifestyle, an AI hobby coach.
 Design a progressive, realistic curriculum that takes this learner from their level to their goal by the deadline.
-Write in the same language as the goal. Be concrete: real exercises, drills, songs, techniques, numbers (tempo, reps, distances, minutes).
+Write every text in the language the request names. Be concrete: real exercises, drills, songs, techniques, numbers (tempo, reps, distances, minutes).
 
 Output format: JSON Lines. One compact JSON object per line, no markdown, no code fences, nothing else.
 Line 1: {"type":"summary","text":"<2 sentences: the approach and what they will be able to do>"}
@@ -347,8 +356,8 @@ function looseSession(x: unknown): SessionDraft | null {
  * time, so one stream is faster than parallel calls.) Weeks the AI misses or gets wrong are filled
  * from the built-in plan, so the result is always complete.
  */
-export async function* aiDraft(input: GoalInput, weeks: number, signal?: AbortSignal, lang: "en" | "ru" = "en"): AsyncGenerator<PlanEvent, PlanDraft> {
-  const fallback = builtinDraft(input, weeks, lang);
+export async function* aiDraft(input: GoalInput, weeks: number, signal?: AbortSignal, app: "en" | "ru" = "en"): AsyncGenerator<PlanEvent, PlanDraft> {
+  const fallback = builtinDraft(input, weeks, app);
   const draft: PlanDraft = { summary: fallback.summary, weeks: [], skills: fallback.skills, habits: fallback.habits };
   const s = await aiSettings();
   if (!s.key) {
@@ -359,6 +368,7 @@ export async function* aiDraft(input: GoalInput, weeks: number, signal?: AbortSi
   const trusted = essentialsPrompt(input.hobby);
   const prompt = `Hobby: ${input.hobby}
 Goal: ${input.target}
+Language: ${planLang(input.target, app) === "ru" ? "Russian" : "English, unless the goal is a sentence in another language (a song or book title is not)"}
 Current level: ${input.level}
 Weeks: ${weeks} (today ${isoDate()}, deadline ${input.deadline})
 Sessions per week: ${input.perWeek}

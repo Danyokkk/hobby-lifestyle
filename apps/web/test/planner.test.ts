@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { builtinDraft, schedule, weeksBetween, type GoalInput } from "@/server/planner";
+import { builtinDraft, planLang, schedule, weeksBetween, type GoalInput } from "@/server/planner";
 import { HOBBIES } from "@hobby/config";
 import { phaseOf } from "@/lib/lesson";
 import { pastToday } from "@/server/planner/answers";
@@ -33,6 +33,16 @@ describe("weeksBetween", () => {
     expect(weeksBetween(TODAY, TODAY)).toBe(1);
     expect(weeksBetween(TODAY, addDays(TODAY, 13))).toBe(2);
     expect(weeksBetween(TODAY, addDays(TODAY, 1000))).toBe(26);
+  });
+});
+
+describe("the language of a plan", () => {
+  it("is the app's, also for a goal that is an English title", () => {
+    expect(planLang("Wonderwall", "ru")).toBe("ru");
+    expect(planLang("Wonderwall", "en")).toBe("en");
+  });
+  it("follows a goal written in Russian in the English app", () => {
+    expect(planLang("Сыграть 5 песен у костра", "en")).toBe("ru");
   });
 });
 

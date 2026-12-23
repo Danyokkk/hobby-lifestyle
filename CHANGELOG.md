@@ -36,6 +36,7 @@ Addresses, accounts, plans, connected apps and calendars all keep working. No da
 - Ticking a habit and leaving at once no longer raises an error in Safari.
 - A coach comment touched the clock on the smallest phones.
 - On phones the week view opened with tonight's session hidden behind the tab bar.
+- In the Russian app, a goal with an English title (a song, for example) got its AI plan in English.
 - An interval run was announced as a warm-up on the session screen.
 - Finished sessions were too pale to read in the week view.
 - "Page not found", "Something went wrong" and the level-up message were in English only.

@@ -95,3 +95,4 @@ Choices made without asking, with the reason for each (the final pass was autono
 | 89 | All ten hobbies of the first screen have their own built-in lessons in English and Russian; any other hobby gets general ones in both. | These lessons are the first week a visitor sees. Six hobbies started with the same general text, and Russian existed for two. |
 | 90 | Plans made through ChatGPT or Claude, and ten-minute sessions, are written in the language of the account. | They were always in English, also in a Russian app. |
 | 91 | The coach, the tour and other floating layers live beside the page, not inside it. | Inside, the phone's tab bar covered the coach's Send button. |
+| 92 | A plan is written in the app's language, whatever the goal is called; a goal written in Russian gets a Russian plan in the English app too. | "Wonderwall" in the Russian app gave a Russian first week and then an English plan. |
