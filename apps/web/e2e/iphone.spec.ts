@@ -1,4 +1,5 @@
 import { devices, expect, test, type Page } from "@playwright/test";
+import { startDemo } from "./helpers";
 import path from "node:path";
 
 /**
@@ -9,8 +10,8 @@ import path from "node:path";
 test.skip(!process.env.IPHONE, "Set IPHONE=1 (WebKit must be installed: npx playwright install webkit).");
 
 const PHONES = ["iPhone SE", "iPhone 15", "iPhone 15 Pro Max"] as const;
-const PUBLIC = ["/", "/login", "/login?mode=signup", "/privacy"];
-const APP = ["/today", "/calendar?view=week", "/calendar?view=day", "/calendar?view=month", "/calendar?view=agenda", "/goals", "GOAL", "/habits", "/stats", "/community", "/connections", "/settings", "/new", "/lesson/next"];
+const PUBLIC = ["/", "/login", "/login?mode=signup", "/start", "/privacy"];
+const APP = ["/today", "/calendar?view=week", "/calendar?view=day", "/calendar?view=month", "/calendar?view=agenda", "/goals", "GOAL", "/habits", "/stats", "/community", "/connections", "/settings", "/notifications", "/new", "/lesson/next"];
 
 async function audit(page: Page) {
   return page.evaluate(() => {
@@ -75,12 +76,7 @@ for (const phone of PHONES) {
         await page.goto(p);
         await check(p);
       }
-      await page.goto("/");
-      await page.getByRole("button", { name: /Try the live demo/ }).first().click();
-      await page.waitForURL("**/today", { timeout: 60_000 });
-      const tour = page.getByText(/Live tutorial/);
-      await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-      if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
+      await startDemo(page);
       for (const p of APP) {
         if (p === "GOAL") {
           await page.goto("/goals");
@@ -91,7 +87,7 @@ for (const phone of PHONES) {
       }
       // The coach, in chat and in Talk mode.
       await page.goto("/today");
-      await page.locator('[data-ai-id="ask-coach"]').click();
+      await page.locator('[data-tour="assistant"]').filter({ visible: true }).first().click();
       await check("coach");
       console.log(`${phone}: ${report.length} findings, ${errors.length} console errors`);
       for (const r of [...new Set(report)]) console.log("  ", r);

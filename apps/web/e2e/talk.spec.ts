@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openCoach, startDemo } from "./helpers";
 
 /**
  * Talk mode: a spoken conversation with the coach. Headless browsers have no microphone or voices, so speech
@@ -51,22 +52,13 @@ async function fakeVoice(page: Page, said: string) {
   }, said);
 }
 
-async function startDemo(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).first().click();
-  await page.waitForURL("**/today");
-  const tour = page.getByText(/Live tutorial/);
-  await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-  if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-}
-
 for (const [device, w, h] of [["iPhone", 393, 852], ["desktop", 1440, 900]] as const) {
   test(`Talk mode on ${device}: listens, answers out loud, listens again, ends`, async ({ page }) => {
     await page.setViewportSize({ width: w, height: h });
     await fakeVoice(page, "What should I focus on today?");
     await startDemo(page);
-    // A visible Talk button on Today.
-    await page.locator('[data-ai-id="talk-coach"]').click();
+    // The coach is one tap away on every screen; Talk is the first thing it offers.
+    await (await openCoach(page)).locator('[data-ai-id="coach-talk"]').click();
     const panel = page.locator("[data-coach-panel]");
     await expect(panel).toBeVisible();
     await expect(panel.getByRole("status")).toBeVisible();

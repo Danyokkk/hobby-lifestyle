@@ -1,4 +1,5 @@
 import { expect, test, type APIRequestContext } from "@playwright/test";
+import { startDemo } from "./helpers";
 
 /**
  * The MCP connector as ChatGPT or Claude use it: it says what it is (instructions, logo), and a session or
@@ -18,13 +19,14 @@ async function rpc(request: APIRequestContext, token: string, method: string, pa
 }
 
 test("connector: instructions and logo; a reminder for a new hobby goes into the calendar", async ({ page, request }) => {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).first().click();
-  await page.waitForURL("**/today");
+  await startDemo(page);
   await page.goto("/connections");
-  await page.getByRole("button", { name: "Create", exact: true }).click();
-  await expect(page.getByText(/hl_[A-Za-z0-9_-]{16,}/).first()).toBeVisible();
-  const token = (await page.content()).match(/hl_[A-Za-z0-9_-]{16,}/)![0];
+  await page.getByText("Use a token instead of signing in").click();
+  await page.getByRole("button", { name: "Create a token" }).click();
+  // In a box of its own, ready to copy (the examples around it say hl_YOUR_TOKEN until then).
+  const shown = page.locator("pre").filter({ hasText: /^hl_[A-Za-z0-9_-]{30,}$/ });
+  await expect(shown).toBeVisible();
+  const token = await shown.innerText();
 
   const init = await rpc(request, token, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "e2e", version: "1" } });
   expect(init.result.serverInfo.title).toBe("Hobby Lifestyle");

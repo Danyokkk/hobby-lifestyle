@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { startDemo } from "./helpers";
 
 // Real scrollbars (Playwright hides them by default), as on Windows and Linux desktops.
 test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
@@ -6,15 +7,10 @@ test.use({ launchOptions: { ignoreDefaultArgs: ["--hide-scrollbars"] } });
 test("switching tabs never shifts the page sideways; neither does opening a dialog", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).first().click();
-  await page.waitForURL("**/today");
-  const tour = page.getByText(/Live tutorial/);
-  await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-  if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-
+  await page.goto("/"); // long enough to scroll; the app's own pages may not be
   const scrollbar = await page.evaluate(() => window.innerWidth - document.documentElement.clientWidth);
   expect(scrollbar, "this browser draws a classic scrollbar").toBeGreaterThan(0);
+  await startDemo(page);
 
   const xs: Record<string, number> = {};
   for (const path of ["/today", "/calendar?view=week", "/goals", "/habits", "/stats", "/settings"]) {

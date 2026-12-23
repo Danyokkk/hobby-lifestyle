@@ -1,4 +1,5 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator } from "@playwright/test";
+import { startDemo } from "./helpers";
 
 /**
  * The coach's live comments on the lesson screen: they appear at different places around the timer,
@@ -6,15 +7,6 @@ import { expect, test, type Locator, type Page } from "@playwright/test";
  * clock or the controls, and tapping one asks the coach. In a lesson the coach answers about the step
  * even without the AI (chords, a technique check), with something on screen.
  */
-async function startDemo(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).first().click();
-  await page.waitForURL("**/today");
-  const tour = page.getByText(/Live tutorial/);
-  await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-  if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-}
-
 type Box = { x: number; y: number; width: number; height: number };
 const overlap = (a: Box, b: Box) => a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 

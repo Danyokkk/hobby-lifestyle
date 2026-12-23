@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openCoach, startDemo } from "./helpers";
 
 /**
  * Talking over the coach, like on a phone call: it stops speaking, listens, answers the new question in the
@@ -87,15 +88,6 @@ async function fakeVoice(page: Page, phrases: string[], overTalk: string) {
   );
 }
 
-async function startDemo(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).first().click();
-  await page.waitForURL("**/today");
-  const tour = page.getByText(/Live tutorial/);
-  await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-  if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-}
-
 test("talking over the coach stops it and it answers the new question; a goodbye ends the voice chat", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await fakeVoice(page, ["How long should my guitar sessions be?", "okay thanks, bye"], "wait, move it to Friday instead");
@@ -104,7 +96,7 @@ test("talking over the coach stops it and it answers the new question; a goodbye
     if (r.url().endsWith("/api/assistant") && r.method() === "POST") sent.push(JSON.parse(r.postData() ?? "{}") as Record<string, unknown>);
   });
   await startDemo(page);
-  await page.locator('[data-ai-id="talk-coach"]').click();
+  await (await openCoach(page)).locator('[data-ai-id="coach-talk"]').click();
   const panel = page.locator("[data-coach-panel]");
   await expect(panel).toBeVisible();
 

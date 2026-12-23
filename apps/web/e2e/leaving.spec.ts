@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { answerQuestions } from "./helpers";
 
 /**
  * A page whose code file is missing reloads itself. Safari also reports files as missing when it cancels them
@@ -23,16 +24,15 @@ test("a file cancelled by leaving the page does not pull you back", async ({ pag
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 });
 
-test("the welcome tour stays closed, even when the next page cuts off the save", async ({ page }) => {
-  await page.route("**/today", (route) => (route.request().method() === "POST" ? route.abort() : route.continue()));
-  await page.goto("/today");
-  const tour = page.getByText(/Live tutorial/);
-  await expect(tour).toBeVisible();
-  await page.keyboard.press("Escape");
-  await expect(tour).toBeHidden();
-  await page.goto("/today");
-  await page.waitForTimeout(3000);
-  await expect(tour).toBeHidden();
+test("someone in the demo who keeps a plan keeps the demo as it is, and gets a sign-up page", async ({ page }) => {
+  await page.goto("/start");
+  await answerQuestions(page);
+  await page.locator('[data-ai-id="keep-plan"]').click();
+  await page.waitForURL(/\/login\?mode=signup/);
+  await expect(page.locator('[data-ai-id="kept-plan"]')).toBeVisible();
+  // Nothing is added to the demo account behind their back.
+  await page.goto("/goals");
+  await expect(page.locator('[data-guide="goal-card"]')).toHaveCount(2);
 });
 
 test("a file that is really missing still reloads the page, once", async ({ page }) => {

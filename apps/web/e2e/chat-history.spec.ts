@@ -1,19 +1,6 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { openCoach, startDemo } from "./helpers";
 
-/** Coach chats are saved as they happen: after a reload the conversation is back; New chat starts fresh. */
-async function startDemo(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).first().click();
-  await page.waitForURL("**/today");
-  const tour = page.getByText(/Live tutorial/);
-  await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-  if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-}
-const panel = (page: Page) => page.getByRole("dialog", { name: /Coach/ });
-async function openCoach(page: Page) {
-  if (!(await panel(page).isVisible().catch(() => false))) await page.getByRole("button", { name: "Open the Hobby Lifestyle Coach" }).click();
-  return panel(page);
-}
 
 test("coach chat history survives a reload and a page change; New chat starts fresh", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -37,7 +24,7 @@ test("coach chat history survives a reload and a page change; New chat starts fr
   await expect(fresh.getByText("How long should my guitar sessions be?")).toHaveCount(0);
 });
 
-test("a lesson's coach chat is back after a reload", async ({ page }) => {
+test("a session's coach chat is back after a reload", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await startDemo(page);
   await page.goto("/lesson/next");

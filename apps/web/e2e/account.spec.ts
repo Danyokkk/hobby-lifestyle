@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
+import { answerQuestions, chooseHobby, finishSession, signUp, startDemo } from "./helpers";
 
 // A real (email) account of this test's own: change its password, then delete it for good.
 
@@ -27,7 +28,7 @@ test("change the password, then delete the account and everything in it", async 
   await page.getByRole("button", { name: "Create account with email" }).click();
   await page.waitForURL("**/new**", { timeout: 30_000 });
 
-  await page.goto("/settings");
+  await page.goto("/settings#signin");
   await page.getByRole("button", { name: "Change password" }).click();
   await page.getByLabel("Current password").fill("not-the-password");
   await page.getByLabel(/New password/).fill(second);
@@ -44,6 +45,7 @@ test("change the password, then delete the account and everything in it", async 
   await signIn(other, email, second);
   await other.waitForURL(/\/(today|new)/, { timeout: 30_000 });
 
+  await page.getByRole("link", { name: "Privacy" }).click();
   await page.getByRole("button", { name: "Delete my account" }).click();
   const sheet = page.getByRole("dialog");
   await expect(sheet.getByText("This cannot be undone.")).toBeVisible();
@@ -66,8 +68,8 @@ test("change the password, then delete the account and everything in it", async 
 test("a demo has no account to delete, and other people appear by first name only", async ({ page }) => {
   await page.goto("/");
   expect((await page.request.post("/api/demo")).ok()).toBeTruthy();
-  await page.goto("/settings");
-  await expect(page.getByRole("heading", { name: "Privacy" })).toBeVisible();
+  await page.goto("/settings#privacy");
+  await expect(page.getByRole("heading", { name: "What you share" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Delete my account" })).toHaveCount(0);
   await page.goto("/community");
   await expect(page.getByText("(you)")).toBeVisible();
@@ -97,45 +99,83 @@ test("public pages: safety headers, search files and a share picture", async ({ 
 
 test.describe("on a small phone", () => {
   test.use({ viewport: { width: 320, height: 640 } });
-  test("the whole week of free time is on screen, and Continue stays in its bar", async ({ page }) => {
-    await page.goto("/");
-    expect((await page.request.post("/api/demo")).ok()).toBeTruthy();
-    await page.goto("/new");
-    await page.keyboard.press("Escape");
-    await page.locator('[data-guide="hobby-guitar"]').click();
-    for (const step of [2, 3]) {
-      await page.locator('[data-ai-id="wizard-next"]').click();
-      await expect(page.getByText(`Step ${step} of 4`)).toBeVisible();
-    }
+  test("the whole week of free time is on screen, and the button stays in its bar", async ({ page }) => {
+    await page.goto("/start");
+    await chooseHobby(page);
+    await page.locator('[data-guide="wizard-next"]').click();
     const cells = page.locator('[data-guide="free-grid"] button');
     await expect(cells).toHaveCount(21);
-    const next = page.locator('[data-ai-id="wizard-next"]');
     await expect
       .poll(() => cells.evaluateAll((all) => all.every((c) => { const r = c.getBoundingClientRect(); return r.left >= 0 && r.right <= document.documentElement.clientWidth && r.width >= 24; })))
       .toBe(true);
-    expect(await next.evaluate((b) => b.getBoundingClientRect().right <= b.closest(".sticky")!.getBoundingClientRect().right)).toBe(true);
+    const build = page.locator('[data-guide="build-plan"]');
+    await expect(build).toBeInViewport();
+    expect(await build.evaluate((b) => b.getBoundingClientRect().right <= b.closest(".sticky")!.getBoundingClientRect().right)).toBe(true);
   });
 });
 
-test("statistics show the real numbers before any script has run", async ({ page, request, baseURL }) => {
+test("progress shows the real numbers before any script has run", async ({ page, request, baseURL }) => {
+  await page.goto("/");
   expect((await page.request.post("/api/demo")).ok()).toBeTruthy();
   const cookie = (await page.context().cookies(baseURL)).map((c) => `${c.name}=${c.value}`).join("; ");
   const html = (await (await request.get("/stats", { headers: { cookie } })).text()).replace(/<script[\s\S]*?<\/script>/g, "").replace(/<!--.*?-->/g, "");
-  const tile = (name: string) => html.match(new RegExp(`>${name}</div>.*?class="tabular">(\\d+)`))?.[1];
-  for (const name of ["Practised", "Sessions done", "Total XP"]) expect(Number(tile(name)), name).toBeGreaterThan(0);
+  const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+  expect(text).toMatch(/You have practised [1-9]\d* (h|min)/);
+  expect(text).toMatch(/[1-9]\d* sessions done, [1-9]\d*% of what you planned/);
 });
 
-test("the 10-minute version of a lesson counts as 10 minutes", async ({ page }) => {
-  await page.goto("/");
-  expect((await page.request.post("/api/demo")).ok()).toBeTruthy();
+test("the 10-minute version of a session counts as 10 minutes", async ({ page }) => {
+  await startDemo(page);
   const minutes = async () => {
     await page.goto("/stats");
-    const now = await page.getByText("Practised", { exact: true }).locator("..").innerText();
+    const now = await page.getByRole("heading", { level: 1 }).innerText();
     return Number(now.match(/(\d+)\s*h/)?.[1] ?? 0) * 60 + Number(now.match(/(\d+)\s*min/)?.[1] ?? 0);
   };
   const before = await minutes();
   await page.goto("/lesson/next?quick=10");
-  await page.getByRole("button", { name: /Finish lesson/ }).click();
-  await expect(page.getByText("Lesson done!")).toBeVisible();
+  await finishSession(page);
+  await expect(page.getByText("Session done.")).toBeVisible();
   expect(await minutes()).toBe(before + 10);
+});
+
+test("a visitor sees a real first week, then keeps it with a new account", async ({ page }) => {
+  test.setTimeout(120_000);
+  const problems: string[] = [];
+  page.on("console", (m) => m.type() === "error" && problems.push(m.text()));
+  page.on("pageerror", (e) => problems.push(e.message));
+
+  await page.goto("/");
+  await page.getByRole("link", { name: "Start free" }).first().click();
+  await page.waitForURL("**/start");
+  await answerQuestions(page);
+  // Their own week, with days and times, before any account.
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Your first week of guitar.");
+  const week = page.locator("ol.stage > li");
+  await expect(week).toHaveCount(3);
+  await expect(week.first()).toContainText(/\d\d:\d\d–\d\d:\d\d/);
+  const firstTitle = (await week.first().locator("span.block").nth(1).innerText()).trim();
+
+  await page.locator('[data-ai-id="keep-plan"]').click();
+  await page.waitForURL(/\/login\?mode=signup/);
+  await expect(page.getByRole("heading", { name: "Keep your plan" })).toBeVisible();
+  await expect(page.locator('[data-ai-id="kept-plan"]')).toContainText("Guitar, 3 × 25 min a week");
+  await signUp(page);
+
+  // The plan is built by itself: nobody answers the same questions twice.
+  await page.waitForURL("**/new**", { timeout: 30_000 });
+  const open = page.locator('[data-guide="open-plan"]');
+  await expect(open).toBeVisible({ timeout: 90_000 });
+  // The page refreshes itself behind this (time zone, saved plan): the plan stays on screen, the questions do not return.
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForTimeout(2000);
+  await open.click();
+  await page.waitForURL("**/today");
+  await expect(page.locator('[data-tour="next-up"]')).toContainText(firstTitle);
+  await expect(page.locator('[data-tour="first-steps"]')).toBeVisible();
+  await page.goto("/goals");
+  await expect(page.locator('[data-guide="goal-card"]')).toHaveCount(1);
+  // The kept answers are used once: the next visit to the questions starts empty.
+  await page.goto("/new");
+  await expect(page.locator('[data-guide="hobby-guitar"]')).toBeVisible();
+  expect(problems).toEqual([]);
 });

@@ -21,11 +21,8 @@ for (const [device, width, height] of [["mobile", 390, 844], ["desktop", 1440, 9
     await page.goto(BASE + "/");
     await page.waitForTimeout(1200);
     await page.screenshot({ path: out(`landing-${device}`) });
-    await page.getByRole("button", { name: /Try the live demo/ }).click();
+    await page.getByRole("button", { name: /Try the live demo/ }).first().click();
     await page.waitForURL("**/today", { timeout: 60_000 });
-    const tour = page.getByText(/Live tutorial/);
-    await tour.waitFor({ state: "visible", timeout: 5000 }).catch(() => {});
-    if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
     await page.waitForTimeout(800);
     await page.screenshot({ path: out(`today-${device}`) });
     await page.goto(BASE + "/calendar?view=week");

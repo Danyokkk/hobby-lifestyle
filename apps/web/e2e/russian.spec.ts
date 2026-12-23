@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { chooseHobby } from "./helpers";
 
 /** The pages people see before they have an account, in Russian: picked from the browser, or by hand. */
 
@@ -71,15 +72,53 @@ test.describe("a browser in Russian", () => {
     await expect(page.getByRole("alert").filter({ hasText: "Почта и пароль не подходят" })).toBeVisible();
   });
 
-  test("the demo opens in Russian, lessons included", async ({ page }) => {
+  test("the demo opens in Russian, sessions included", async ({ page }) => {
     await page.goto("/");
     await page.getByRole("button", { name: "Попробовать демо" }).click();
     await toApp(page);
-    await expect(page.getByRole("link", { name: "Календарь" }).first()).toBeVisible();
+    for (const place of ["Сегодня", "План", "Хобби", "Прогресс"]) await expect(page.getByRole("navigation").getByRole("link", { name: place }).filter({ visible: true })).toBeVisible();
     await page.goto("/goals");
     await expect(page.getByText("Сыграть 5 песен у костра").first()).toBeVisible();
     await expect(page.getByText("Пробежать 5 км без остановки").first()).toBeVisible();
     await expect(page.getByText(/Play 5 songs|Run 5 km/)).toHaveCount(0);
+  });
+
+  test("the first week is Russian before the account, and so is the plan that is kept", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/start");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Чему вы хотите научиться?");
+    expect(await englishLeft(page)).toEqual([]);
+    await chooseHobby(page);
+    expect(await englishLeft(page)).toEqual([]);
+    await page.locator('[data-guide="wizard-next"]').click();
+    await expect(page.locator('[data-guide="free-grid"]')).toBeVisible();
+    expect(await englishLeft(page)).toEqual([]);
+    await page.locator('[data-guide="build-plan"]').click();
+    await expect(page.locator('[data-ai-id="keep-plan"]')).toBeEnabled();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ваша первая неделя: гитара.");
+    expect(await englishLeft(page)).toEqual([]);
+    await page.locator('[data-ai-id="keep-plan"]').click();
+    await page.waitForURL(/\/login/);
+    await expect(page.getByRole("heading", { name: "Сохраните свой план" })).toBeVisible();
+    expect(await englishLeft(page)).toEqual([]);
+  });
+
+  test("every screen of the app is Russian, on a phone too", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/");
+    await page.getByRole("button", { name: "Попробовать демо" }).click();
+    await toApp(page);
+    for (const width of [1280, 360]) {
+      await page.setViewportSize({ width, height: 800 });
+      for (const path of ["/today", "/calendar?view=week", "/calendar?view=agenda", "/goals", "/habits", "/stats", "/community", "/settings#you", "/settings#time", "/settings#notifications", "/settings#privacy", "/notifications", "/new", "/lesson/next"]) {
+        if (path.includes("#")) await page.goto("about:blank");
+        await page.goto(path);
+        await page.waitForTimeout(700);
+        const left = (await englishLeft(page)).filter((s) => !/@demo\.hobby\.local$/.test(s) && !/JustinGuitar|youtube|\.com\b/i.test(s));
+        expect(left, `${path} at ${width}px`).toEqual([]);
+        expect(await fits(page), `${path} at ${width}px`).toBeLessThanOrEqual(0);
+      }
+    }
   });
 
   test("a new account starts in Russian", async ({ page }) => {
@@ -139,7 +178,21 @@ test("a Russian link is Russian for everyone, and the switch still works on it",
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Learn");
 });
 
+test("a wrong address is explained in the visitor's language", async ({ browser, baseURL }) => {
+  for (const [locale, title, button] of [["ru-RU", "Такой страницы нет", "Открыть «Сегодня»"], ["en-US", "This page does not exist", "Go to Today"]] as const) {
+    const context = await browser.newContext({ locale, baseURL, viewport: { width: 320, height: 640 } });
+    const page = await context.newPage();
+    const res = await page.goto("/no-such-page");
+    expect(res?.status()).toBe(404);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+    await expect(page.getByRole("link", { name: button })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+    await context.close();
+  }
+});
+
 test("the headline keeps its height while its hobby changes, so the page below stays still", async ({ browser, baseURL }) => {
+  test.setTimeout(120_000); // five pages at once, sixteen seconds of watching each
   const cases = [
     { locale: "ru-RU", width: 320 },
     { locale: "ru-RU", width: 375 },

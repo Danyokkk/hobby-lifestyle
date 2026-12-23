@@ -1,18 +1,10 @@
 import { expect, test, type Page } from "@playwright/test";
+import { startDemo } from "./helpers";
 
 /**
  * Keyboard-only use: every stop on the main screens shows where focus is, and the daily loop works without a
- * mouse (start today's session, reschedule a session from the planner).
+ * mouse (start today's session, reschedule a session from the plan).
  */
-async function startDemo(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).click();
-  await page.waitForURL("**/today");
-  const tour = page.getByText(/Live tutorial/);
-  await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-  if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-}
-
 async function focusStops(page: Page, max = 60) {
   const missing: string[] = [];
   for (let i = 0; i < max; i++) {
@@ -57,7 +49,7 @@ test("keyboard only: start today's session from Today with Enter", async ({ page
   await page.waitForURL(/\/lesson\//);
 });
 
-test("keyboard only: move a planner session with Alt+arrows, then Undo", async ({ page }) => {
+test("keyboard only: move a session in the plan with Alt+arrows, then Undo", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await startDemo(page);
   await page.goto("/calendar?view=week");

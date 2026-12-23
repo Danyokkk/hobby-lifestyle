@@ -1,14 +1,5 @@
-import { expect, test, type Page } from "@playwright/test";
-
-/** Phone bugs reported from an iPhone: sheets must sit fully on screen; the plan card must not squeeze its text. */
-async function startDemo(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).first().click();
-  await page.waitForURL("**/today");
-  const tour = page.getByText(/Live tutorial/);
-  await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-  if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-}
+import { expect, test } from "@playwright/test";
+import { answerQuestions, ask, chooseHobby, startDemo } from "./helpers";
 
 for (const [w, h] of [[375, 667], [393, 852], [430, 932]] as const) {
   test(`calendar sheet sits fully on screen at ${w}px`, async ({ page }) => {
@@ -30,17 +21,13 @@ for (const [w, h] of [[375, 667], [393, 852], [430, 932]] as const) {
   });
 }
 
-test("plan-ready card keeps its text wide on a phone, button below", async ({ page }) => {
+test("the plan is ready: wide text on a phone, the button below it", async ({ page }) => {
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 393, height: 852 });
   await startDemo(page);
   await page.goto("/new");
-  await page.locator('[data-guide="hobby-guitar"]').click();
-  await page.locator('[data-ai-id="wizard-next"]').click();
-  await page.locator('[data-ai-id="wizard-next"]').click();
-  await page.locator('[data-ai-id="wizard-skip"]').click();
-  await page.locator('[data-ai-id="build-plan"]').click();
-  const title = page.getByText(/Your plan is ready/);
+  await answerQuestions(page);
+  const title = page.getByRole("heading", { name: "Your plan is ready." });
   await expect(title).toBeVisible({ timeout: 90_000 });
   const t = (await title.boundingBox())!;
   const b = (await page.locator('[data-guide="open-plan"]').boundingBox())!;
@@ -49,27 +36,23 @@ test("plan-ready card keeps its text wide on a phone, button below", async ({ pa
   expect(b.width, "button is full width").toBeGreaterThan(300);
 });
 
-test("new goal on a phone: Back, Skip and Continue float above the tab bar and the coach button", async ({ page }) => {
+test("new hobby on a phone: nothing but the question, and its buttons are in reach without scrolling", async ({ page }) => {
   await page.setViewportSize({ width: 375, height: 667 });
   await startDemo(page);
   await page.goto("/new");
-  const next = page.locator('[data-ai-id="wizard-next"]');
-  await expect(next).toBeVisible();
-  const nav = page.getByRole("navigation").filter({ has: page.getByRole("link", { name: "Calendar" }) }).last();
-  const n = (await next.boundingBox())!;
-  const bar = (await nav.boundingBox())!;
-  // Reachable without scrolling, and clear of the bar and the coach button that rises above it (about 12 px).
-  expect(n.y + n.height).toBeLessThanOrEqual(bar.y - 12);
-  expect(n.y).toBeGreaterThan(0);
+  await chooseHobby(page);
+  await expect(page.locator('[data-guide="wizard-next"]')).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole("button", { name: "Back" })).toBeInViewport({ ratio: 1 });
+  // No tab bar while answering; the cross leads out.
+  await expect(page.getByRole("navigation", { name: "Main" }).filter({ visible: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Close" }).click();
+  await page.waitForURL("**/goals");
 });
 
 test("coach on a phone: when it opens a page, its reply stays readable, with Open chat", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await startDemo(page);
-  await page.locator('[data-ai-id="ask-coach"]').click();
-  const panel = page.getByRole("dialog", { name: /Coach/ });
-  await panel.getByRole("textbox", { name: "Message to your coach" }).fill("Open my habits");
-  await panel.getByRole("button", { name: "Send" }).click();
+  const panel = await ask(page, "Open my habits");
   await page.waitForURL("**/habits");
   await expect(panel).toBeHidden();
   const note = page.locator("[data-sonner-toast]", { hasText: "Opening it now." });

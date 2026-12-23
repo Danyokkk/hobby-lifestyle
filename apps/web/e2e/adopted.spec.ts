@@ -1,26 +1,22 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { startDemo } from "./helpers";
 
-/** Patterns adopted from mature planners: quick add in plain words, one link to practise, shortcuts, tiny habits. */
-async function startDemo(page: Page) {
-  await page.goto("/");
-  await page.getByRole("button", { name: /Try the live demo/ }).click();
-  await page.waitForURL("**/today");
-  const tour = page.getByText(/Live tutorial/);
-  await tour.waitFor({ state: "visible", timeout: 4000 }).catch(() => {});
-  if (await tour.isVisible().catch(() => false)) await page.keyboard.press("Escape");
-}
-
-test("Quick add: plain words become a session, never on top of another, with Undo", async ({ page }) => {
+test("Add a session: plain words fill the form, never on top of another, with Undo", async ({ page }) => {
   await startDemo(page);
   await page.goto("/calendar?view=week");
-  const line = page.getByRole("textbox", { name: "Add a practice" });
-  await line.fill("Guitar tomorrow 7pm 25 min arpeggios");
-  await expect(page.getByText(/Tomorrow, 19:00/)).toBeVisible();
-  await line.press("Enter");
+  const add = async (words: string) => {
+    await page.locator('[data-ai-id="add-session"]').click();
+    const sheet = page.getByRole("dialog", { name: "Add a session" });
+    await sheet.getByLabel("What will you practise?").fill(words);
+    await expect(sheet.getByLabel("Time")).toHaveValue("19:00");
+    await expect(sheet.getByRole("button", { name: "Guitar" })).toHaveAttribute("aria-pressed", "true");
+    await sheet.getByLabel("What will you practise?").press("Enter");
+    await expect(sheet).toBeHidden();
+  };
+  await add("Guitar tomorrow 7pm 25 min arpeggios");
   await expect(page.getByText(/Added: arpeggios/)).toBeVisible();
   // The same time again: it moves to the next free start and says so.
-  await line.fill("Guitar tomorrow 7pm 25 min arpeggios two");
-  await line.press("Enter");
+  await add("Guitar tomorrow 7pm 25 min arpeggios two");
   // Check this add's own toast: the demo's history can already hold 19:00, which moves the first one too.
   await expect(page.locator("[data-sonner-toast]", { hasText: "Added: arpeggios two" })).toContainText(/19:00 was taken, so Tomorrow, (19:[1-5]\d|2\d:\d\d)/);
   await page.waitForTimeout(600); // let the toast stack settle
