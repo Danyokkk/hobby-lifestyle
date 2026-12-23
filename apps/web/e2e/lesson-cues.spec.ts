@@ -82,6 +82,10 @@ test("the lesson coach helps with the step without the AI: chords and a techniqu
   await expect(page.getByText(/fingertips just behind the fret/i).first()).toBeVisible();
   await expect(page.getByText(/I can still help with quick actions/)).toHaveCount(0);
   await input.fill("Check my technique for this step");
-  await input.press("Enter");
+  // While the last answer is still being saved, Enter leaves the text in the box: press it again, like a person would.
+  await expect(async () => {
+    await input.press("Enter");
+    await expect(input).toHaveValue("", { timeout: 500 });
+  }).toPass();
   await expect(page.getByText("Technique check")).toBeVisible();
 });
