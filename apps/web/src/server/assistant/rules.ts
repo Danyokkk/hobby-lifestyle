@@ -18,8 +18,8 @@ type Step = { name: string; args: Record<string, unknown> };
 export type RulesReply = { text: string; steps: { name: string; result: string; effect?: CoachEffect }[] };
 
 const PAGES: [RegExp, string][] = [
-  [/calendar|planner|календар|планер|расписан/, "/calendar?view=week"],
-  [/goals?\b|цел[иья]/, "/goals"],
+  [/calendar|planner|\bplan\b|календар|планер|расписан|план\b/, "/calendar?view=week"],
+  [/goals?\b|hobb(y|ies)|цел[иья]|хобби/, "/goals"],
   [/habits?|привычк/, "/habits"],
   [/stats|progress|статист|прогресс/, "/stats"],
   [/settings|настройк/, "/settings"],
@@ -83,7 +83,7 @@ export async function rulesReply(userId: string, message: string, ctx: { lang: s
       text = tr("Here is the next free slot for {title}. Press Confirm to move it.", { title: next.s.title });
     } else text = tr("Nothing planned to move.");
   } else if (/google|connect.*calendar|подключ.*календар|синхрон/.test(m)) {
-    steps = [{ name: "guide", args: { steps: [{ path: "/connections", target: "nav-connections", text: tr("Open Connections") }, { path: "/connections", target: "connect-google", text: tr("Connect Google Calendar here") }] } }];
+    steps = [{ name: "guide", args: { steps: [{ path: "/today", target: "nav-connections", text: tr("Open Connected apps") }, { path: "/connections", target: "connect-google", text: tr("Connect Google Calendar here") }] } }];
     text = tr("I'll show you where to click.");
   } else if (/learn|new (goal|hobby)|хочу (научиться|начать)|научиться|нов(ая|ое) (цель|хобби)/.test(m)) {
     steps = [{ name: "navigate", args: { path: "/new" } }];
@@ -103,7 +103,7 @@ export async function rulesReply(userId: string, message: string, ctx: { lang: s
 
   if (!text && scene) text = lessonFallback({ ...scene, lang: ctx.lang });
   if (!text) {
-    text = tr("I can still help with quick actions: \"10 minutes now\", \"start my session\", \"plan my week\", \"move my next session\", \"set a 15-minute timer\" or \"open the planner\".");
+    text = tr("I can still help with quick actions: \"10 minutes now\", \"start my session\", \"plan my week\", \"move my next session\", \"set a 15-minute timer\" or \"open my plan\".");
   }
 
   const out: RulesReply["steps"] = [];

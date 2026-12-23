@@ -18,13 +18,15 @@ import { detectLang } from "@/lib/i18n";
 
 const MAX_ROUNDS = 4;
 
-const PRODUCT = `Hobby Lifestyle plans a hobby around the person's real free time and keeps them going.
-- Today: the main button starts today's session; "Only have 10 minutes" gives a short version; Up next; week; streak; habits.
-- New goal (/new): 4 steps (hobby, goal, free time, session length); the plan is placed in free time.
-- Lesson (/lesson/<id>): warm-up, practice, check, reflect, with a timer and tutorials.
-- Planner (/calendar): free time is drawn; drag to move; overlaps are refused; .ics export.
-- Goals, Habits, Stats, Connections (Google Calendar, AI tools), Settings (free time, language, theme).
-- Missed sessions move themselves to the next free slot.`;
+const PRODUCT = `Hobby Lifestyle plans a hobby around the person's real free time and tells them what to practise next. Four places, always on screen:
+- Today (/today): what to do now. "Start session" opens today's session; "Only have 10 minutes" a short version; the week and small habits below.
+- Plan (/calendar): when. List, Week, Month; "Add session"; drag to move in Week; overlaps are refused.
+- Hobbies (/goals): where they are going. Each hobby: next session, the path week by week, skills, free videos and courses. "New hobby" (/new) asks for the hobby, the goal and the free time, then plans it.
+- Progress (/stats): is it working. Time practised, days in a row, small habits (/habits), leaderboard (/community).
+- Behind their picture: Settings (time, reminders, language, privacy), Connected apps (Google Calendar, ChatGPT, Claude), search, theme.
+- A session (/lesson/<id>): warm-up, practice, check, reflect, with a timer, videos and notes.
+- Missed sessions move themselves to the next free time; nobody has to catch up.
+Words to use: hobby, goal, plan, session (not lesson), step, small habit, coach (you).`;
 
 function instructions(o: { firstName: string; context: string; knowledge: string; extra: string; lang: string; today: string; screen: ScreenItem[]; full: boolean }) {
   const weekday = new Date(`${o.today}T12:00:00`).toLocaleDateString("en-GB", { weekday: "long" });

@@ -136,8 +136,8 @@ export function offLimits(message: string): boolean {
 /** The kind no: one line, then back to what the coach is for. */
 export function offLimitsReply(lang: string, inLesson: boolean): string {
   if (lang === "ru")
-    return inLesson ? "С этим я помочь не могу. Давайте вернёмся к уроку: подсказать что-нибудь по этому шагу?" : "С этим я помочь не могу. Я здесь для ваших хобби, целей и расписания. Спланируем следующее занятие?";
+    return inLesson ? "С этим я помочь не могу. Давайте вернёмся к занятию: подсказать что-нибудь по этому шагу?" : "С этим я помочь не могу. Я здесь для ваших хобби, целей и расписания. Спланируем следующее занятие?";
   if (lang === "el")
     return inLesson ? "Δεν μπορώ να βοηθήσω με αυτό. Ας γυρίσουμε στο μάθημα: θέλεις μια συμβουλή για αυτό το βήμα;" : "Δεν μπορώ να βοηθήσω με αυτό. Είμαι εδώ για τα χόμπι, τους στόχους και το πρόγραμμά σου. Να οργανώσουμε την επόμενη συνεδρία σου;";
-  return inLesson ? "I can't help with that one. Let's get back to your lesson: want a tip for this step?" : "I can't help with that one. I'm here for your hobbies, goals and schedule. Want to plan your next session?";
+  return inLesson ? "I can't help with that one. Let's get back to your session: want a tip for this step?" : "I can't help with that one. I'm here for your hobbies, goals and schedule. Want to plan your next session?";
 }

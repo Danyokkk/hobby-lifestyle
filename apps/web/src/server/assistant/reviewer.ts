@@ -80,7 +80,7 @@ export async function runReview(opts: { force?: boolean } = {}) {
       .map((msgs, i) =>
         `### Conversation ${i + 1}\n` +
         msgs
-          .map((m) => `${m.role === "user" ? "User" : "Assistant"}${m.rating === -1 ? " [thumbs DOWN]" : m.rating === 1 ? " [thumbs up]" : ""}${m.toolCalls.length ? ` [used ${m.toolCalls.map((t) => t.name).join(", ")}]` : ""}: ${m.content.slice(0, 700)}`)
+          .map((m) => `${m.role === "user" ? "User" : "Coach"}${m.rating === -1 ? " [thumbs DOWN]" : m.rating === 1 ? " [thumbs up]" : ""}${m.toolCalls.length ? ` [used ${m.toolCalls.map((t) => t.name).join(", ")}]` : ""}: ${m.content.slice(0, 700)}`)
           .join("\n"),
       )
       .join("\n\n")

@@ -30,15 +30,15 @@ const int = (minimum: number, maximum: number, description?: string) => ({ type:
 const pick = (name: string) => TOOLS.find((t) => t.type === "function" && t.name === name)!;
 
 /** Ids the shell always shows, whatever the page. */
-export const NAV_IDS = ["nav-today", "nav-calendar", "nav-goals", "nav-habits", "nav-stats", "nav-connections", "new-goal", "notifications", "search", "user-menu"];
+export const NAV_IDS = ["nav-today", "nav-calendar", "nav-goals", "nav-stats", "nav-connections", "nav-settings", "notifications", "search", "user-menu"];
 
 export const COACH_TOOLS: ToolDef[] = [
   pick("get_overview"),
   pick("list_sessions"),
   fn("highlight", "Spotlight one element on the person's screen with a short hint (max 12 words). target: an id from SCREEN or a nav id.", { target: str(), text: str() }, ["target"]),
   fn("move_cursor", "Glide the coach's pointer to an element on screen to show where it is (it never clicks).", { target: str(), text: str() }, ["target"]),
-  fn("navigate", "Open a page: /today, /calendar (add ?view=day|week|month|agenda), /goals, /goals/<goal_id>, /habits, /stats, /community, /connections, /settings, /new.", { path: str() }, ["path"]),
-  fn("show_lesson", "Open the live lesson of a session (steps, timer, tutorials). quick=true: the 10-minute version.", { session_id: str(), quick: { type: "boolean" } }, ["session_id"]),
+  fn("navigate", "Open a page: /today, /calendar = Plan (add ?view=agenda|week|month|day; agenda is the list), /goals = Hobbies, /goals/<goal_id>, /stats = Progress, /habits = Small habits, /community = Leaderboard, /connections = Connected apps, /settings, /new = a new hobby.", { path: str() }, ["path"]),
+  fn("show_lesson", "Open a session to practise it now (steps, timer, tutorials). quick=true: the 10-minute version.", { session_id: str(), quick: { type: "boolean" } }, ["session_id"]),
   fn("start_timer", "Start a floating practice timer on screen.", { minutes: int(1, 120), label: str("Max 4 words") }, ["minutes", "label"]),
   fn(
     "ask_choice",
@@ -53,12 +53,12 @@ export const COACH_TOOLS: ToolDef[] = [
     ["goal_id", "minutes"],
   ),
   fn("reschedule_session", "Propose moving a session. Leave date and start out for the next free slot. The person confirms.", { session_id: str(), date: str("YYYY-MM-DD"), start: str("HH:MM") }, ["session_id"]),
-  fn("fill_planner", "Propose sessions for a goal in the person's free time over the next days; they appear in the planner to confirm.", { goal_id: str(), sessions: int(1, 7), minutes: int(5, 180), days: int(1, 14) }, ["goal_id", "sessions"]),
+  fn("fill_planner", "Propose sessions for a goal in the person's free time over the next days; they appear in the plan to confirm.", { goal_id: str(), sessions: int(1, 7), minutes: int(5, 180), days: int(1, 14) }, ["goal_id", "sessions"]),
   fn("skip_session", "Propose skipping a planned session (confirmed on screen).", { session_id: str() }, ["session_id"]),
   fn("complete_session", "Propose marking a session done (confirmed on screen).", { session_id: str() }, ["session_id"]),
   fn(
     "create_hobby_plan",
-    "Fill in the New goal form on screen while they watch; they check it and press Build. Ask first for what is missing; offer defaults (Beginner, 8 weeks, 25 min, 3 a week).",
+    "Fill in the new hobby form on screen while they watch; they check it and press Build. Ask first for what is missing; offer defaults (Beginner, 8 weeks, 25 min, 3 a week).",
     {
       hobby: str("Max 32 characters"),
       target: str("The goal in their words"),
@@ -165,7 +165,7 @@ async function run(userId: string, name: string, args: Record<string, unknown>, 
       const row = await data.getSession(userId, s("session_id"));
       if (!row) return { result: "Error: no such session. Call get_overview or list_sessions for real ids." };
       const quick = args.quick === true && row.s.minutes > 10;
-      return { result: `Opened the lesson "${row.s.title}"${quick ? " (10-minute version)" : ""}.`, effect: { kind: "navigate", href: `/lesson/${row.s.id}${quick ? "?quick=10" : ""}` } };
+      return { result: `Opened the session "${row.s.title}"${quick ? " (10-minute version)" : ""}.`, effect: { kind: "navigate", href: `/lesson/${row.s.id}${quick ? "?quick=10" : ""}` } };
     }
 
     case "ask_choice": {
@@ -205,7 +205,7 @@ async function run(userId: string, name: string, args: Record<string, unknown>, 
         date = slot.date;
         start = slot.start;
       }
-      const title = cleanText(s("title"), 80) || tr("Extra {hobby} practice", { hobby: tr(g.hobby) });
+      const title = cleanText(s("title"), 80) || tr("Extra session: {hobby}", { hobby: tr(g.hobby) });
       const out = propose(tr("Add a session"), [`${tr(g.hobby)} · ${dayLabel(date, ctxs.clock.date, ctx.lang)} · ${range(start, minutes)} · ${title}`], [
         { op: "add", goalId: g.id, date, start, minutes, title, hobby: g.hobby, icon: g.emoji },
       ]);
@@ -260,7 +260,7 @@ async function run(userId: string, name: string, args: Record<string, unknown>, 
       const taken: Taken[] = [...ctxs.taken];
       const avoid = new Set(ctxs.upcoming.filter((u) => u.goalId === g.id).map((u) => u.date));
       const ops: CoachOp[] = [];
-      const title = tr("Extra {hobby} practice", { hobby: tr(g.hobby) });
+      const title = tr("Extra session: {hobby}", { hobby: tr(g.hobby) });
       for (let i = 0; i < count; i++) {
         const slot = nextFreeSlot({ from: ctxs.clock.date, nowMinutes: ctxs.clock.minutes, minutes, free: ctxs.free, taken, preferStart: "19:00", avoid, days });
         if (!slot || slot.date > until) break;

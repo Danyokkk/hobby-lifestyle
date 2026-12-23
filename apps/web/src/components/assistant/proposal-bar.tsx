@@ -91,7 +91,7 @@ export function ProposalBar() {
                   <Sparkles className="size-4 text-white" />
                 </span>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[12px] font-medium uppercase tracking-[0.08em] text-muted">{t("Your coach suggests")}</p>
+                  <p className="text-[13px] font-medium text-muted">{t("Your coach suggests")}</p>
                   <p className="text-[15px] font-semibold text-ink">{proposal.title}</p>
                   <ul className="mt-1.5 space-y-0.5 text-[13px] text-body">
                     {proposal.lines.slice(0, 5).map((l, i) => (

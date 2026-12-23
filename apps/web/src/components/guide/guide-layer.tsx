@@ -5,7 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowRight, Sparkles, X } from "lucide-react";
 import { useT } from "@/lib/i18n-client";
-import { findGuideTarget, type GuideStep } from "./bus";
+import { findGuideTarget, isGuideTarget, type GuideStep } from "./bus";
 
 type Rect = { x: number; y: number; w: number; h: number; r: number };
 
@@ -23,6 +23,8 @@ export function GuideLayer() {
   const [spot, setSpot] = React.useState<{ el: HTMLElement | null; name: string; text?: string } | null>(null);
   const [el, setEl] = React.useState<HTMLElement | null>(null);
   const [missing, setMissing] = React.useState(false);
+  // Look for the element again: the menu it is in has just opened (or closed).
+  const [again, lookAgain] = React.useReducer((n: number) => n + 1, 0);
   const [rect, setRect] = React.useState<Rect | null>(null);
   const step = steps[idx];
   const active = Boolean(step) || Boolean(spot);
@@ -71,7 +73,7 @@ export function GuideLayer() {
       }
     }, 150);
     return () => clearInterval(id);
-  }, [step, pathname, router]);
+  }, [step, pathname, router, again]);
 
   // Spotlight mode resolves its element by name too.
   React.useEffect(() => {
@@ -94,8 +96,8 @@ export function GuideLayer() {
     let raf = 0;
     const tick = () => {
       if (!el.isConnected) {
-        const again = step ? findGuideTarget(step.target) : spot?.name ? findGuideTarget(spot.name) : null;
-        if (again && again !== el) setEl(again);
+        const found = step ? findGuideTarget(step.target) : spot?.name ? findGuideTarget(spot.name) : null;
+        if (found && found !== el) setEl(found);
       } else {
         const b = el.getBoundingClientRect();
         const r = parseFloat(getComputedStyle(el).borderTopLeftRadius) || 12;
@@ -132,7 +134,9 @@ export function GuideLayer() {
   React.useEffect(() => {
     if (!step || !el) return;
     const onClick = (e: MouseEvent) => {
-      if (e.target instanceof Node && el.contains(e.target)) setTimeout(next, 450);
+      if (!(e.target instanceof Node) || !el.contains(e.target)) return;
+      if (isGuideTarget(el, step.target)) setTimeout(next, 450);
+      else setTimeout(lookAgain, 250);
     };
     document.addEventListener("click", onClick, true);
     return () => document.removeEventListener("click", onClick, true);

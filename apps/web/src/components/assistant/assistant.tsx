@@ -33,7 +33,7 @@ const SUGGESTIONS: Record<string, string[]> = {
   "/today": ["What should I focus on today?", "Move my next session to tomorrow evening", "Give me a 10-minute warm-up"],
   "/calendar": ["Show me how the calendar works", "Find me a free evening this week", "Skip Saturday's session"],
   "/goals": ["How am I doing on my goal?", "Make next week a bit harder", "What does the skill board do?"],
-  "/habits": ["Suggest a tiny daily habit for my hobby", "Why do streaks matter?"],
+  "/habits": ["Suggest a tiny daily habit for my hobby", "Why practise a little every day?"],
   "/connections": ["How do I connect Google Calendar?", "How do I use this with ChatGPT or Claude?"],
   default: ["Show me around the app", "What should I practise tonight?", "How do I connect Google Calendar?"],
 };
@@ -361,7 +361,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
         body: JSON.stringify({ message: message.slice(0, 1500), threadId, page: pathname, voice, screen: collectScreen(), ...(cut ? { interrupted: cut.heard.slice(-400) } : {}), ...(goodbye ? { goodbye: true } : {}) }),
         signal: ctrl.signal,
       });
-      if (!res.ok || !res.body) throw new Error("The assistant is not available.");
+      if (!res.ok || !res.body) throw new Error("The coach is not available.");
       const reader = res.body.getReader();
       const dec = new TextDecoder();
       let buf = "";
@@ -443,28 +443,6 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
 
   return (
     <>
-      {/* Orb */}
-      <AnimatePresence>
-        {!open && (
-          <motion.button
-            data-tour="assistant"
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
-            whileHover={{ scale: 1.08 }}
-            whileTap={{ scale: 0.94 }}
-            onClick={() => setOpen(true)}
-            className="fixed bottom-6 right-6 z-50 hidden lg:block"
-            aria-label={t("Open the Hobby Lifestyle Coach")}
-          >
-            <motion.span className="absolute inset-0 rounded-full bg-accent/40" animate={{ scale: [1, 1.5], opacity: [0.5, 0] }} transition={{ duration: 2.4, repeat: Infinity }} />
-            <motion.span className="orb relative grid size-14 place-items-center rounded-full" animate={{ rotate: [0, 6, -6, 0] }} transition={{ duration: 5, repeat: Infinity }}>
-              <Sparkles className="size-6 text-white" />
-            </motion.span>
-          </motion.button>
-        )}
-      </AnimatePresence>
-
       {/* Panel */}
       <AnimatePresence>
         {open && (
@@ -545,7 +523,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
             {notice && (
               <div className="border-b border-line bg-accent-wash/60 px-4 py-3 text-[13px] text-body">
                 {learning
-                  ? t("Chats help the assistant get better for everyone: they are kept and reviewed by the Hobby Lifestyle team. You can switch this off any time in Settings → Privacy.")
+                  ? t("Chats help the coach get better for everyone: they are kept and reviewed by the Hobby Lifestyle team. You can switch this off any time in Settings → Privacy.")
                   : t("Your chats are not used for learning (you switched it off in Settings).")}
                 <button className="tap ml-2 inline-block px-1 font-semibold text-accent-deep" onClick={() => { setNotice(false); updateProfileAction({ learningNoticeSeen: true }).catch(() => {}); }}>
                   {t("Got it")}</button>
@@ -571,7 +549,7 @@ export function Assistant({ firstName, learning, noticeSeen }: { firstName: stri
               {!msgs.length && (
                 <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="pt-4">
                   <div className="text-[24px] font-semibold leading-tight tracking-[-0.03em] text-ink">{t("Hi")}{" "}{firstName}!</div>
-                  <p className="mt-1 text-[14px] text-muted">{t("Ask me anything about your hobby, or tell me what to change. I can move sessions, add habits, start lessons and show you around.")}</p>
+                  <p className="mt-1 text-[14px] text-muted">{t("Ask me anything about your hobby, or tell me what to change. I can move sessions, plan your week and show you around.")}</p>
                   {canTalk && (
                     <button onClick={startTalk} data-ai-id="coach-talk" className="mt-4 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-2.5 text-[14px] font-semibold text-on-ink transition hover:opacity-90">
                       <AudioLines className="size-4" /> {t("Talk with your coach")}

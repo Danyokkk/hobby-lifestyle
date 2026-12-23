@@ -86,7 +86,7 @@ export const TOOLS: ToolDef[] = [
   {
     type: "function",
     name: "open_page",
-    description: "Open a page of the app for the user: /today, /calendar, /goals, /habits, /stats, /community, /connections, /settings, /new (new goal), or /lesson/<session_id> (start a live lesson).",
+    description: "Open a page of the app for the user: /today, /calendar, /goals, /habits, /stats, /community, /connections, /settings, /new (a new hobby), or /lesson/<session_id> (practise a session now).",
     parameters: { type: "object", properties: { path: { type: "string" } }, required: ["path"], additionalProperties: false },
   },
   {
@@ -105,14 +105,14 @@ export const TOOLS: ToolDef[] = [
     name: "guide",
     description: `Walk the user through doing something on the real screen: each step highlights one button in orange with your short hint, and moves on when they click it (your chat panel tucks away meanwhile). Use for any "how do I / help me / show me where" (connect Google Calendar, delete or archive a goal, add a habit, turn on reminders, install the app, add a passkey, change language, start a lesson, use the AI tools). For destructive actions, guide them to the button; they click it themselves.
 Targets by page (use only these; give the page path for each step):
-- any page: new-goal, nav-today, nav-calendar, nav-goals, nav-habits, nav-stats, nav-connections, notifications (bell), search (search and commands), user-menu (account: settings, theme, sign out)
-- /today: next-up, start-lesson, streak, ask, quick-add (type a practice in one line)
+- any page: nav-today, nav-calendar (Plan), nav-goals (Hobbies), nav-stats (Progress), notifications (bell), user-menu (their picture), and inside that menu: nav-settings, nav-connections (Connected apps), search
+- /today: next-up, start-lesson, ten-minutes, week, habits
 - /new: own-hobby, goal-target, build-plan
-- /goals: goal-card (their first goal)
-- /goals/<goal_id>: goal-next-lesson, goal-add-calendar, goal-library, goal-archive, goal-delete
-- /calendar: cal-views, cal-grid
+- /goals: goal-card (their first hobby), new-goal
+- /goals/<goal_id>: goal-next-lesson, goal-add-calendar, goal-more (its menu), and inside it goal-archive, goal-delete
+- /calendar: add-session, cal-views, cal-grid, plan-more (its menu), and inside it export-ics
 - /habits: habit-form, habit-list
-- /connections: connect-google, mcp, cli
+- /connections: connect-google, mcp, tokens
 - /settings: settings-free-time, settings-language, settings-privacy, settings-passkey (passkeys), settings-app, settings-reminders (lesson reminders switch), settings-install`,
     parameters: {
       type: "object",
@@ -216,7 +216,7 @@ export function toolLabel(name: string, args: Record<string, unknown>, lang = "e
     case "open_page":
       return tr("Opening {path}", { path: v("path") });
     case "start_tutorial":
-      return tr("Starting a live tutorial");
+      return tr("Showing you around");
     case "guide":
       return tr("Showing you where to click");
     case "fill_new_goal":
@@ -230,7 +230,7 @@ export function toolLabel(name: string, args: Record<string, unknown>, lang = "e
     case "navigate":
       return tr("Opening {path}", { path: v("path") });
     case "show_lesson":
-      return tr("Opening the lesson");
+      return tr("Opening the session");
     case "start_timer":
       return tr("Timer started");
     case "ask_choice":
