@@ -92,17 +92,17 @@ export function SettingsView({
       </Section>
 
       <Section guide="settings-free-time" title={t("Free time")} hint={t("New plans and the assistant use these times. Your time zone: detected automatically.")}>
-        <div className="overflow-x-auto">
-          <div className="grid min-w-[440px] grid-cols-[72px_repeat(7,minmax(0,1fr))] gap-1.5">
+        <div>
+          <div className="grid grid-cols-[auto_repeat(7,minmax(0,1fr))] items-center gap-1 sm:grid-cols-[72px_repeat(7,minmax(0,1fr))] sm:gap-1.5">
             <div />
             {DAY_NAMES.map((d) => (
-              <div key={d} className="text-center text-[12px] text-muted">
+              <div key={d} className="text-center text-[11px] text-muted sm:text-[12px]">
                 {t(d)}
               </div>
             ))}
             {PARTS.map((p) => (
               <React.Fragment key={p.key}>
-                <div className="text-[13px] text-body">{t(p.label)}</div>
+                <div className="pr-1 text-[12px] text-body sm:text-[13px]">{t(p.label)}</div>
                 {DAY_NAMES.map((_, d) => {
                   const k = `${d}:${p.key}`;
                   const on = free.has(k);
@@ -110,7 +110,8 @@ export function SettingsView({
                     <button
                       key={k}
                       onClick={() => setFree((s) => { const n = new Set(s); if (on) n.delete(k); else n.add(k); return n; })}
-                      className={cn("h-9 rounded-xl border transition-colors", on ? "border-accent bg-accent" : "border-line bg-surface-2 hover:border-line-strong")}
+                      className={cn("h-10 rounded-lg border transition-colors sm:h-9 sm:rounded-xl", on ? "border-accent bg-accent" : "border-line bg-surface-2 hover:border-line-strong")}
+                      aria-pressed={on}
                       aria-label={`${t(DAY_NAMES[d]!)} ${t(p.label)}`}
                     />
                   );

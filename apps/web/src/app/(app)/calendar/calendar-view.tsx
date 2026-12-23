@@ -390,11 +390,12 @@ function Block({
       style={{ top, height: h, ...statusStyle(r) }}
     >
       <div className={cn("flex min-w-0 items-center gap-1 text-[12px] font-semibold text-ink", r.s.status === "done" && "line-through decoration-1")}>
-        <HobbyIcon name={r.g.hobby} value={r.g.emoji} size="xs" framed={false} className="size-3 opacity-80" />
-        <span className="truncate">{r.s.title}</span>
+        {/* A week on a phone leaves about 40 px a day: the hobby's icon is readable there, one letter of the title is not. */}
+        <HobbyIcon name={r.g.hobby} value={r.g.emoji} size="xs" framed={false} className={cn("size-3 opacity-80", cols.length > 1 && "max-sm:mx-auto max-sm:size-4")} />
+        <span className={cn("truncate", cols.length > 1 && "max-sm:hidden")}>{r.s.title}</span>
       </div>
       {h > 40 && (
-        <div className="truncate text-[11px] text-muted tabular">
+        <div className={cn("truncate text-[11px] text-muted tabular", cols.length > 1 && "max-sm:hidden")}>
           {r.s.start}–{minutesToTime(startMin + r.s.minutes)}
         </div>
       )}

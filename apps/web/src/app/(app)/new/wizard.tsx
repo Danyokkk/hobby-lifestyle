@@ -526,10 +526,11 @@ export function NewGoalWizard({
 
       {step < PLAN && (
         // On a phone the row floats just above the tab bar and its coach button, so Continue is always in reach.
-        <div className="sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-30 mt-8 flex items-center justify-between gap-2 rounded-[22px] border border-line bg-surface/95 p-2 shadow-[var(--shadow-float)] backdrop-blur-xl lg:static lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-transparent lg:p-0 lg:pt-6 lg:shadow-none lg:backdrop-blur-none">
+        <div className="sticky bottom-[calc(6rem+env(safe-area-inset-bottom))] z-30 mt-8 flex items-center justify-between gap-2 rounded-[22px] border border-line bg-surface/95 p-2 shadow-[var(--shadow-float)] backdrop-blur-xl max-sm:[&_button]:px-3.5 lg:static lg:rounded-none lg:border-x-0 lg:border-b-0 lg:bg-transparent lg:p-0 lg:pt-6 lg:shadow-none lg:backdrop-blur-none">
           <Button variant="ghost" onClick={() => go(step - 1)} disabled={step === 0}>
-            <ArrowLeft /> {t("Back")}</Button>
-          <div className="flex items-center gap-2">
+            {/* The narrowest phones have no room for three words: there Back is its arrow. */}
+            <ArrowLeft /> <span className="max-[359px]:sr-only">{t("Back")}</span></Button>
+          <div className="flex items-center gap-1 sm:gap-2">
             {step > 0 && (
               <Button variant="ghost" onClick={skip} disabled={auto || checking} data-ai-id="wizard-skip">
                 {t("Skip")}
@@ -781,18 +782,19 @@ function CheckNotice({ check, onPick, onAnyway }: { check: GoalCheck; onPick?: (
 function FreeGrid({ free, setFree }: { free: Set<string>; setFree: React.Dispatch<React.SetStateAction<Set<string>>> }) {
   const t = useT();
   return (
-    <div className="-mx-1 overflow-x-auto px-1 pb-1" data-guide="free-grid" data-ai-id="free-grid">
-      <div className="grid min-w-[520px] grid-cols-[84px_repeat(7,1fr)] gap-1.5">
+    // The whole week fits the narrowest phone: a sideways-scrolling grid hid Friday to Sunday.
+    <div data-guide="free-grid" data-ai-id="free-grid">
+      <div className="grid grid-cols-[auto_repeat(7,minmax(0,1fr))] gap-1 sm:grid-cols-[84px_repeat(7,minmax(0,1fr))] sm:gap-1.5">
         <div />
         {DAY_NAMES.map((d) => (
-          <div key={d} className="pb-1 text-center text-[12px] font-medium text-muted">
+          <div key={d} className="pb-1 text-center text-[11px] font-medium text-muted sm:text-[12px]">
             {t(d)}
           </div>
         ))}
         {PARTS.map((p) => (
           <React.Fragment key={p.key}>
-            <div className="flex items-center gap-1.5 text-[13px] text-body">
-              <p.icon className="size-4 text-muted" aria-hidden />
+            <div className="flex items-center gap-1.5 pr-1 text-[12px] text-body sm:text-[13px]">
+              <p.icon className="hidden size-4 text-muted sm:block" aria-hidden />
               {t(p.label)}
             </div>
             {DAY_NAMES.map((_, d) => {
@@ -812,7 +814,7 @@ function FreeGrid({ free, setFree }: { free: Set<string>; setFree: React.Dispatc
                       return n;
                     })
                   }
-                  className={cn("h-11 rounded-xl border transition-colors", on ? "border-accent bg-accent" : "border-line bg-surface-2 hover:border-line-strong")}
+                  className={cn("h-11 rounded-lg border transition-colors sm:rounded-xl", on ? "border-accent bg-accent" : "border-line bg-surface-2 hover:border-line-strong")}
                   aria-label={`${t(DAY_NAMES[d]!)} ${t(p.label)} ${p.start}–${p.end}`}
                 >
                   {on && <Check className="mx-auto size-4 text-white" aria-hidden />}
