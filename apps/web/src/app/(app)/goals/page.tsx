@@ -2,9 +2,7 @@ import Link from "next/link";
 import { Plus, Target } from "lucide-react";
 import { currentProfile, requireUser } from "@/lib/session";
 import { plural, translate } from "@/lib/i18n";
-import { goalsOf } from "@/server/data";
-import { db, practice } from "@hobby/db";
-import { eq, sql } from "drizzle-orm";
+import { goalCounts, goalsOf } from "@/server/data";
 import { PageHeader } from "@/components/shell/shell";
 import { Button } from "@/components/ui/button";
 import { Badge, Empty } from "@/components/ui/primitives";
@@ -16,19 +14,10 @@ export const metadata = { title: "Goals" };
 
 export default async function GoalsPage() {
   const user = await requireUser();
-  const [goals, profile] = await Promise.all([goalsOf(user.id, "all"), currentProfile(user.id)]);
+  const [goals, profile, counts, clock] = await Promise.all([goalsOf(user.id, "all"), currentProfile(user.id), goalCounts(user.id), userClock(user.id)]);
   const lang = profile.lang;
   const tr = (s: string, v?: Record<string, string | number>) => translate(s, lang, v);
-  const counts = await Promise.all(
-    goals.map(async (g) => {
-      const [c] = await db()
-        .select({ total: sql<number>`count(*)::int`, done: sql<number>`count(*) filter (where ${practice.status}='done')::int` })
-        .from(practice)
-        .where(eq(practice.goalId, g.id));
-      return c ?? { total: 0, done: 0 };
-    }),
-  );
-  const today = (await userClock(user.id)).date;
+  const today = clock.date;
   return (
     <div>
       <PageHeader
@@ -45,8 +34,8 @@ export default async function GoalsPage() {
       />
       {goals.length ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {goals.map((g, i) => {
-            const c = counts[i]!;
+          {goals.map((g) => {
+            const c = counts.get(g.id) ?? { total: 0, done: 0 };
             const pct = c.total ? Math.round((c.done / c.total) * 100) : 0;
             const left = daysBetween(today, g.deadline);
             return (

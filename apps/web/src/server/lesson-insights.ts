@@ -59,7 +59,7 @@ export async function lessonInsights(userId: string, sessionId: string, lang: st
       .where(and(eq(assistantMessage.userId, userId), gte(assistantMessage.createdAt, since)))
       .orderBy(desc(assistantMessage.createdAt))
       .limit(60),
-    activeDays(userId, 120, today),
+    activeDays(userId, today),
   ]);
 
   const out: Insight[] = [];

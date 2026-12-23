@@ -24,6 +24,7 @@ import { schedule, steps, weeksBetween } from "./planner";
 import { queueCalendarSync } from "./google/queue";
 import { goalIcon, habitIcon } from "@/lib/icons";
 import { userClock } from "./clock";
+import { profileRow } from "./profile";
 import { track } from "./analytics";
 import { rescheduleMissed } from "./reschedule";
 import { notify } from "./notify";
@@ -51,22 +52,25 @@ export async function awardXp(userId: string, kind: string, points: number, labe
   return { xp: after?.xp ?? 0, level: next.level, levelUp: next.level > prev, points };
 }
 
-/** Days (ISO) with any practice done or habit ticked, newest first, for the last `days` days. */
-export async function activeDays(userId: string, days = 120, today = isoDate()): Promise<Set<string>> {
-  const from = addDays(today, -days);
+/** How far back a streak is counted: two years, the same everywhere, so every screen shows the same number. */
+const STREAK_WINDOW = 730;
+
+/** Days (ISO) with any practice done or habit ticked. Read once per page (the header and the page both need it). */
+export const activeDays = cache(async (userId: string, today: string): Promise<Set<string>> => {
+  const from = addDays(today, -STREAK_WINDOW);
   const [done, ticks] = await Promise.all([
     db()
-      .select({ date: practice.date })
+      .selectDistinct({ date: practice.date })
       .from(practice)
       .where(and(eq(practice.userId, userId), eq(practice.status, "done"), gte(practice.date, from))),
     db()
-      .select({ date: habitLog.date })
+      .selectDistinct({ date: habitLog.date })
       .from(habitLog)
       .innerJoin(habit, eq(habit.id, habitLog.habitId))
       .where(and(eq(habit.userId, userId), gte(habitLog.date, from))),
   ]);
   return new Set([...done.map((d) => d.date), ...ticks.map((t) => t.date)]);
-}
+});
 
 export function streakFrom(daysSet: Set<string>, today = isoDate()): { current: number; best: number; today: boolean } {
   let current = 0;
@@ -92,6 +96,16 @@ export function streakFrom(daysSet: Set<string>, today = isoDate()): { current: 
 export async function goalsOf(userId: string, status: "active" | "all" = "active") {
   const where = status === "active" ? and(eq(goal.userId, userId), eq(goal.status, "active")) : eq(goal.userId, userId);
   return db().select().from(goal).where(where).orderBy(desc(goal.createdAt));
+}
+
+/** Sessions planned and done per goal, in one query. */
+export async function goalCounts(userId: string) {
+  const rows = await db()
+    .select({ goalId: practice.goalId, total: sql<number>`count(*)::int`, done: sql<number>`count(*) filter (where ${practice.status} = 'done')::int` })
+    .from(practice)
+    .where(eq(practice.userId, userId))
+    .groupBy(practice.goalId);
+  return new Map(rows.map((r) => [r.goalId, { total: r.total, done: r.done }]));
 }
 
 export async function goalDetail(userId: string, goalId: string) {
@@ -279,6 +293,8 @@ export async function completeSession(
     .set({
       status: "done",
       doneAt: new Date(),
+      // The 10-minute version of a longer lesson counts as 10 minutes, never as more than was planned.
+      ...(opts.minutes ? { minutes: sql`least(${practice.minutes}, ${opts.minutes}::int)` } : {}),
       ...(opts.focusSeconds ? { focusSeconds: opts.focusSeconds } : {}),
       ...(opts.note ? { note: opts.note } : {}),
       ...(opts.mood ? { mood: opts.mood } : {}),
@@ -294,8 +310,6 @@ export async function completeSession(
     .from(practice)
     .where(and(eq(practice.goalId, row.goalId), eq(practice.week, row.week), eq(practice.status, "planned")));
   let milestoneDone: string | null = null;
-      // The 10-minute version of a longer lesson counts as 10 minutes, never as more than was planned.
-      ...(opts.minutes ? { minutes: sql`least(${practice.minutes}, ${opts.minutes}::int)` } : {}),
   if ((weekLeft[0]?.n ?? 1) === 0) {
     const [m] = await db()
       .update(milestone)
@@ -307,7 +321,7 @@ export async function completeSession(
   }
   // A streak worth celebrating (3, 7, 14, 30 days...): once per run.
   const today = (await userClock(userId)).date;
-  const streak = streakFrom(await activeDays(userId, 400, today), today).current;
+  const streak = streakFrom(await activeDays(userId, today), today).current;
   if (STREAK_MARKS.includes(streak))
     await notify(userId, { kind: "achievement", key: `streak-${streak}-${addDays(today, -streak + 1)}`, href: "/stats", data: { type: "streak", days: streak } });
   queueCalendarSync(userId);
@@ -521,37 +535,34 @@ export async function dashboard(userId: string) {
   await rescheduleMissed(userId).catch((err: unknown) => console.warn("[reschedule]", err instanceof Error ? err.message : err));
   const weekFrom = weekStart(today);
   // One round of parallel queries: the database is a network hop away.
-  const [[p], goals, counts, upcoming, thisWeek, habits, days, missedRows, doneDates, calendar] = await Promise.all([
-    db().select().from(profile).where(eq(profile.userId, userId)),
+  const from = [weekFrom, addDays(today, -1)].sort()[0]!;
+  const [p, goals, counts, nearby, habits, days, doneDates, calendar] = await Promise.all([
+    profileRow(userId),
     goalsOf(userId),
     db()
       .select({
         goalId: practice.goalId,
         total: sql<number>`count(*)::int`,
         done: sql<number>`count(*) filter (where ${practice.status} = 'done')::int`,
+        missed: sql<number>`count(*) filter (where ${and(eq(practice.status, "planned"), gte(practice.date, addDays(today, -14)), lt(practice.date, today))})::int`,
       })
       .from(practice)
       .where(eq(practice.userId, userId))
       .groupBy(practice.goalId),
-    sessionsBetween(userId, addDays(today, -1), addDays(today, 14)),
-    sessionsBetween(userId, weekFrom, addDays(weekFrom, 6)),
+    sessionsBetween(userId, from, addDays(today, 14)),
     habitsWithLogs(userId, 42, today),
-    activeDays(userId, 120, today),
-    db()
-      .select({ goalId: practice.goalId, n: sql<number>`count(*)::int` })
-      .from(practice)
-      .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), gte(practice.date, addDays(today, -14)), lt(practice.date, today)))
-      .groupBy(practice.goalId),
+    activeDays(userId, today),
     db()
       .select({ date: practice.date })
       .from(practice)
       .where(and(eq(practice.userId, userId), eq(practice.status, "done"), gte(practice.date, addDays(today, -90)))),
     import("./google/sync").then((m) => m.hasCalendarAccess(userId)).catch(() => false),
   ]);
+  const upcoming = nearby.filter((r) => r.s.date >= addDays(today, -1));
+  const thisWeek = nearby.filter((r) => r.s.date >= weekFrom && r.s.date <= addDays(weekFrom, 6));
   const todays = upcoming.filter((r) => r.s.date === today);
   const next = upcoming.find((r) => r.s.status === "planned" && (r.s.date > today || r.s.date === today));
   const byGoal = new Map(counts.map((c) => [c.goalId, c]));
-  const missedBy = new Map(missedRows.map((m) => [m.goalId, m.n]));
   const goalProgress = goals.map((g) => {
     const total = byGoal.get(g.id)?.total ?? 0;
     const done = byGoal.get(g.id)?.done ?? 0;
@@ -560,7 +571,7 @@ export async function dashboard(userId: string) {
       goal: g,
       total,
       done,
-      missed: missedBy.get(g.id) ?? 0,
+      missed: byGoal.get(g.id)?.missed ?? 0,
       /** Share of the plan's time already gone, to compare with the share done. */
       timeFrac,
       next: upcoming.find((r) => r.s.goalId === g.id && r.s.status === "planned" && r.s.date >= today)?.s ?? null,
@@ -636,14 +647,14 @@ export async function dashboard(userId: string) {
 export async function stats(userId: string) {
   const today = (await userClock(userId)).date;
   const from = addDays(weekStart(today), -7 * 11);
-  const [rows, daysSet, [p], recentXp] = await Promise.all([
+  const [rows, daysSet, p, recentXp] = await Promise.all([
     db()
       .select({ s: practice, hobby: goal.hobby, color: goal.color })
       .from(practice)
       .innerJoin(goal, eq(goal.id, practice.goalId))
       .where(and(eq(practice.userId, userId), gte(practice.date, addDays(today, -140)))),
-    activeDays(userId, 140, today),
-    db().select({ xp: profile.xp }).from(profile).where(eq(profile.userId, userId)),
+    activeDays(userId, today),
+    profileRow(userId),
     db().select().from(xpEvent).where(eq(xpEvent.userId, userId)).orderBy(desc(xpEvent.at)).limit(12),
   ]);
   const weeks: { week: string; minutes: number; sessions: number }[] = [];
@@ -667,7 +678,8 @@ export async function stats(userId: string) {
     totalMinutes: done.reduce((a, r) => a + r.s.minutes, 0),
     sessionsDone: done.length,
     byHobby: [...byHobby.values()].sort((a, b) => b.minutes - a.minutes),
-    days: [...daysSet],
+    // The heatmap draws the last 20 weeks; the streak above looks back further.
+    days: [...daysSet].filter((d) => d >= addDays(today, -140)),
     streak: streakFrom(daysSet, today),
     level: levelFor(p?.xp ?? 0),
     xp: p?.xp ?? 0,
@@ -689,6 +701,7 @@ export async function leaderboard(limit = 20, viewerId?: string) {
     .where(viewerId ? or(visible, eq(user.id, viewerId)) : visible)
     .orderBy(desc(profile.xp))
     .limit(limit);
+  return rows.map((r) => (r.id === viewerId ? r : { ...r, name: publicName(r.name), image: null }));
 }
 
 export async function updateProfile(
@@ -701,7 +714,6 @@ export async function updateProfile(
     assistantLearning: boolean;
     learningNoticeSeen: boolean;
     lang: string;
-  return rows.map((r) => (r.id === viewerId ? r : { ...r, name: publicName(r.name), image: null }));
     city: string;
     toursSeen: string[];
     notifyPrefs: NotifyPrefs;

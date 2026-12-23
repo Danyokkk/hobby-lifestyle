@@ -1,9 +1,9 @@
 import "server-only";
-import { and, desc, eq, gt } from "drizzle-orm";
-import { db, googleLink, xpEvent } from "@hobby/db";
-import { daysBetween } from "@/lib/utils";
+import { and, asc, desc, eq, gt, gte, lte, sql } from "drizzle-orm";
+import { db, goal, googleLink, habit, habitLog, practice, xpEvent } from "@hobby/db";
+import { addDays, daysBetween } from "@/lib/utils";
 import { userClock } from "./clock";
-import { dashboard } from "./data";
+import { activeDays, streakFrom } from "./data";
 
 /** One line in the bell. The text is written on the client, in the app's language. */
 export type Notice =
@@ -14,13 +14,32 @@ export type Notice =
   | { id: string; kind: "xp"; at: string; href: string; points: number; label: string; what: string }
   | { id: string; kind: "calendar"; at: string; href: string };
 
-/** What deserves your attention now, newest first: today's lesson, a streak at risk, habits, deadlines, rewards. */
+/**
+ * What deserves your attention now, newest first: today's lesson, a streak at risk, habits, deadlines, rewards.
+ * Every open tab asks for this once a minute, so it reads only what it shows (not the whole dashboard).
+ */
 export async function notifications(userId: string): Promise<Notice[]> {
   const today = (await userClock(userId)).date;
   const morning = `${today}T00:00:00.000Z`;
   const weekAgo = new Date(Date.now() - 7 * 864e5);
-  const [d, xp, [link]] = await Promise.all([
-    dashboard(userId),
+  const [[next], days, [habits], deadlines, xp, [link]] = await Promise.all([
+    db()
+      .select({ id: practice.id, title: practice.title, date: practice.date, start: practice.start, hobby: goal.hobby, emoji: goal.emoji })
+      .from(practice)
+      .innerJoin(goal, eq(goal.id, practice.goalId))
+      .where(and(eq(practice.userId, userId), eq(practice.status, "planned"), eq(goal.status, "active"), gte(practice.date, today), lte(practice.date, addDays(today, 14))))
+      .orderBy(asc(practice.date), asc(practice.start))
+      .limit(1),
+    activeDays(userId, today),
+    db()
+      .select({ left: sql<number>`count(*) filter (where ${habitLog.habitId} is null)::int` })
+      .from(habit)
+      .leftJoin(habitLog, and(eq(habitLog.habitId, habit.id), eq(habitLog.date, today)))
+      .where(and(eq(habit.userId, userId), eq(habit.archived, false))),
+    db()
+      .select({ id: goal.id, target: goal.target, deadline: goal.deadline, emoji: goal.emoji })
+      .from(goal)
+      .where(and(eq(goal.userId, userId), eq(goal.status, "active"), gte(goal.deadline, today), lte(goal.deadline, addDays(today, 7)))),
     db()
       .select()
       .from(xpEvent)
@@ -30,17 +49,12 @@ export async function notifications(userId: string): Promise<Notice[]> {
     db().select({ status: googleLink.status, lastError: googleLink.lastError }).from(googleLink).where(eq(googleLink.userId, userId)),
   ]);
   const out: Notice[] = [];
-  if (d.next) {
-    const s = d.next.s;
-    out.push({ id: `session-${s.id}-${today}`, kind: "session", at: morning, href: `/lesson/${s.id}`, title: s.title, hobby: d.next.g.hobby, emoji: d.next.g.emoji, date: s.date, start: s.start, today: s.date === today });
-  }
-  if (d.streak.current > 0 && !d.streak.today) out.push({ id: `streak-${today}`, kind: "streak", at: morning, href: "/today", days: d.streak.current });
-  const left = d.habits.filter((h) => !h.days.includes(today)).length;
+  if (next) out.push({ id: `session-${next.id}-${today}`, kind: "session", at: morning, href: `/lesson/${next.id}`, title: next.title, hobby: next.hobby, emoji: next.emoji, date: next.date, start: next.start, today: next.date === today });
+  const streak = streakFrom(days, today);
+  if (streak.current > 0 && !streak.today) out.push({ id: `streak-${today}`, kind: "streak", at: morning, href: "/today", days: streak.current });
+  const left = habits?.left ?? 0;
   if (left > 0) out.push({ id: `habits-${today}`, kind: "habits", at: morning, href: "/habits", left });
-  for (const { goal: g } of d.goals) {
-    const n = daysBetween(today, g.deadline);
-    if (n >= 0 && n <= 7) out.push({ id: `deadline-${g.id}-${today}`, kind: "deadline", at: morning, href: `/goals/${g.id}`, target: g.target, daysLeft: n, emoji: g.emoji });
-  }
+  for (const g of deadlines) out.push({ id: `deadline-${g.id}-${today}`, kind: "deadline", at: morning, href: `/goals/${g.id}`, target: g.target, daysLeft: daysBetween(today, g.deadline), emoji: g.emoji });
   if (link && (link.status !== "connected" || (link.lastError ?? "").trim()))
     out.push({ id: `calendar-${today}`, kind: "calendar", at: morning, href: "/connections" });
   for (const e of xp) out.push({ id: e.id, kind: "xp", at: e.at.toISOString(), href: "/stats", points: e.points, label: e.label, what: e.kind });

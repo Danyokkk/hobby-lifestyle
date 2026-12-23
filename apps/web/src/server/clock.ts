@@ -1,9 +1,8 @@
 import "server-only";
 import { cache } from "react";
 import { cookies } from "next/headers";
-import { eq } from "drizzle-orm";
-import { db, profile } from "@hobby/db";
 import { localNow } from "@/lib/time";
+import { profileRow } from "./profile";
 
 /**
  * The person's own "now": their calendar date and minutes past midnight in the time zone their browser
@@ -11,8 +10,7 @@ import { localNow } from "@/lib/time";
  * Cached for one request.
  */
 export const userClock = cache(async (userId: string) => {
-  const [p] = await db().select({ tz: profile.timezone }).from(profile).where(eq(profile.userId, userId));
-  let tz = p?.tz || "UTC";
+  let tz = (await profileRow(userId))?.timezone || "UTC";
   // A brand-new account is still on the default until the browser reports its zone: use the device's cookie.
   if (tz === "UTC") tz = (await deviceZone()) ?? tz;
   return { tz, ...localNow(tz) };

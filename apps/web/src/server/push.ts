@@ -101,7 +101,8 @@ export async function runReminders(): Promise<{ lessons: number; nudges: number 
     if (now.minutes >= 19 * 60 && now.minutes < 22 * 60 && !later) {
       const subs = await db().select({ id: pushSubscription.id, last: pushSubscription.lastNudgeOn }).from(pushSubscription).where(eq(pushSubscription.userId, userId));
       if (subs.every((x) => x.last === now.date)) continue;
-      const streak = streakFrom(await activeDays(userId, 60));
+      // Their own day, not the server's: someone who already practised must not be told to.
+      const streak = streakFrom(await activeDays(userId, now.date), now.date);
       if (streak.current > 0 && !streak.today) {
         await sendToUser(userId, {
           title: tr("Keep your {n}-day streak", { n: streak.current }),

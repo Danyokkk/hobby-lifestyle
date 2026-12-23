@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
 import { db, profile } from "@hobby/db";
 import { auth } from "./auth";
+import { profileRow } from "@/server/profile";
 
 export type SessionUser = {
   id: string;
@@ -40,7 +41,7 @@ export async function requireUser(): Promise<SessionUser> {
 }
 
 export const currentProfile = cache(async (userId: string) => {
-  const [p] = await db().select().from(profile).where(eq(profile.userId, userId)).limit(1);
+  const p = await profileRow(userId);
   if (p) return p;
   const [created] = await db().insert(profile).values({ userId }).onConflictDoNothing().returning();
   if (created) return created;

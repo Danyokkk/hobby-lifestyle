@@ -20,7 +20,7 @@ import { GuideLayer } from "@/components/guide/guide-layer";
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const user = await requireUser();
   const clock = await userClock(user.id);
-  const [profile, days, admin] = await Promise.all([currentProfile(user.id), activeDays(user.id, 60, clock.date), isAdmin(user)]);
+  const [profile, days, admin] = await Promise.all([currentProfile(user.id), activeDays(user.id, clock.date), isAdmin(user)]);
   const lvl = levelFor(profile.xp);
   const streak = streakFrom(days, clock.date);
   return (
