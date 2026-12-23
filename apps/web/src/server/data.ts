@@ -21,6 +21,7 @@ import {
 import { addDays, daysBetween, isoDate, parseIso, publicName, timeToMinutes, weekStart } from "@/lib/utils";
 import type { GoalInput, PlanDraft, ScheduledSession } from "./planner";
 import { schedule, steps, weeksBetween } from "./planner";
+import { pastToday } from "./planner/answers";
 import { queueCalendarSync } from "./google/queue";
 import { goalIcon, habitIcon } from "@/lib/icons";
 import { userClock } from "./clock";
@@ -141,7 +142,7 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
       console.warn("[plan] Google busy times unavailable:", err instanceof Error ? err.message : err);
       return [];
     });
-  const busy = [...planned, ...google];
+  const busy = [...planned, ...google, pastToday(clock.date, clock.minutes)];
   const scheduled: ScheduledSession[] = schedule(draft, input, start, busy, clock.date);
   await db().transaction(async (tx) => {
     await tx.insert(goal).values({
@@ -208,13 +209,23 @@ export async function saveDraftAsGoal(userId: string, input: GoalInput, draft: P
   queueCalendarSync(userId);
   // The coach's library of free courses and tutorials fills in the background (the plan is already saved).
   void import("./coach/library").then((m) => m.ensureLibrary(goalId)).catch(() => {});
-  return { goalId, sessions: scheduled.length, weeks };
+  const first = scheduled[0];
+  return { goalId, sessions: scheduled.length, weeks, first: first ? { date: first.date, start: first.start } : null };
 }
 
 export async function archiveGoal(userId: string, goalId: string) {
   await db()
     .update(goal)
     .set({ status: "archived" })
+    .where(and(eq(goal.id, goalId), eq(goal.userId, userId)));
+  queueCalendarSync(userId);
+}
+
+/** Archived by mistake, or picked up again: the plan and its sessions come back. */
+export async function restoreGoal(userId: string, goalId: string) {
+  await db()
+    .update(goal)
+    .set({ status: "active" })
     .where(and(eq(goal.id, goalId), eq(goal.userId, userId)));
   queueCalendarSync(userId);
 }
@@ -525,9 +536,6 @@ export type CoachNote = {
   action?: { label: string; href?: string; ask?: string };
 };
 
-/** A suggested question for the assistant: an English key for t(), with a hobby name to translate. */
-export type AskIdea = { text: string; hobby?: string };
-
 export async function dashboard(userId: string) {
   // "Today" is the person's own day, and anything they missed has already found a new slot.
   const clock = await userClock(userId);
@@ -578,6 +586,7 @@ export async function dashboard(userId: string) {
     };
   });
   const streak = streakFrom(days, today);
+  const lastActive = [...days].sort().at(-1) ?? null;
   // Sessions that moved themselves to a new slot in the last day and a half: Today says where they went.
   const moved = upcoming.filter((r) => r.s.status === "planned" && r.s.movedFrom && r.s.movedAt && Date.now() - r.s.movedAt.getTime() < 36 * 3600_000);
   const upNext = upcoming.filter((r) => r.s.status === "planned" && (r.s.date > today || (r.s.date === today && timeToMinutes(r.s.start) >= clock.minutes - r.s.minutes)));
@@ -588,8 +597,8 @@ export async function dashboard(userId: string) {
   if (streak.current > 0 && !streak.today) {
     notes.push(
       laterToday
-        ? { id: "streak", kind: "streak", text: "{title} today keeps your {n}-day streak alive", vars: { title: laterToday.s.title, n: streak.current }, action: { label: "Start", href: `/lesson/${laterToday.s.id}` } }
-        : { id: "streak", kind: "streak", text: "Your {n}-day streak needs one practice today", vars: { n: streak.current }, action: { label: "10-minute plan", ask: "Give me a 10-minute practice I can do today" } },
+        ? { id: "streak", kind: "streak", text: "{title} today, and it is {n} days in a row and counting", vars: { title: laterToday.s.title, n: streak.current }, action: { label: "Start", href: `/lesson/${laterToday.s.id}` } }
+        : { id: "streak", kind: "streak", text: "{n} days in a row: one session today keeps it going", vars: { n: streak.current }, action: { label: "10-minute plan", ask: "Give me a 10-minute session I can do today" } },
     );
   }
   const worst = [...goalProgress].sort((a, b) => b.missed - a.missed)[0];
@@ -603,7 +612,7 @@ export async function dashboard(userId: string) {
       notes.push({ id: `pace-${gp.goal.id}`, kind: "pace", text: "{hobby} is behind pace: {done}% done, {time}% of the time gone", vars: { hobby: gp.goal.hobby, done: Math.round(doneFrac * 100), time: Math.round(gp.timeFrac * 100) }, hobbyVar: "hobby", action: { label: "Open plan", href: `/goals/${gp.goal.id}` } });
   }
   if (!calendar && goals.length)
-    notes.push({ id: "calendar", kind: "calendar", text: "Connect Google Calendar so lessons fit around your timetable", vars: {}, action: { label: "Connect", href: "/connections" } });
+    notes.push({ id: "calendar", kind: "calendar", text: "Connect Google Calendar so sessions fit around your timetable", vars: {}, action: { label: "Connect", href: "/connections" } });
   const ahead = goalProgress.find((gp) => gp.total && gp.done / gp.total >= gp.timeFrac && gp.done > 0 && gp.missed === 0);
   if (ahead) notes.push({ id: `ahead-${ahead.goal.id}`, kind: "ahead", text: "{hobby} is on track: {done} of {total} sessions done", vars: { hobby: ahead.goal.hobby, done: ahead.done, total: ahead.total }, hobbyVar: "hobby" });
   if (doneDates.length >= 4) {
@@ -613,13 +622,6 @@ export async function dashboard(userId: string) {
     notes.push({ id: "rhythm", kind: "rhythm", text: "You practise most on {day}", vars: {}, weekday: best });
   }
 
-  const asks: AskIdea[] = [
-    worst && worst.missed > 0 ? { text: "Fit my missed {hobby} sessions into the next few days", hobby: worst.goal.hobby } : null,
-    { text: laterToday ? "Make today's session shorter, I'm tired" : "Move tonight's session to tomorrow" },
-    { text: "What should I focus on this week?" },
-    { text: "Give me a 10-minute warm-up" },
-  ].filter((x): x is AskIdea => x !== null).slice(0, 3);
-
   return {
     date: today,
     nowMinutes: clock.minutes,
@@ -628,6 +630,7 @@ export async function dashboard(userId: string) {
     profile: p!,
     level: levelFor(p?.xp ?? 0),
     streak,
+    away: lastActive !== null && daysBetween(lastActive, today) > 14,
     goals: goalProgress,
     today: todays,
     next: next ?? null,
@@ -638,7 +641,6 @@ export async function dashboard(userId: string) {
       minutes: thisWeek.filter((r) => r.s.status === "done").reduce((a, r) => a + r.s.minutes, 0),
     },
     notes: notes.slice(0, 3),
-    asks,
     calendar,
     habits,
   };

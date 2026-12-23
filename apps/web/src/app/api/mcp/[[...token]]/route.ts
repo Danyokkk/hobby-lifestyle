@@ -4,6 +4,7 @@ import { requireMcpAuth } from "@better-auth/mcp";
 import { and, eq } from "drizzle-orm";
 import { db, oauthConsent } from "@hobby/db";
 import { auth, mcpResource } from "@/lib/auth";
+import { currentProfile } from "@/lib/session";
 import { bearer, userForToken } from "@/server/tokens";
 import { runTool } from "@/server/assistant/tools";
 import { aiDraft, builtinDraft, weeksBetween, type GoalInput } from "@/server/planner";
@@ -130,9 +131,10 @@ function handlerFor(userId: string) {
             return text(`Error: ${check.message || reasonText(check.reason)}${check.suggestions.length ? ` Try: ${check.suggestions.join(" / ")}` : ""}`);
           const input: GoalInput = { hobby: a.hobby.trim(), target: a.target.trim(), level: a.level, deadline, minutes: a.minutes, perWeek: a.per_week, freeSlots: [], startDate: isoDate() };
           const weeks = weeksBetween(isoDate(), deadline);
-          let draft = builtinDraft(input, weeks);
+          const lang = await currentProfile(userId).then((p) => (p.lang === "ru" ? "ru" : "en")).catch(() => "en" as const);
+          let draft = builtinDraft(input, weeks, lang);
           if (a.use_ai) {
-            const gen = aiDraft(input, weeks);
+            const gen = aiDraft(input, weeks, undefined, lang);
             for (;;) {
               const n = await gen.next();
               if (n.done) {

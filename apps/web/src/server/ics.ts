@@ -57,7 +57,7 @@ export function buildIcs(sessions: IcsSession[], tz: string, name: string): stri
       `DTSTART:${stamp(start)}`,
       `DTEND:${stamp(end)}`,
       `SUMMARY:${esc(`${s.title} · ${s.hobby}`)}`,
-      `DESCRIPTION:${esc(`${s.hobby}${s.detail ? `: ${s.detail}` : ""}${steps ? `\n\n${steps}` : ""}\n\nStart the lesson: ${base}/lesson/${s.id}`)}`,
+      `DESCRIPTION:${esc(`${s.hobby}${s.detail ? `: ${s.detail}` : ""}${steps ? `\n\n${steps}` : ""}\n\nStart the session: ${base}/lesson/${s.id}`)}`,
       `URL:${base}/lesson/${s.id}`,
       "BEGIN:VALARM",
       "ACTION:DISPLAY",

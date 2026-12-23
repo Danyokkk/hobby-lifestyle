@@ -89,7 +89,7 @@ export async function runReminders(): Promise<{ lessons: number; nudges: number 
       if (s.remindedAt || inMin < 0 || inMin > 15) continue;
       await sendToUser(userId, {
         title: tr("{title} at {time}", { title: s.title, time: s.start }),
-        body: tr("{minutes} minutes of {hobby}. Tap to start the lesson.", { minutes: s.minutes, hobby: tr(s.hobby) }),
+        body: tr("{minutes} minutes of {hobby}. Tap to start.", { minutes: s.minutes, hobby: tr(s.hobby) }),
         url: `/lesson/${s.id}`,
         tag: `lesson-${s.id}`,
       });
@@ -105,7 +105,7 @@ export async function runReminders(): Promise<{ lessons: number; nudges: number 
       const streak = streakFrom(await activeDays(userId, now.date), now.date);
       if (streak.current > 0 && !streak.today) {
         await sendToUser(userId, {
-          title: tr("Keep your {n}-day streak", { n: streak.current }),
+          title: tr("{n} days in a row: keep it going", { n: streak.current }),
           body: tr("Ten minutes today is enough. Tap to practise."),
           url: "/today",
           tag: "streak",

@@ -121,6 +121,13 @@ export async function archiveGoalAction(goalId: string) {
   done();
 }
 
+export async function restoreGoalAction(goalId: string) {
+  const u = await requireUser();
+  void logAction(u.id, "restore_goal");
+  await data.restoreGoal(u.id, id.parse(goalId));
+  done();
+}
+
 export async function deleteGoalAction(goalId: string) {
   const u = await requireUser();
   void logAction(u.id, "delete_goal");
@@ -209,8 +216,10 @@ export async function quickSessionAction(goalId?: string) {
   const { userClock } = await import("@/server/clock");
   const { quickSteps, phaseOf } = await import("@/lib/lesson");
   const { minutesToTime, addDays } = await import("@/lib/utils");
-  const clock = await userClock(u.id);
-  const goals = await data.goalsOf(u.id);
+  const { currentProfile } = await import("@/lib/session");
+  const { translate } = await import("@/lib/i18n");
+  const [clock, goals, prof] = await Promise.all([userClock(u.id), data.goalsOf(u.id), currentProfile(u.id)]);
+  const tr = (s: string, vars?: Record<string, string>) => translate(s, prof.lang, vars);
   const wanted = goalId ? id.parse(goalId) : undefined;
   const upcoming = await data.sessionsBetween(u.id, clock.date, addDays(clock.date, 21));
   const next = upcoming.find((r) => r.s.status === "planned" && (!wanted || r.s.goalId === wanted));
@@ -220,10 +229,10 @@ export async function quickSessionAction(goalId?: string) {
   const steps = base?.steps.length
     ? quickSteps(base.steps, 10)
     : [
-        { title: "Warm up", minutes: 2, tip: "Loosen up and get set." },
-        { title: `${goal.hobby}: one focused drill`, minutes: 6, tip: "Slow and clean beats fast and messy." },
-        { title: "Check: one run-through without stopping", minutes: 1 },
-        { title: "Note what felt hard", minutes: 1, tip: "One sentence for next time." },
+        { title: tr("Warm up"), minutes: 2, tip: tr("Loosen up and get set.") },
+        { title: tr("{hobby}: one focused drill", { hobby: tr(goal.hobby) }), minutes: 6, tip: tr("Slow and clean beats fast and messy.") },
+        { title: tr("Check: one run-through without stopping"), minutes: 1 },
+        { title: tr("Note what felt hard"), minutes: 1, tip: tr("One sentence for next time.") },
       ];
   // Every arc keeps its warm-up and reflection, even squeezed.
   const arc = steps.map((s, i) => ({ ...s, phase: phaseOf(s.title, i, steps.length) }));
@@ -235,8 +244,8 @@ export async function quickSessionAction(goalId?: string) {
       date: clock.date,
       start,
       minutes: 10,
-      title: base ? `${base.title} (10 min)` : `10-minute ${goal.hobby.toLowerCase()} practice`,
-      detail: base ? base.detail : "A short session still counts: it keeps the skill and the streak alive.",
+      title: base ? tr("{title} (10 min)", { title: base.title }) : tr("10 minutes of {hobby}", { hobby: tr(goal.hobby).toLowerCase() }),
+      detail: base ? base.detail : tr("A short session still counts: ten minutes keep a hobby going."),
       steps: arc.map(({ title, minutes, tip }) => ({ title, minutes, ...(tip ? { tip } : {}) })),
     },
     "ten",

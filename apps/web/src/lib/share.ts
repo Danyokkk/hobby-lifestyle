@@ -3,5 +3,5 @@ export const SHARE = {
   url: "/share.png",
   width: 1200,
   height: 630,
-  alt: "Hobby Lifestyle: learn any hobby in the free time you really have. Beside it, today's guitar lesson in the app.",
+  alt: "Hobby Lifestyle: learn any hobby in the free time you really have. Beside it, today's guitar session in the app.",
 };

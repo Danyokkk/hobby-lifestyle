@@ -22,7 +22,7 @@ export async function POST(req: Request) {
     const lang = (await currentProfile(u.id)).lang;
     const sent = await sendToUser(u.id, {
       title: translate("Reminders are on", lang),
-      body: translate("You will hear from your coach 15 minutes before each lesson.", lang),
+      body: translate("You will hear from your coach 15 minutes before each session.", lang),
       url: "/today",
       tag: "test",
     });
