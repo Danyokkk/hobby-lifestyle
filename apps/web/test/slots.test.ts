@@ -50,6 +50,7 @@ describe("lesson arc", () => {
     expect(phaseOf("G–C–D changes at 80 bpm", 1, 4)).toBe("practice");
     expect(phaseOf("Check: one run-through without stopping", 2, 4)).toBe("check");
     expect(phaseOf("Note what felt hard", 3, 4)).toBe("reflect");
+    expect(phaseOf("Cool down", 2, 4)).toBe("check");
     expect(phaseOf("Scales", 0, 3)).toBe("warmup");
     expect(phaseOf("Scales", 0, 1)).toBe("practice");
   });

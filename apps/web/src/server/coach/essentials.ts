@@ -1,5 +1,6 @@
-import { hobbyStyle } from "@hobby/config";
+import { HOBBIES } from "@hobby/config";
 import type { LibraryItem, Resource } from "@hobby/db";
+import { translate } from "@/lib/i18n";
 import catalogJson from "../planner/catalog.json";
 
 /**
@@ -12,9 +13,15 @@ export type Essential = { title: string; url: string; kind: LibraryItem["kind"];
 
 const ESSENTIALS = (catalogJson as unknown as { essentials: Record<string, Essential[]> }).essentials;
 
-/** The essentials for a hobby name (built-in names, any case; also "chess club", "learn guitar"). */
+/** The built-in hobby somebody means, also when they typed its Russian name themselves. */
+export function builtinName(hobby: string): string {
+  const typed = hobby.trim().toLowerCase();
+  return HOBBIES.find((h) => typed === h.name.toLowerCase() || typed === translate(h.name, "ru").toLowerCase())?.name ?? hobby;
+}
+
+/** The essentials for a hobby name (built-in names, any case, English or Russian; also "chess club", "learn guitar"). */
 export function essentialsFor(hobby: string): Essential[] {
-  const exact = ESSENTIALS[hobbyStyle(hobby).name];
+  const exact = ESSENTIALS[builtinName(hobby)];
   if (exact) return exact;
   const words = hobby.toLowerCase();
   const key = Object.keys(ESSENTIALS).find((k) => new RegExp(`\\b${k.toLowerCase()}\\b`).test(words));

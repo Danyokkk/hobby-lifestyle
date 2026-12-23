@@ -1,5 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { builtinDraft, schedule, weeksBetween, type GoalInput } from "@/server/planner";
+import { HOBBIES } from "@hobby/config";
+import { phaseOf } from "@/lib/lesson";
+import { pastToday } from "@/server/planner/answers";
 import { addDays, timeToMinutes } from "@/lib/utils";
 
 const TODAY = "2026-12-10"; // a Thursday
@@ -43,8 +46,18 @@ describe("built-in plan", () => {
     }
     expect(d.skills.length).toBeGreaterThan(2);
   });
+  it("starts every hobby of the first screen with its own first lesson", () => {
+    const first = HOBBIES.map((h) => builtinDraft(input({ hobby: h.name }), 8).weeks[0]!.milestone.title);
+    expect(new Set(first).size).toBe(HOBBIES.length);
+    for (const h of [...HOBBIES, { name: "Fencing" }])
+      for (const s of builtinDraft(input({ hobby: h.name }), 8).weeks.flatMap((w) => w.sessions)) {
+        expect(s.detail).not.toMatch(/[{}]|undefined/);
+        expect(s.steps.map((x, i) => phaseOf(x.title, i, 4)), h.name).toEqual(["warmup", "practice", "check", "reflect"]);
+        expect(s.steps.reduce((a, x) => a + x.minutes, 0)).toBe(30);
+      }
+  });
   it("works for a hobby it has never heard of", () => {
-    const d = builtinDraft(input({ hobby: "Pottery", target: "Throw a bowl" }), 4);
+    const d = builtinDraft(input({ hobby: "Fencing", target: "Win a bout" }), 4);
     expect(d.weeks).toHaveLength(4);
     expect(d.weeks.flatMap((w) => w.sessions).every((s) => s.title.length > 0)).toBe(true);
   });
@@ -85,12 +98,27 @@ describe("schedule", () => {
     const weeks = sessions.map((s) => s.week);
     expect([...weeks].sort((a, b) => a - b)).toEqual(weeks);
   });
-  it("keeps every lesson even when only the usual three evenings are free", () => {
+  it("stays in the marked times when they run short: fewer lessons, but still the first and the last one", () => {
     const g = input({ freeSlots: input().freeSlots.slice(0, 3), deadline: addDays(TODAY, 6 * 7) });
-    const out = schedule(builtinDraft(g, weeksBetween(TODAY, g.deadline)), g, TODAY);
-    expect(out).toHaveLength(weeksBetween(TODAY, g.deadline) * 3);
+    const draft = builtinDraft(g, weeksBetween(TODAY, g.deadline)); // 7 weeks of lessons for 6 weeks and a day
+    const out = schedule(draft, g, TODAY);
+    expect(out).toHaveLength(18);
+    expect(out.every((s) => [0, 2, 4].includes((new Date(`${s.date}T12:00:00`).getDay() + 6) % 7))).toBe(true);
+    expect(out[0]).toMatchObject({ week: 1, title: draft.weeks[0]!.sessions[0]!.title });
+    expect(out.at(-1)).toMatchObject({ week: 7, title: draft.weeks.at(-1)!.sessions.at(-1)!.title });
+    const weeks = out.map((s) => s.week);
+    expect([...weeks].sort((a, b) => a - b)).toEqual(weeks);
+    expect(new Set(weeks).size).toBe(7);
+  });
+  it("uses other days when more sessions were asked for than times were marked", () => {
+    const g = input({ freeSlots: input().freeSlots.slice(0, 3), perWeek: 5 });
+    const out = schedule(builtinDraft(g, 8), g, TODAY);
+    expect(out).toHaveLength(40);
     expect(new Set(out.map((s) => s.date)).size).toBe(out.length);
-    expect(out.every((s) => s.date >= TODAY && s.date <= g.deadline)).toBe(true);
+  });
+  it("still makes a plan when none of the marked times is left before the date", () => {
+    const g = input({ freeSlots: [{ day: 2, start: "18:30", end: "20:00" }], perWeek: 1, deadline: addDays(TODAY, 3) });
+    expect(schedule(builtinDraft(g, 1), g, TODAY)).toHaveLength(1);
   });
   it("leaves the times other goals already use", () => {
     const busy = sessions.slice(0, 6).map((s) => ({ date: s.date, start: s.start, minutes: 30 }));
@@ -121,5 +149,15 @@ describe("schedule", () => {
     const g = input({ freeSlots: [] });
     const out = schedule(builtinDraft(g, 2), g, TODAY);
     expect(out.length).toBeGreaterThan(0);
+  });
+
+  it("never starts today at an hour that has passed", () => {
+    const g = input({ freeSlots: [{ day: 3, start: "18:30", end: "20:30" }], perWeek: 1 });
+    const at = (minutesNow: number) => schedule(builtinDraft(g, 4), g, TODAY, [pastToday(TODAY, minutesNow)])[0]!;
+    expect(at(9 * 60)).toMatchObject({ date: TODAY, start: "18:30" });
+    const later = at(18 * 60 + 40);
+    expect(later.date > TODAY || later.start >= "18:50").toBe(true);
+    expect(at(23 * 60 + 58).date > TODAY).toBe(true);
+    expect(pastToday(TODAY, 23 * 60 + 58).minutes).toBe(24 * 60);
   });
 });

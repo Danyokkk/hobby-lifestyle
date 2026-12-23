@@ -1,13 +1,13 @@
 import "server-only";
 import { z } from "zod";
-import { hobbyStyle } from "@hobby/config";
 import type { FreeSlot, LessonStep, Resource } from "@hobby/db";
 import { addDays, daysBetween, isoDate, minutesToTime, parseIso, stripEmoji, timeToMinutes, weekStart } from "@/lib/utils";
 import catalogJson from "./catalog.json";
-import { RU_LESSONS } from "./russian";
+import { RU_LESSONS, RU_OWN, type Lessons } from "./russian";
 import { AIError, aiSettings, streamResponse } from "../ai/openai";
-import { essentialsFor, essentialsPrompt, knownUrl } from "../coach/essentials";
+import { builtinName, essentialsFor, essentialsPrompt, knownUrl } from "../coach/essentials";
 import { HABIT_ICONS, iconKey } from "@/lib/icons";
+import { translate } from "@/lib/i18n";
 
 /* ------------------------------------------------------------------ Types */
 
@@ -58,11 +58,7 @@ export type ScheduledSession = SessionDraft & { week: number; date: string; star
 
 /* ------------------------------------------------------------------ Built-in knowledge */
 
-type CatalogEntry = {
-  resources: { title: string; kind: string; source: string; url: string }[];
-  stages: [string, string][];
-  tasks: [string, string][];
-};
+type CatalogEntry = Lessons & { resources: { title: string; kind: string; source: string; url: string }[] };
 const catalog = catalogJson as unknown as {
   catalog: Record<string, CatalogEntry>;
   ownStages: [string, string][];
@@ -88,19 +84,18 @@ export function weeksBetween(start: string, deadline: string): number {
   return Math.max(1, Math.min(26, Math.ceil((daysBetween(start, deadline) + 1) / 7)));
 }
 
-/** "Лёгкий бег" inside a sentence is "лёгкий бег"; at its start, and for chord names, it stays as it is. */
+/** "Easy run" inside a sentence is "easy run"; at its start, and for names like "F chord" or "C major", it stays as it is. */
 function midSentence(title: string, sentence: string): string {
-  return sentence.startsWith("{milestone}") ? title : title.charAt(0).toLowerCase() + title.slice(1);
+  if (sentence.startsWith("{milestone}") || (/^\p{Lu}[\s\p{Lu}]/u.test(title) && !title.startsWith("A "))) return title;
+  return title.charAt(0).toLowerCase() + title.slice(1);
 }
 
-/** A complete plan from the built-in knowledge: instant and works without the AI. In Russian for the demo's hobbies. */
+/** A complete plan from the built-in knowledge, in the person's language: instant, and works without the AI. */
 export function builtinDraft(input: GoalInput, weeks: number, lang: "en" | "ru" = "en"): PlanDraft {
-  const name = hobbyStyle(input.hobby).name;
+  const name = builtinName(input.hobby);
   const entry = catalog.catalog[name] ?? null;
-  const russian = lang === "ru" ? RU_LESSONS[name] : undefined;
-  const say = (en: string, ru: string) => (russian ? ru : en);
-  const stages = russian?.stages ?? entry?.stages ?? catalog.ownStages;
-  const tasks = russian?.tasks ?? entry?.tasks ?? catalog.ownTasks;
+  const say = (en: string, ru: string) => (lang === "ru" ? ru : en);
+  const { stages, tasks, warm: warmUp, check: checkUp }: Lessons = lang === "ru" ? (RU_LESSONS[name] ?? RU_OWN) : (entry ?? { stages: catalog.ownStages, tasks: catalog.ownTasks });
   const resources: Resource[] = (entry?.resources ?? []).map((r) => ({
     ...r,
     url: r.url || searchUrl(r.kind, `${r.source} ${r.title}`),
@@ -123,8 +118,8 @@ export function builtinDraft(input: GoalInput, weeks: number, lang: "en" | "ru" 
     ];
     const sessions: SessionDraft[] = [];
     for (let i = 0; i < input.perWeek; i++) {
-      const [tTitle, tDetail] = tasks[(w + i) % tasks.length] ?? ["Practice", "{milestone}"];
-      const body = tDetail.replace("{milestone}", russian ? midSentence(title, tDetail) : title.toLowerCase()).replace("{tempo}", String(60 + w * 4));
+      const [tTitle, tDetail] = tasks[(w - 1 + i) % tasks.length] ?? ["Practice", "{milestone}"];
+      const body = tDetail.replace("{milestone}", midSentence(title, tDetail)).replace("{tempo}", String(60 + w * 4));
       // Every lesson has the same arc: warm up, practise, check yourself, reflect.
       const warm = Math.max(2, Math.round(input.minutes * 0.15));
       const check = Math.max(2, Math.round(input.minutes * 0.15));
@@ -134,9 +129,9 @@ export function builtinDraft(input: GoalInput, weeks: number, lang: "en" | "ru" 
         title: tTitle,
         detail: body,
         steps: [
-          { title: say("Warm up", "Разминка"), minutes: warm, tip: say("Start slow and loose; this is where good form begins.", "Начните медленно и свободно: здесь рождается хорошая техника.") },
+          { title: warmUp?.[0] ?? say("Warm up", "Разминка"), minutes: warm, tip: warmUp?.[1] ?? say("Start slow and loose; this is where good form begins.", "Начните медленно и свободно: здесь рождается хорошая техника.") },
           { title: body.length > 70 ? tTitle : body, minutes: main, tip: detail },
-          { title: say("Check: one run-through without stopping", "Проверка: один раз без остановки"), minutes: check, tip: say("Can you do it once, cleanly, at an easy pace? That is today's proof.", "Получается один раз чисто и в спокойном темпе? Значит, сегодня всё удалось.") },
+          { title: checkUp?.[0] ?? say("Check: one run-through without stopping", "Проверка: один раз без остановки"), minutes: check, tip: checkUp?.[1] ?? say("Can you do it once, cleanly, at an easy pace? That is today's proof.", "Получается один раз чисто и в спокойном темпе? Значит, сегодня всё удалось.") },
           { title: say("Note what felt hard", "Запишите, что было трудно"), minutes: reflect, tip: say("One sentence is enough; it shapes the next session.", "Хватит одного предложения: по нему строится следующее занятие.") },
         ],
         resources: resources.slice((w + i) % Math.max(1, resources.length), ((w + i) % Math.max(1, resources.length)) + 1),
@@ -145,12 +140,12 @@ export function builtinDraft(input: GoalInput, weeks: number, lang: "en" | "ru" 
     out.push({ week: w, milestone: { title, detail }, sessions });
   }
   return {
-    summary: russian
+    summary: lang === "ru"
       ? `План на ${weeks} нед. к цели «${input.target}»: занятий в неделю ${input.perWeek}, по ${input.minutes} минут. Сначала «${stages[0]![0]}», в конце «${stages[stages.length - 1]![0]}».`
       : `${weeks} weeks to "${input.target}": ${input.perWeek} sessions a week, ${input.minutes} minutes each, building from ${stages[0]?.[0]?.toLowerCase() ?? "the basics"} to ${stages[stages.length - 1]?.[0]?.toLowerCase() ?? "your goal"}.`,
     weeks: out,
     skills: stages.slice(0, 8).map(([t]) => t),
-    habits: [{ title: `Touch your ${input.hobby.toLowerCase()} for 5 minutes`, emoji: iconKey(null, input.hobby), perWeek: 5 }],
+    habits: [{ title: lang === "ru" ? `5 минут: ${translate(input.hobby, "ru").toLowerCase()}` : `5 minutes of ${input.hobby.toLowerCase()}`, emoji: iconKey(null, input.hobby), perWeek: 5 }],
   };
 }
 
@@ -209,6 +204,12 @@ function occurrences(slots: FreeSlot[], from: string, to: string): { date: strin
 }
 
 /** `n` items spread evenly over a list. */
+/** `n` of the list, evenly, always with the first and the last: a plan with too little time still reaches its goal. */
+function thin<T>(list: T[], n: number): T[] {
+  if (n >= list.length) return list;
+  if (n < 2) return list.slice(0, n);
+  return Array.from({ length: n }, (_, i) => list[Math.round((i * (list.length - 1)) / (n - 1))]!);
+}
 function spread<T>(list: T[], n: number): T[] {
   if (n >= list.length) return list;
   return Array.from({ length: n }, (_, i) => list[Math.floor((i * list.length) / n)]!);
@@ -258,12 +259,15 @@ export function schedule(draft: PlanDraft, input: GoalInput, start: string, busy
     );
     fill(occurrences(other, from, input.deadline));
   }
-  if (spots.length < lessons.length) {
+  // "Sessions only go there": other days only when more was asked for than the marked times hold (the form says so),
+  // when no times were marked, or when none of them is left before the date.
+  const enough = input.freeSlots.length >= input.perWeek && spots.length > 0;
+  if (spots.length < lessons.length && !enough) {
     const usual = slots[0]?.start ?? "18:30";
     fill(occurrences([0, 1, 2, 3, 4, 5, 6].map((day) => ({ day, start: usual, end: usual })), from, input.deadline));
   }
   spots.sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start));
-  return lessons.slice(0, spots.length).map((s, i) => ({ ...s, date: spots[i]!.date, start: spots[i]!.start, minutes }));
+  return thin(lessons, spots.length).map((s, i) => ({ ...s, date: spots[i]!.date, start: spots[i]!.start, minutes }));
 }
 
 /* ------------------------------------------------------------------ AI curriculum (streamed) */
@@ -343,8 +347,8 @@ function looseSession(x: unknown): SessionDraft | null {
  * time, so one stream is faster than parallel calls.) Weeks the AI misses or gets wrong are filled
  * from the built-in plan, so the result is always complete.
  */
-export async function* aiDraft(input: GoalInput, weeks: number, signal?: AbortSignal): AsyncGenerator<PlanEvent, PlanDraft> {
-  const fallback = builtinDraft(input, weeks);
+export async function* aiDraft(input: GoalInput, weeks: number, signal?: AbortSignal, lang: "en" | "ru" = "en"): AsyncGenerator<PlanEvent, PlanDraft> {
+  const fallback = builtinDraft(input, weeks, lang);
   const draft: PlanDraft = { summary: fallback.summary, weeks: [], skills: fallback.skills, habits: fallback.habits };
   const s = await aiSettings();
   if (!s.key) {

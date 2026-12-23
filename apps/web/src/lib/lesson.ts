@@ -11,13 +11,15 @@ const WARM = /warm|loosen|stretch first|разминк|разогре/i;
 const REFLECT = /reflect|note what|felt hard|journal|write down|one sentence|заметк|рефлекс|запиш|что далось/i;
 const CHECK = /check|test yourself|self-test|play it through|record yourself|run[- ]through|without stopping|провер|прогон|запиши себя/i;
 
-/** The phase of a lesson step: from its words, else from where it sits in the lesson. */
+/** The phase of a lesson step: from its words, else from where it sits in the lesson (four steps are the whole arc). */
 export function phaseOf(title: string, index: number, count: number): Phase {
+  if (count === 4 && index === 1) return "practice";
   if (WARM.test(title)) return "warmup";
   if (REFLECT.test(title)) return "reflect";
   if (CHECK.test(title)) return "check";
   if (count > 2 && index === 0) return "warmup";
   if (count > 2 && index === count - 1) return "reflect";
+  if (count === 4 && index === 2) return "check";
   return "practice";
 }
 

@@ -148,7 +148,7 @@
     ],
     [
      "Intervals",
-     "Warm up 5 min, then {milestone}"
+     "Effort and rest in turns: {milestone}"
     ],
     [
      "Mobility and strength",
@@ -158,6 +158,14 @@
      "Long easy run",
      "Slightly longer than last week: {milestone}"
     ]
+   ],
+   "warm": [
+    "Walk briskly",
+    "Let your breath and your legs wake up before you run."
+   ],
+   "check": [
+    "Cool down",
+    "Walk until your breath is calm, then stretch your calves."
    ]
   },
   "Drawing": {
@@ -223,7 +231,7 @@
    ],
    "tasks": [
     [
-     "Warm-up lines",
+     "Lines and shapes",
      "Five minutes of lines and ellipses, then {milestone}."
     ],
     [
@@ -238,6 +246,14 @@
      "Timed gestures",
      "Twenty 30-second poses, then five 2-minute poses."
     ]
+   ],
+   "warm": [
+    "Loosen your arm",
+    "Lines and circles from the shoulder, without pressing."
+   ],
+   "check": [
+    "Step back",
+    "Look from two metres away: what reads well, what does not?"
    ]
   },
   "Chess": {
@@ -322,8 +338,390 @@
     ],
     [
      "Endgame drill",
-     "{milestone}"
+     "Ten minutes on a basic endgame, then {milestone}."
     ]
+   ],
+   "warm": [
+    "Three easy puzzles",
+    "Quick wins first: look for checks and captures."
+   ],
+   "check": [
+    "Say why",
+    "Explain your best move of today in one sentence."
+   ]
+  },
+  "Cooking": {
+   "resources": [],
+   "stages": [
+    [
+     "Knife skills and slow eggs",
+     "Fingertips curled in, slow and even cuts. Eggs on low heat."
+    ],
+    [
+     "Roast vegetables that brown",
+     "Hot oven, one layer, space between the pieces."
+    ],
+    [
+     "A tomato sauce from scratch",
+     "Onion slowly first, then garlic, then tomatoes."
+    ],
+    [
+     "Rice and pasta that always work",
+     "Salt the water, taste early, stop just before they are soft."
+    ],
+    [
+     "Chicken or tofu in the pan",
+     "Dry surface, hot pan. Chicken is done at 74 °C inside."
+    ],
+    [
+     "Soup from what is at home",
+     "In layers: onion, vegetables, stock. Then taste."
+    ],
+    [
+     "Balance salt, acid and fat",
+     "Taste, change one thing, taste again."
+    ],
+    [
+     "Dinner for friends, no recipe",
+     "Three dishes you know. Do most of it ahead."
+    ]
+   ],
+   "tasks": [
+    [
+     "One dish",
+     "Calm and tidy: {milestone}."
+    ],
+    [
+     "Knife practice",
+     "Ten minutes on onions and carrots, then {milestone}."
+    ],
+    [
+     "The same dish, better",
+     "Change one thing. This week: {milestone}."
+    ],
+    [
+     "Without the recipe",
+     "Read it once, close it and cook: {milestone}."
+    ]
+   ],
+   "warm": [
+    "Get everything ready",
+    "Read the recipe to the end, then wash, weigh and chop before the heat goes on."
+   ],
+   "check": [
+    "Taste and adjust",
+    "Salt, something sour, a little fat: what is missing?"
+   ]
+  },
+  "Piano": {
+   "resources": [],
+   "stages": [
+    [
+     "Hand position and five notes",
+     "Curved fingers, loose wrists, one note for each finger."
+    ],
+    [
+     "A melody with the right hand",
+     "Count out loud and keep the pulse even."
+    ],
+    [
+     "Left-hand chords: C, G and F",
+     "Play each as one shape, without looking down."
+    ],
+    [
+     "Both hands together, slowly",
+     "Half the speed you want. One bar at a time."
+    ],
+    [
+     "Smooth chord changes",
+     "Hold the notes two chords share, move only the rest."
+    ],
+    [
+     "Your first whole piece",
+     "Learn the last lines first, then work back to the start."
+    ],
+    [
+     "Loud, soft and the pedal",
+     "Change the pedal just after each new chord."
+    ],
+    [
+     "Play it for someone",
+     "Do not stop for mistakes: the pulse matters more."
+    ]
+   ],
+   "tasks": [
+    [
+     "Slow practice",
+     "In small parts: {milestone}."
+    ],
+    [
+     "Scale and melody",
+     "C major up and down five times, then {milestone}."
+    ],
+    [
+     "With the metronome",
+     "Start at {tempo} bpm. Go faster only when it is clean."
+    ],
+    [
+     "Play-through",
+     "Start to finish once, recorded. Note the two hardest bars."
+    ]
+   ],
+   "warm": [
+    "Loosen your fingers",
+    "Five notes up and down with each hand, quietly and evenly."
+   ]
+  },
+  "Photography": {
+   "resources": [],
+   "stages": [
+    [
+     "Light first",
+     "One object by a window: light from the side, behind and in front."
+    ],
+    [
+     "Composition: thirds, lines, frames",
+     "Move your feet before you zoom."
+    ],
+    [
+     "Sharp where it matters",
+     "Focus on the eyes, hold still, breathe out."
+    ],
+    [
+     "Exposure on purpose",
+     "Make it darker or lighter yourself, one step at a time."
+    ],
+    [
+     "A blurred background",
+     "You close to the subject, the background far away."
+    ],
+    [
+     "A portrait by the window",
+     "Talk to the person: the face relaxes."
+    ],
+    [
+     "Edit with a light hand",
+     "Crop, exposure, contrast. Then stop."
+    ],
+    [
+     "A series of ten pictures",
+     "One subject, one mood. Leave out the weaker ones."
+    ]
+   ],
+   "tasks": [
+    [
+     "Photo walk",
+     "Twenty pictures, not two hundred: {milestone}."
+    ],
+    [
+     "One object, ten pictures",
+     "Ten minutes in one place. This week: {milestone}."
+    ],
+    [
+     "Study a photo you love",
+     "Where is the light, what was left out? Then try it yourself."
+    ],
+    [
+     "Choose and edit",
+     "Your best three of the week: edit them and say why they work."
+    ]
+   ],
+   "warm": [
+    "Get the camera ready",
+    "Wipe the lens, check the battery, take three test shots."
+   ],
+   "check": [
+    "Pick the best one",
+    "Look at every picture once and keep one. Why that one?"
+   ]
+  },
+  "Yoga": {
+   "resources": [],
+   "stages": [
+    [
+     "Breath and first poses",
+     "Slowly through the nose: child's pose, cat and cow."
+    ],
+    [
+     "Downward dog without strain",
+     "Bend your knees as much as you need. Long back."
+    ],
+    [
+     "Sun salutation A",
+     "One movement, one breath in or out. Slower is harder."
+    ],
+    [
+     "Standing poses: warrior one and two",
+     "Front knee over the ankle, both feet heavy."
+    ],
+    [
+     "Balance: tree pose",
+     "Look at one still point. Foot on the calf or thigh, never on the knee."
+    ],
+    [
+     "Hips and the backs of the legs",
+     "To a light stretch, never to pain."
+    ],
+    [
+     "Core and plank",
+     "One line from head to heels, keep breathing."
+    ],
+    [
+     "A whole flow from memory",
+     "Join the poses you know into one calm flow."
+    ]
+   ],
+   "tasks": [
+    [
+     "Gentle flow",
+     "Unhurried, with your breath: {milestone}."
+    ],
+    [
+     "One pose in detail",
+     "Go in, come out, correct one thing, repeat: {milestone}."
+    ],
+    [
+     "Slow stretch",
+     "Five poses, ten slow breaths in each."
+    ],
+    [
+     "From memory",
+     "No video today. Go through what you know, then {milestone}."
+    ]
+   ],
+   "warm": [
+    "Settle in",
+    "Sit or lie down, ten slow breaths, loosen your neck and wrists."
+   ],
+   "check": [
+    "Rest and notice",
+    "Lie still for a moment. What feels different now?"
+   ]
+  },
+  "Languages": {
+   "resources": [],
+   "stages": [
+    [
+     "Sounds and first phrases",
+     "Listen, pause, repeat out loud. Copy the melody."
+    ],
+    [
+     "The 100 most common words",
+     "Learn them inside short sentences."
+    ],
+    [
+     "Introduce yourself",
+     "Name, city, work, hobby: six sentences by heart."
+    ],
+    [
+     "Questions and numbers",
+     "Ask for prices, times and the way, out loud."
+    ],
+    [
+     "Talk about yesterday",
+     "One past form is enough to start."
+    ],
+    [
+     "Slow speech by ear",
+     "First without the text, then with it, then without it again."
+    ],
+    [
+     "Five minutes with a real person",
+     "Prepare three questions. Mistakes are fine."
+    ],
+    [
+     "A story in two minutes",
+     "Record it and compare it with week one."
+    ]
+   ],
+   "tasks": [
+    [
+     "Listen and repeat",
+     "A short recording, sentence by sentence. This week: {milestone}."
+    ],
+    [
+     "Words in sentences",
+     "Ten new words, each in a sentence of your own, then {milestone}."
+    ],
+    [
+     "Speak out loud",
+     "To yourself or a partner: {milestone}."
+    ],
+    [
+     "Read",
+     "One short text. Guess first, look up five words at most."
+    ]
+   ],
+   "warm": [
+    "Words you already know",
+    "Say them from memory before you look anything up."
+   ],
+   "check": [
+    "Without notes",
+    "Close everything and say today's sentences out loud."
+   ]
+  },
+  "Pottery": {
+   "resources": [],
+   "stages": [
+    [
+     "A pinch pot",
+     "Turn a little, pinch a little. Walls as thick as a pencil."
+    ],
+    [
+     "Pots from coils",
+     "Score both sides, add slip, smooth the joins."
+    ],
+    [
+     "Slabs: a cup or a small box",
+     "Let the slabs firm up before you stand them."
+    ],
+    [
+     "Centring on the wheel",
+     "Elbows supported, calm hands. No wheel? Build a bigger coil pot."
+    ],
+    [
+     "A cylinder on the wheel",
+     "Open, then three slow pulls. No wheel? Roll it from a slab."
+    ],
+    [
+     "Bowls and handles",
+     "Attach a handle when both parts have firmed up."
+    ],
+    [
+     "Trimming and surface",
+     "Even walls, a clean foot, one simple pattern."
+    ],
+    [
+     "Glaze and firing",
+     "No glaze on the foot. A studio near you can fire it."
+    ]
+   ],
+   "tasks": [
+    [
+     "One piece",
+     "Unhurried, from start to end: {milestone}."
+    ],
+    [
+     "One shape, three times",
+     "No need to keep them all, each one teaches. This week: {milestone}."
+    ],
+    [
+     "Joins and edges",
+     "Score, slip, press, smooth. Then {milestone}."
+    ],
+    [
+     "Finish and look closely",
+     "Smooth the edges of your last piece and plan the next one."
+    ]
+   ],
+   "warm": [
+    "Wedge the clay",
+    "Push and turn it until it is soft and has no air bubbles."
+   ],
+   "check": [
+    "Look at the walls",
+    "Are they even? Cut a practice piece in half to see."
    ]
   }
  },
@@ -625,8 +1023,8 @@
  ],
  "ownTasks": [
   [
-   "Warm-up and basics",
-   "Ten minutes of warm-up, then {milestone}."
+   "The basics",
+   "Slowly and well: {milestone}."
   ],
   [
    "Technique drill",

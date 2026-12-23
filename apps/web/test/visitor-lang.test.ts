@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { asLang, browserLang, pickedLang, visitorLang } from "@/lib/visitor-lang";
 import { builtinDraft } from "@/server/planner";
-import { RU_LESSONS } from "@/server/planner/russian";
+import { HOBBIES } from "@hobby/config";
+import { RU_LESSONS, RU_OWN } from "@/server/planner/russian";
 import catalog from "@/server/planner/catalog.json";
 
 const from = (accept?: string, cookie?: string) => new Headers({ ...(accept ? { "accept-language": accept } : {}), ...(cookie ? { cookie } : {}) });
@@ -25,8 +26,9 @@ describe("the language of a visitor", () => {
   });
 });
 
-describe("the demo's lessons in Russian", () => {
-  it("match the English ones one for one", () => {
+describe("the built-in lessons in Russian", () => {
+  it("cover every hobby of the first screen, one for one with the English ones", () => {
+    expect(Object.keys(RU_LESSONS).sort()).toEqual(HOBBIES.map((h) => h.name).sort());
     for (const [hobby, ru] of Object.entries(RU_LESSONS)) {
       const en = (catalog.catalog as unknown as Record<string, { stages: string[][]; tasks: string[][] }>)[hobby]!;
       expect(ru.stages.length, hobby).toBe(en.stages.length);
@@ -35,7 +37,7 @@ describe("the demo's lessons in Russian", () => {
     }
   });
   it("leave no English and no unfilled text", () => {
-    for (const hobby of ["Guitar", "Running"]) {
+    for (const hobby of [...HOBBIES.map((h) => h.name), "Фехтование", "гитара"]) {
       const d = builtinDraft({ hobby, target: "Цель", level: "Beginner", deadline: "2027-02-28", minutes: 30, perWeek: 3, freeSlots: [] }, 8, "ru");
       const said = [d.summary, ...d.skills, ...d.weeks.flatMap((w) => [w.milestone.title, w.milestone.detail, ...w.sessions.flatMap((s) => [s.title, s.detail, ...s.steps.flatMap((x) => [x.title, x.tip ?? ""])])])];
       for (const text of said) {
@@ -43,6 +45,13 @@ describe("the demo's lessons in Russian", () => {
         expect(text.replace(/\bEm\b/g, ""), text).not.toMatch(/[a-z]{2,}/i); // Em is a chord
       }
     }
+  });
+  it("know a built-in hobby by its Russian name, and any other hobby by general lessons", () => {
+    const plan = (hobby: string) => builtinDraft({ hobby, target: "Цель", level: "Beginner", deadline: "2027-02-28", minutes: 30, perWeek: 3, freeSlots: [] }, 8, "ru");
+    expect(plan("гитара").weeks).toEqual(plan("Guitar").weeks);
+    expect(plan("Guitar").habits[0]!.title).toBe("5 минут: гитара");
+    expect(plan("Guitar").weeks[0]!.sessions[0]!.title).toBe(RU_LESSONS.Guitar!.tasks[0]![0]);
+    expect(plan("Фехтование").weeks[0]!.milestone.title).toBe(RU_OWN.stages[0]![0]);
   });
   it("stay English for everyone else", () => {
     const d = builtinDraft({ hobby: "Guitar", target: "Play", level: "Beginner", deadline: "2027-02-28", minutes: 30, perWeek: 3, freeSlots: [] }, 8);
